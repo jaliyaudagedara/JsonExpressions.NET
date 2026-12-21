@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <!-- A sample prints English text and has no resources to localise (CA1303).
+    A console app has no synchronization context, so ConfigureAwait (CA2007) only adds noise to the examples. -->
+    <NoWarn>$(NoWarn);CA1303;CA2007</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.JavaScript\JsonExpressions.NET.JavaScript.csproj" />
+  </ItemGroup>
+
+</Project>

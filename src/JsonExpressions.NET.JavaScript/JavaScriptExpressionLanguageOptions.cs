@@ -1,0 +1,68 @@
+namespace JsonExpressions.NET.JavaScript;
+
+/// <summary>
+/// Options for <see cref="JavaScriptExpressionLanguage"/>. Every limit applies to each expression on its own.
+/// </summary>
+public sealed class JavaScriptExpressionLanguageOptions
+{
+    /// <summary>
+    /// Gets the time one expression may take in all: binding the context, the script, the wait for a <c>Promise</c>
+    /// result and the result conversion. The default is 2 seconds. It must be greater than zero and at most
+    /// <see cref="int.MaxValue"/> - 1 milliseconds (about 24.8 days), the longest match timeout
+    /// <see cref="System.Text.RegularExpressions.Regex"/> accepts. There is no infinite value.
+    /// </summary>
+    /// <remarks>
+    /// It is checked between steps, so one long built-in call can run past it. The expression then fails with
+    /// <see cref="TimeoutException"/>, even when it gave a value. It also bounds each regular expression match on its
+    /// own.
+    /// </remarks>
+    public TimeSpan ExpressionTimeout { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Gets the number of statements the script, and then the result conversion, may each run. The default is 100,000.
+    /// </summary>
+    public int MaxStatements { get; init; } = 100_000;
+
+    /// <summary>
+    /// Gets the memory the script, and then the result conversion, may each allocate, in bytes. The default is
+    /// 32 MiB. Binding the context does not count. Jint measures allocations on the evaluating thread, so the limit is
+    /// approximate, not a quota.
+    /// </summary>
+    public long MemoryLimitBytes { get; init; } = 32L * 1024 * 1024;
+
+    /// <summary>
+    /// Gets how many times one function may appear on the call stack at once. The default is 256. Going past it
+    /// fails with a <see cref="JavaScriptErrorException"/> whose <see cref="JavaScriptErrorException.ErrorName"/> is
+    /// <c>RangeError</c>.
+    /// </summary>
+    public int MaxRecursionDepth { get; init; } = 256;
+
+    /// <summary>
+    /// Gets the longest result allowed, in characters of the result's JSON text. The default is 4 MiB
+    /// (4,194,304 characters). Long strings and property names are counted while the text is built, so a result that
+    /// repeats them fails before its whole text exists. Any other result is checked when its text is complete.
+    /// </summary>
+    public int MaxResultLength { get; init; } = 4 * 1024 * 1024;
+
+    /// <summary>
+    /// Gets a callback that changes the Jint engine options for each expression, or <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// It runs once for each expression, and it may run on several threads at once, so it must be thread-safe. Create
+    /// any object it gives Jint, such as a constraint, inside it: one instance shared between engines would share its
+    /// state.
+    /// </para>
+    /// <para>
+    /// It runs after the library has applied its limits and defaults, so it can replace them: for example the time
+    /// zone (UTC by default, set through both <c>TimeZone</c> and <c>Temporal.TimeZoneProvider</c>), the culture
+    /// (invariant by default) or a module loader for <c>import</c>. <see cref="ExpressionTimeout"/>, the document
+    /// timeout and the caller's cancellation are set after it, so they always apply: <c>TimeoutInterval</c> can only
+    /// shorten the time. Pass your cancellation token to <c>Evaluate</c>, not here. A setting made here can also remove
+    /// another limit or enable .NET access, which makes expressions unsafe to run from untrusted authors.
+    /// https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript.md#configureengine lists those
+    /// settings.
+    /// </para>
+    /// </remarks>
+    public Action<Jint.Options>? ConfigureEngine { get; init; }
+}

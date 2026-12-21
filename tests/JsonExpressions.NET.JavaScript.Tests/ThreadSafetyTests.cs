@@ -1,0 +1,84 @@
+using System.Text.Json.Nodes;
+
+namespace JsonExpressions.NET.JavaScript.Tests;
+
+public sealed class ThreadSafetyTests
+{
+    private const int Workers = 16;
+
+    private const int Rounds = 25;
+
+    private const string DocumentJson =
+        """
+        {
+            "id": "${{ order.id }}",
+            "greeting": "Hi ${{ customer.name }}",
+            "items": "${{ order.items }}",
+            "customer": "${{ customer }}",
+            "subtotal": "${{ order.items.reduce((sum, item) => sum + item.price * item.quantity, 0) }}",
+            "skus": "Items: ${{ order.items.map(item => item.sku) }}"
+        }
+        """;
+
+    private const string FailingDocumentJson =
+        """
+        {
+            "orders": [
+                "text",
+                {
+                    "id": "${{ order.missing.id }}"
+                }
+            ]
+        }
+        """;
+
+    [Fact]
+    public void Evaluate_SharedEvaluatorAndDocumentInParallel_MatchesSingleThreadedResult()
+    {
+        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        string expected = evaluator
+            .Evaluate(JsonNode.Parse(DocumentJson), TestShop.CreateContext(), cancellationToken)!
+            .ToJsonString();
+
+        ForEachWorker(
+            DocumentJson,
+            (document, context) => Assert.Equal(
+                expected,
+                evaluator.Evaluate(document, context, cancellationToken)!.ToJsonString()));
+    }
+
+    [Fact]
+    public void Evaluate_SharedDocumentFailsInParallel_EveryFailureHasTheRightPath()
+    {
+        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
+
+        ForEachWorker(
+            FailingDocumentJson,
+            (document, context) =>
+            {
+                JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+                    () => evaluator.Evaluate(document, context, TestContext.Current.CancellationToken));
+
+                Assert.Equal("$.orders[1].id", exception.Path);
+            });
+    }
+
+    // A parsed document creates its nodes on first read, so only a freshly parsed one can race.
+    private static void ForEachWorker(string documentJson, Action<JsonNode, ExpressionContext> evaluate)
+    {
+        ParallelOptions parallelOptions = new()
+        {
+            CancellationToken = TestContext.Current.CancellationToken,
+            MaxDegreeOfParallelism = Workers,
+        };
+
+        for (int round = 0; round < Rounds; round++)
+        {
+            JsonNode document = JsonNode.Parse(documentJson)!;
+            ExpressionContext context = TestShop.CreateContext();
+
+            Parallel.For(0, Workers, parallelOptions, _ => evaluate(document, context));
+        }
+    }
+}

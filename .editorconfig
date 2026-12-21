@@ -28,9 +28,9 @@ csharp_using_directive_placement = outside_namespace:warning
 # Namespaces
 csharp_style_namespace_declarations = file_scoped:warning
 
-# var only when the type is apparent
+# Explicit types, never var. Target-typed new() avoids repeating the type.
 csharp_style_var_for_built_in_types = false:warning
-csharp_style_var_when_type_is_apparent = true:warning
+csharp_style_var_when_type_is_apparent = false:warning
 csharp_style_var_elsewhere = false:warning
 
 # this. qualification and language keywords

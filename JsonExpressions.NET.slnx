@@ -1,9 +1,24 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="LICENSE" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/JsonExpressions.NET.Samples/JsonExpressions.NET.Samples.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/JsonExpressions.NET.Core/JsonExpressions.NET.Core.csproj" />
     <Project Path="src/JsonExpressions.NET.JavaScript/JsonExpressions.NET.JavaScript.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <File Path="tests/Directory.Build.props" />
     <Project Path="tests/JsonExpressions.NET.Core.Tests/JsonExpressions.NET.Core.Tests.csproj" />
     <Project Path="tests/JsonExpressions.NET.JavaScript.Tests/JsonExpressions.NET.JavaScript.Tests.csproj" />
   </Folder>
