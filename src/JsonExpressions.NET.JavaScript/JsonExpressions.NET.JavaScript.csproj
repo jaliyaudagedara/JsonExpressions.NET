@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Evaluates JsonExpressions.NET expressions as JavaScript with Jint.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Jint" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JsonExpressions.NET.Core\JsonExpressions.NET.Core.csproj" />
+  </ItemGroup>
+
+</Project>

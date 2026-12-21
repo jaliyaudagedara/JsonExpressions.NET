@@ -1,0 +1,3 @@
+# JsonExpressions.NET
+
+JsonExpressions.NET evaluates expressions embedded in JSON. You mark an expression with `${{ expr }}`, pass the document and your named data, and get back a new `System.Text.Json.Nodes.JsonNode` with every expression resolved. A value that is exactly one marker keeps the type of its result, markers embedded in other text produce a string, and `$${{` writes a literal `${{`. `JsonExpressions.NET.Core` holds the syntax and the language contract, and `JsonExpressions.NET.JavaScript` evaluates the expressions as JavaScript with [Jint](https://github.com/sebastienros/jint). The project is in early development (0.x) and its API may change between releases.

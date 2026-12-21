@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JsonExpressions.NET.Core/JsonExpressions.NET.Core.csproj" />
+    <Project Path="src/JsonExpressions.NET.JavaScript/JsonExpressions.NET.JavaScript.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JsonExpressions.NET.Core.Tests/JsonExpressions.NET.Core.Tests.csproj" />
+    <Project Path="tests/JsonExpressions.NET.JavaScript.Tests/JsonExpressions.NET.JavaScript.Tests.csproj" />
+  </Folder>
+</Solution>
