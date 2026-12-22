@@ -53,11 +53,11 @@ The build checks most of the style, including explicit types instead of `var`. C
 
 Set this up once, before the first tag:
 
-- On GitHub, create the `nuget` environment with a required reviewer, and let only tags that match `v*` deploy to it.
+- On GitHub, create the `release` environment with a required reviewer, and let only tags that match `v*` deploy to it.
 - On GitHub, add a tag ruleset for `v*` that restricts creations, with a bypass only for the people who may release.
 - On GitHub, switch on private vulnerability reporting, which [SECURITY.md](SECURITY.md) links to.
-- On nuget.org, add a trusted publishing policy for this repository, with the workflow file `release.yml` and the environment `nuget`. Its scope must allow new packages.
-- Add the `NUGET_USER` secret to the `nuget` environment. It is the nuget.org profile name, not an email address.
+- On nuget.org, add a trusted publishing policy for this repository, with the workflow file `release.yml` and the environment `release`. Its scope must allow new packages.
+- Add the `NUGET_USER` secret to the `release` environment. It is the nuget.org profile name, not an email address.
 
 A version on nuget.org can never be replaced, so publish a beta first, such as `v0.1.0-beta.1`. Install it in a separate app and check that the README's quick start works. If it needs a fix, publish `beta.2`. Then tag the final version.
 
@@ -71,7 +71,7 @@ For each release, beta or final:
    git push origin v0.1.0-beta.1
    ```
 
-3. The release workflow checks that the tag is on `main`, then builds, tests and packs. Approve the `nuget` environment, and it publishes to nuget.org and creates the GitHub release.
+3. The release workflow checks that the tag is on `main`, then builds, tests and packs. Approve the `release` environment, and it publishes to nuget.org and creates the GitHub release.
 
 Before tagging 0.1.0, remove `--prerelease` and the note about it from the README's install section. The README is part of the package.
 
