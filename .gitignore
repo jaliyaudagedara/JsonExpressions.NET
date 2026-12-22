@@ -482,7 +482,4 @@ $RECYCLE.BIN/
 *.swp
 
 # Project
-.claude/work/
-.claude/settings.local.json
-.superpowers/
 TestResults/

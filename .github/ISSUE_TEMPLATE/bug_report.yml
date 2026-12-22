@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as the docs describe.
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        For a security problem, do not open an issue: follow [SECURITY.md](https://github.com/JaliyaUdagedara/JsonExpressions.NET/security/policy).
+        Remove any sensitive data from the document and the context before you post them.
+
+  - type: input
+    id: version
+    attributes:
+      label: Package version
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: The smallest document, context and code that show the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the exception type and message, if there is one.
+    validations:
+      required: true

@@ -1,0 +1,22 @@
+<Project>
+
+  <!-- MinVer sets AssemblyVersion to Major.0.0.0, which makes every 0.x assembly 0.0.0.0. In 0.x a minor
+       release can break the API, so the minor version is part of the assembly identity too. The condition is
+       needed because MSBuild runs this target even when MinVer is skipped and sets no version. -->
+  <Target Name="SetAssemblyVersionFromMinVer" AfterTargets="MinVer" Condition="'$(MinVerMajor)' != ''">
+    <PropertyGroup>
+      <AssemblyVersion>$(MinVerMajor).$(MinVerMinor).0.0</AssemblyVersion>
+    </PropertyGroup>
+  </Target>
+
+  <!-- A language package is built against one exact Core version, and a newer Core can change
+       IExpressionLanguage, so pack writes a project reference as an exact [x.y.z] dependency instead of the
+       default >= x.y.z. This hooks NuGet's internal _GetProjectReferenceVersions target, which a NuGet update
+       could change, so CI checks the packed nuspec. -->
+  <Target Name="PinProjectReferenceVersions" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+    </ItemGroup>
+  </Target>
+
+</Project>

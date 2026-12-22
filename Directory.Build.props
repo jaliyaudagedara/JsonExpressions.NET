@@ -15,14 +15,17 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
     <Authors>Jaliya Udagedara</Authors>
+    <Copyright>Copyright (c) 2026 Jaliya Udagedara</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/JaliyaUdagedara/JsonExpressions.NET</PackageProjectUrl>
+    <PackageReleaseNotes>$(PackageProjectUrl)/releases</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/JaliyaUdagedara/JsonExpressions.NET</RepositoryUrl>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>json;expressions;templating;jint;javascript;system-text-json</PackageTags>
+    <PackageTags>json;expressions;templating;system-text-json</PackageTags>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <EnablePackageValidation>true</EnablePackageValidation>
