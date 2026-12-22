@@ -3,14 +3,24 @@
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
+    <File Path="CONTRIBUTING.md" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Packages.props" />
     <File Path="global.json" />
     <File Path="LICENSE" />
     <File Path="nuget.config" />
     <File Path="README.md" />
+    <File Path="SECURITY.md" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/errors.md" />
+    <File Path="docs/javascript.md" />
+    <File Path="docs/languages.md" />
+    <File Path="docs/security.md" />
+    <File Path="docs/syntax.md" />
   </Folder>
   <Folder Name="/samples/">
+    <File Path="samples/README.md" />
     <Project Path="samples/JsonExpressions.NET.Samples/JsonExpressions.NET.Samples.csproj" />
   </Folder>
   <Folder Name="/src/">
