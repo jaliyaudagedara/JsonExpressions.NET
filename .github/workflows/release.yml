@@ -34,7 +34,7 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: nuget
+    environment: release
     permissions:
       # Lets NuGet/login exchange a GitHub OIDC token for a short-lived nuget.org API key.
       id-token: write
