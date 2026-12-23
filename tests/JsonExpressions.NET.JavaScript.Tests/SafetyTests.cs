@@ -85,7 +85,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_RecursionWithinConfiguredDepth_Succeeds()
     {
-        JsonNode? result = TestEvaluator.Evaluate(RecursionTo(2), WithMaxRecursionDepth(3));
+        JsonNode? result = TestEvaluator.EvaluateString(RecursionTo(2), WithMaxRecursionDepth(3));
 
         Assert.Equal("1", result?.ToJsonString());
     }
@@ -103,7 +103,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_BoundedAllocationUnderDefaultLimit_Succeeds()
     {
-        JsonNode? result = TestEvaluator.Evaluate(AllocateAboutTwoMegabytes);
+        JsonNode? result = TestEvaluator.EvaluateString(AllocateAboutTwoMegabytes);
 
         Assert.Equal("1000", result?.ToJsonString());
     }
@@ -136,7 +136,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_ClrMembersOnData_AreUndefined()
     {
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [typeof System, typeof importNamespace, typeof data.GetType, typeof data.Parent] }}",
             context: TestEvaluator.WithData("{}"));
 
@@ -161,7 +161,7 @@ public sealed class SafetyTests
         const int stackSize = 1024 * 1024;
         Exception? exception = null;
         Thread thread = new(
-            () => exception = Record.Exception(() => TestEvaluator.Evaluate("${{ " + expression + " }}")),
+            () => exception = Record.Exception(() => TestEvaluator.EvaluateString("${{ " + expression + " }}")),
             stackSize);
 
         thread.Start();
@@ -350,9 +350,10 @@ public sealed class SafetyTests
     [InlineData("(Array.prototype.a = 'b', [Array.prototype, new Proxy(Array.prototype, {})])")]
     public void Evaluate_ResultExactlyAtConfiguredLength_Succeeds(string expression)
     {
-        int length = TestEvaluator.Evaluate("${{ JSON.stringify(" + expression + ").length }}")?.GetValue<int>() ?? 0;
+        int length = TestEvaluator.EvaluateString("${{ JSON.stringify(" + expression + ").length }}")
+            ?.GetValue<int>() ?? 0;
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}", WithMaxResultLength(length));
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", WithMaxResultLength(length));
 
         Assert.NotNull(result);
     }
@@ -370,7 +371,7 @@ public sealed class SafetyTests
 
     // Each result is 102 characters of JSON, within MaxResultLength; the third takes the document past 250.
     [Fact]
-    public void Evaluate_ResultsTogetherOverMaxOutputLength_Throws()
+    public void EvaluateNode_ResultsTogetherOverMaxOutputLength_Throws()
     {
         JsonExpressionEvaluator evaluator = new(
             new JavaScriptExpressionLanguage(WithMaxResultLength(102)),
@@ -381,7 +382,7 @@ public sealed class SafetyTests
         JsonArray document = ["${{ 'x'.repeat(100) }}", "${{ 'x'.repeat(100) }}", "${{ 'x'.repeat(100) }}"];
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.Evaluate(document, new ExpressionContext(), TestContext.Current.CancellationToken));
+            () => evaluator.EvaluateNode(document, new ExpressionContext(), TestContext.Current.CancellationToken));
 
         Assert.Equal("$[2]", exception.Path);
         Assert.IsType<InvalidOperationException>(exception.InnerException);
@@ -396,7 +397,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_ResultNestedAtJsonNodeDepth_Succeeds()
     {
-        JsonNode? result = TestEvaluator.Evaluate(ResultNestedTo(64));
+        JsonNode? result = TestEvaluator.EvaluateString(ResultNestedTo(64));
 
         Assert.IsType<JsonArray>(result);
     }
@@ -416,7 +417,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_DataNestedAtJintParseDepth_Succeeds()
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ typeof data }}", context: WithNestedData(64));
+        JsonNode? result = TestEvaluator.EvaluateString("${{ typeof data }}", context: WithNestedData(64));
 
         Assert.Equal("object", result?.GetValue<string>());
     }
@@ -459,8 +460,8 @@ public sealed class SafetyTests
         Stopwatch stopwatch = Stopwatch.StartNew();
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.Evaluate(
-                JsonValue.Create("${{ while(true){} }}"),
+            () => evaluator.EvaluateString(
+                "${{ while(true){} }}",
                 new ExpressionContext(),
                 TestContext.Current.CancellationToken));
 
@@ -478,8 +479,8 @@ public sealed class SafetyTests
         Stopwatch stopwatch = Stopwatch.StartNew();
 
         Assert.ThrowsAny<OperationCanceledException>(
-            () => evaluator.Evaluate(
-                JsonValue.Create("${{ " + expression + " }}"),
+            () => evaluator.EvaluateString(
+                "${{ " + expression + " }}",
                 new ExpressionContext(),
                 caller.Token));
 

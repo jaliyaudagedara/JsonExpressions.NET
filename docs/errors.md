@@ -11,8 +11,8 @@ When an expression fails, the evaluator throws a `JsonExpressionException`:
 
 Core sets these inner exceptions:
 
-- `TimeoutException`: the document took longer than `DocumentTimeout`.
-- `InvalidOperationException`: the document's results are longer than `MaxOutputLength`.
+- `TimeoutException`: the call took longer than `DocumentTimeout`.
+- `InvalidOperationException`: the results together are longer than `MaxOutputLength`.
 
 The JavaScript ones are in [javascript.md](javascript.md#errors).
 
@@ -55,20 +55,22 @@ Before you log an exception, read [what is safe to log](security.md#logging-and-
 
 Problems outside an expression are ordinary .NET exceptions:
 
-| Problem | `EvaluateJson` | `Evaluate` |
+| Problem | `EvaluateJson` | `EvaluateNode` |
 |---|---|---|
-| Invalid JSON text | `JsonException` | Does not apply |
+| Text that is not valid JSON, such as `Hi ${{ customer.name }}` | `JsonException`. For one string, use `EvaluateString` | Does not apply |
 | Duplicate property names | `JsonException` | `ArgumentException` |
 | A document nested more than 64 levels deep | `JsonException` | `JsonException` |
-| Text that cannot be decoded, such as the unpaired surrogate `\ud800` | `JsonException` | `JsonException` |
+| Text that cannot be decoded, such as the unpaired surrogate `\ud800` | `JsonException` | `JsonException`, but only for a node parsed from JSON text. A string set in code does not throw |
 | A .NET object or list added directly as a `JsonValue` | Does not apply | `JsonException`. Use `JsonSerializer.SerializeToNode` to build it |
 | Your cancellation token was cancelled | `OperationCanceledException` | `OperationCanceledException` |
+
+`EvaluateString` never reads JSON, so of these it throws only `OperationCanceledException`.
 
 Invalid options throw `ArgumentOutOfRangeException`.
 
 ## The path
 
-`Path` starts at the node you passed in. It has the format of `JsonNode.GetPath()` in .NET 10, on every .NET version. A name with a space, for example, is written as `$['first name'].x`.
+`Path` starts at the document you passed in, and is always `$` for `EvaluateString`. It has the format of `JsonNode.GetPath()` in .NET 10, on every .NET version. A name with a space, for example, is written as `$['first name'].x`.
 
 It is meant for people to read. It is not an [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) Normalized Path, and names are not escaped, so some paths are ambiguous:
 

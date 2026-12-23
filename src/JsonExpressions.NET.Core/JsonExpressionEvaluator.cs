@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Evaluates the <c>${{ expr }}</c> markers in the string values of a JSON document and returns a new document.
+/// Evaluates the <c>${{ expr }}</c> markers in the string values of a JSON document, or in one string value.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -83,19 +83,21 @@ public sealed class JsonExpressionEvaluator
     }
 
     /// <summary>
-    /// Evaluates every expression in <paramref name="document"/>.
+    /// Evaluates every expression in <paramref name="node"/>.
     /// </summary>
-    /// <param name="document">
-    /// The document. It is never changed. A tree with duplicate property names is rejected by System.Text.Json
-    /// with <see cref="ArgumentException"/>.
+    /// <param name="node">
+    /// The document. It is never changed. A C# string converts to <see cref="JsonNode"/> and is then one string
+    /// value, not JSON text. A tree with duplicate property names is rejected by System.Text.Json with
+    /// <see cref="ArgumentException"/>.
     /// </param>
     /// <param name="context">The named data the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
-    /// A new document, or <see langword="null"/> when <paramref name="document"/> is <see langword="null"/>.
+    /// A new document, or <see langword="null"/> when <paramref name="node"/> is <see langword="null"/> or is one
+    /// marker whose result is <see langword="null"/>.
     /// </returns>
     /// <exception cref="JsonException">
-    /// <paramref name="document"/> is nested more than 64 levels deep, has a string value or property name that
+    /// <paramref name="node"/> is nested more than 64 levels deep, has a string value or property name that
     /// cannot be decoded, such as one holding an unpaired surrogate escape, or has a <see cref="JsonValue"/> that
     /// wraps a .NET object written as a JSON object or array. <see cref="JsonException.Path"/> is the path of that
     /// value, or of the object that holds the name.
@@ -105,8 +107,8 @@ public sealed class JsonExpressionEvaluator
     /// <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    public JsonNode? Evaluate(
-        JsonNode? document,
+    public JsonNode? EvaluateNode(
+        JsonNode? node,
         ExpressionContext context,
         CancellationToken cancellationToken = default)
     {
@@ -118,17 +120,21 @@ public sealed class JsonExpressionEvaluator
 
         DocumentEvaluation evaluation = new(this, context, cancellationToken, timeoutSource.Token);
 
-        return evaluation.EvaluateNode(document);
+        return evaluation.EvaluateNode(node);
     }
 
     /// <summary>
     /// Parses <paramref name="json"/> and evaluates every expression in it.
     /// </summary>
-    /// <param name="json">The document as JSON text, not a single string value.</param>
+    /// <param name="json">
+    /// The document as JSON text. A root value such as <c>42</c> is valid JSON, and gives a number. For one string
+    /// value that is not JSON text, use <see cref="EvaluateString"/>.
+    /// </param>
     /// <param name="context">The named data the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
-    /// A new document, or <see langword="null"/> when <paramref name="json"/> is the JSON literal <c>null</c>.
+    /// A new document, or <see langword="null"/> when <paramref name="json"/> is the JSON literal <c>null</c> or one
+    /// marker whose result is <see langword="null"/>.
     /// </returns>
     /// <exception cref="JsonException">
     /// <paramref name="json"/> is not valid JSON, is nested more than 64 levels deep, or has a string value or
@@ -164,7 +170,32 @@ public sealed class JsonExpressionEvaluator
             throw NotDecodable("A property name in the JSON", path: null, exception);
         }
 
-        return Evaluate(document, context, cancellationToken);
+        return EvaluateNode(document, context, cancellationToken);
+    }
+
+    /// <summary>
+    /// Evaluates every expression in one string value, as if it were a string inside a document.
+    /// </summary>
+    /// <param name="value">The string value. It is never read as JSON.</param>
+    /// <param name="context">The named data the expressions can read.</param>
+    /// <param name="cancellationToken">Cancels the evaluation.</param>
+    /// <returns>
+    /// The expression's result with its type, which can be <see langword="null"/>, when <paramref name="value"/> is
+    /// exactly one marker; otherwise a string.
+    /// </returns>
+    /// <exception cref="JsonExpressionException">
+    /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
+    /// <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public JsonNode? EvaluateString(
+        string value,
+        ExpressionContext context,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return EvaluateNode(JsonValue.Create(value), context, cancellationToken);
     }
 
     private static JsonException NotDecodable(string subject, string? path, InvalidOperationException exception)
@@ -290,7 +321,7 @@ public sealed class JsonExpressionEvaluator
             }
             catch (OperationCanceledException exception) when (_callerToken.IsCancellationRequested)
             {
-                // The language saw the linked timeout token, whose source is disposed once Evaluate returns.
+                // The language saw the linked timeout token, whose source is disposed once the evaluation ends.
                 throw new OperationCanceledException(exception.Message, exception, _callerToken);
             }
             catch (OperationCanceledException) when (_evaluationToken.IsCancellationRequested)

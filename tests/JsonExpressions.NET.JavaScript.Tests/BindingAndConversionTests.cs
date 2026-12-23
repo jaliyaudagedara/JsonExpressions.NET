@@ -80,7 +80,7 @@ public sealed class BindingAndConversionTests
     [InlineData("${{ var o = JSON.parse(data.s); o.v = 2; o }}", """{"v":2}""")]
     public void Evaluate_Expression_ReturnsJsonStringifyResult(string template, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate(template, context: TestEvaluator.WithData(DataJson));
+        JsonNode? result = TestEvaluator.EvaluateString(template, context: TestEvaluator.WithData(DataJson));
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -91,9 +91,10 @@ public sealed class BindingAndConversionTests
     [InlineData("var r = Proxy.revocable({ a: { toJSON() { r.revoke(); return 1; } } }, {})", """{"a":1}""")]
     public void Evaluate_ProxyRevokedDuringConversion_MatchesJsonStringify(string setup, string expectedJson)
     {
-        string? stringified = TestEvaluator.Evaluate("${{ " + setup + "; JSON.stringify(r.proxy) }}")?.GetValue<string>();
+        string? stringified = TestEvaluator.EvaluateString("${{ " + setup + "; JSON.stringify(r.proxy) }}")
+            ?.GetValue<string>();
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + setup + "; r.proxy }}");
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + setup + "; r.proxy }}");
 
         Assert.Equal(expectedJson, stringified);
         Assert.Equal(expectedJson, result?.ToJsonString());
@@ -104,7 +105,7 @@ public sealed class BindingAndConversionTests
     [InlineData("${{ data.missing ?? 'none' }}", "none")]
     public void Evaluate_ExpressionGivingString_ReturnsText(string template, string expected)
     {
-        JsonNode? result = TestEvaluator.Evaluate(template, context: TestEvaluator.WithData(DataJson));
+        JsonNode? result = TestEvaluator.EvaluateString(template, context: TestEvaluator.WithData(DataJson));
 
         Assert.Equal(expected, result?.GetValue<string>());
     }
@@ -127,7 +128,7 @@ public sealed class BindingAndConversionTests
     {
         const string emoji = "\U0001F600";
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ ({'\\ud83d\\ude00': '\\ud83d\\ude00'}) }}");
+        JsonNode? result = TestEvaluator.EvaluateString("${{ ({'\\ud83d\\ude00': '\\ud83d\\ude00'}) }}");
 
         KeyValuePair<string, JsonNode?> property = Assert.Single(result!.AsObject());
         Assert.Equal(emoji, property.Key);
@@ -168,7 +169,7 @@ public sealed class BindingAndConversionTests
     [InlineData("${{ NaN }}")]
     public void Evaluate_ValueWithoutJson_ReturnsNull(string template)
     {
-        JsonNode? result = TestEvaluator.Evaluate(template);
+        JsonNode? result = TestEvaluator.EvaluateString(template);
 
         Assert.Null(result);
     }
@@ -194,7 +195,7 @@ public sealed class BindingAndConversionTests
     [InlineData("Number(data.values.decimal)")]
     public void Evaluate_NumberReadUnchanged_KeepsSourceText(string expression)
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
 
         Assert.Equal("10.10", result?.ToJsonString());
     }
@@ -206,7 +207,7 @@ public sealed class BindingAndConversionTests
     [InlineData("data.list.map(item => item.value)", "[10.10,1E2,-0,1e400,0.1234567890123456789]")]
     public void Evaluate_NumbersReadUnchangedInsideResult_KeepSourceText(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -220,7 +221,7 @@ public sealed class BindingAndConversionTests
     [InlineData("Number(data.id)", "12345678901234567000")]
     public void Evaluate_ComputedNumber_HasJavaScriptText(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -228,7 +229,7 @@ public sealed class BindingAndConversionTests
     [Fact]
     public void Evaluate_NumberReadUnchangedInInterpolation_KeepsSourceText()
     {
-        JsonNode? result = TestEvaluator.Evaluate("Price: ${{ data.values.decimal }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString("Price: ${{ data.values.decimal }}", context: NumbersContext());
 
         Assert.Equal("Price: 10.10", result?.GetValue<string>());
     }
@@ -239,7 +240,7 @@ public sealed class BindingAndConversionTests
     [InlineData("[5 + 5, data.tenth, 10]", "[10,1e1,10]")]
     public void Evaluate_EqualComputedNumber_DoesNotShareSourceText(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -252,7 +253,7 @@ public sealed class BindingAndConversionTests
     [InlineData("`orders/${data.id}`", "\"orders/12345678901234567890\"")]
     public void Evaluate_IntegerOutsideSafeRange_IsExactBigInt(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -274,7 +275,7 @@ public sealed class BindingAndConversionTests
     [InlineData("-9007199254740992", "bigint")]
     public void Evaluate_IntegerAtSafeRangeBoundary_HasExpectedTypeAndExactText(string text, string expectedType)
     {
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [typeof data, data] }}",
             context: new ExpressionContext().WithData("data", JsonNode.Parse(text)));
 
@@ -294,7 +295,7 @@ public sealed class BindingAndConversionTests
     {
         string text = firstDigit + new string('0', digits - 1);
 
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [typeof data, data] }}",
             context: new ExpressionContext().WithData("data", JsonNode.Parse(text)));
 
@@ -307,7 +308,7 @@ public sealed class BindingAndConversionTests
     [InlineData("Object(10n)", "10")]
     public void Evaluate_ScriptBigInt_IsWrittenAsExactInteger(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ " + expression + " }}");
+        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}");
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -320,7 +321,7 @@ public sealed class BindingAndConversionTests
             MaxResultLength = 31,
         };
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ 10n ** 30n }}", options);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ 10n ** 30n }}", options);
 
         Assert.Equal("1" + new string('0', 30), result?.ToJsonString());
     }
@@ -375,7 +376,7 @@ public sealed class BindingAndConversionTests
             }
             """;
 
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [Object.getPrototypeOf(data) === Object.prototype, Object.keys(data), data.__proto__.polluted] }}",
             context: TestEvaluator.WithData(json));
 
@@ -400,7 +401,7 @@ public sealed class BindingAndConversionTests
             }
             """;
 
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [data, data.constructor, data.length, data['']] }}",
             context: TestEvaluator.WithData(json));
 
@@ -469,7 +470,7 @@ public sealed class BindingAndConversionTests
             }
             """);
 
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ " + name + ".x }}",
             context: new ExpressionContext().WithData(name, data));
 
@@ -487,7 +488,7 @@ public sealed class BindingAndConversionTests
             }
             """;
 
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [data.amount, Object.keys(data)] }}",
             context: TestEvaluator.WithData(json));
 
@@ -499,7 +500,7 @@ public sealed class BindingAndConversionTests
     {
         ExpressionContext context = new ExpressionContext().WithData("amount", JsonValue.Create(10.10m));
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ [amount] }}", context: context);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ [amount] }}", context: context);
 
         Assert.Equal("[10.10]", result?.ToJsonString());
     }
@@ -514,7 +515,7 @@ public sealed class BindingAndConversionTests
         };
         ExpressionContext context = new ExpressionContext().WithData("order", LargeOrder());
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ order.length }}", options, context);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ order.length }}", options, context);
 
         Assert.Equal("100000", result?.ToJsonString());
     }
@@ -581,7 +582,7 @@ public sealed class BindingAndConversionTests
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 
         Assert.ThrowsAny<OperationCanceledException>(
-            () => evaluator.Evaluate(JsonValue.Create("${{ 1 }}"), context, caller.Token));
+            () => evaluator.EvaluateString("${{ 1 }}", context, caller.Token));
 
         Assert.Equal(1, writtenEntries);
     }
@@ -599,7 +600,7 @@ public sealed class BindingAndConversionTests
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 
         Assert.Throws<InsufficientMemoryException>(
-            () => evaluator.Evaluate(JsonValue.Create("${{ 1 }}"), context, caller.Token));
+            () => evaluator.EvaluateString("${{ 1 }}", context, caller.Token));
     }
 
     [Fact]

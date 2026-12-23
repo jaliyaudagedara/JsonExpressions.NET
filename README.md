@@ -78,7 +78,24 @@ This prints:
 }
 ```
 
-Use `EvaluateJson` for JSON text, and `Evaluate` for a `JsonNode` you already have. Both return a new result and leave your document and data unchanged.
+There are three methods, named after what you pass in:
+
+| Method | You pass |
+|---|---|
+| `EvaluateJson` | JSON text |
+| `EvaluateNode` | A `JsonNode` you already have |
+| `EvaluateString` | One string value, such as `Hi ${{ customer.name }}` |
+
+```csharp
+JsonNode? greeting = evaluator.EvaluateString("Hi ${{ customer.name }}", expressionContext); // "Hi Ana"
+JsonNode? count = evaluator.EvaluateString("${{ order.items.length }}", expressionContext); // 2
+```
+
+**For a whole document as text, use `EvaluateJson`.** `EvaluateString` and `EvaluateNode` never parse JSON: give either one a document as a C# string, and you get one string back, not an object, and no error.
+
+Every method returns a `JsonNode?`. Read a single value with `GetValue<T>()`, such as `count?.GetValue<int>()`, or call `ToString()` for its text. When an expression gives `null`, you get a C# `null`.
+
+Each call returns a new result and leaves your document and data unchanged.
 
 Create one evaluator and reuse it: it is safe to use from several threads. It reads your document and data without copying them, so do not change them while an evaluation is running.
 
@@ -101,7 +118,7 @@ The full rules are in [docs/syntax.md](https://github.com/JaliyaUdagedara/JsonEx
 
 Expressions have no host or .NET access, and run with limits on time, memory and output. Two rules to follow:
 
-- **Put text your users type in the context, never in the document.** Text in the document can be run as an expression.
+- **Put text your users type in the context, never in the document or in a string you pass to `EvaluateString`.** A marker in either one runs as an expression.
 - **Run expressions from people you don't trust in a separate process or container.** An expression can still end the process it runs in.
 
 Read [docs/security.md](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/security.md) before you accept expressions from other people.

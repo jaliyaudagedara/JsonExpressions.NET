@@ -13,15 +13,15 @@ internal static class TestEvaluator
     public const string BusyLoopFor300Milliseconds =
         "${{ var start = Date.now(); while (Date.now() - start < 300) {} 1 }}";
 
-    public static JsonNode? Evaluate(
-        string template,
+    public static JsonNode? EvaluateString(
+        string value,
         JavaScriptExpressionLanguageOptions? options = null,
         ExpressionContext? context = null)
     {
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(options));
 
-        return evaluator.Evaluate(
-            JsonValue.Create(template),
+        return evaluator.EvaluateString(
+            value,
             context ?? new ExpressionContext(),
             TestContext.Current.CancellationToken);
     }
@@ -37,11 +37,11 @@ internal static class TestEvaluator
     }
 
     public static JsonExpressionException EvaluateExpectingFailure(
-        string template,
+        string value,
         JavaScriptExpressionLanguageOptions? options = null,
         ExpressionContext? context = null)
     {
-        return Assert.Throws<JsonExpressionException>(() => Evaluate(template, options, context));
+        return Assert.Throws<JsonExpressionException>(() => EvaluateString(value, options, context));
     }
 
     public static ExpressionContext WithData(string json)

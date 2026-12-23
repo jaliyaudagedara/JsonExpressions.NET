@@ -32,15 +32,15 @@ Print(evaluator.EvaluateJson(
     """,
     expressionContext));
 
-// Evaluate on a JsonNode: the template is already a tree, such as one built in code.
-PrintHeading("Webhook payload with Evaluate on a JsonNode");
+// EvaluateNode: the template is already a tree, such as one built in code.
+PrintHeading("Webhook payload with EvaluateNode");
 JsonObject webhook = new()
 {
     ["event"] = "order.placed",
     ["orderId"] = "${{ order.id }}",
     ["skus"] = "${{ order.items.map(item => item.sku) }}",
 };
-Print(evaluator.Evaluate(webhook, expressionContext));
+Print(evaluator.EvaluateNode(webhook, expressionContext));
 
 // A multi-line expression: JSON text cannot hold a raw line break inside a string, so a longer expression is set
 // from C#.
@@ -54,7 +54,7 @@ JsonObject shipping = new()
         }}
         """,
 };
-Print(evaluator.Evaluate(shipping, expressionContext));
+Print(evaluator.EvaluateNode(shipping, expressionContext));
 
 // Functions: an expression can define functions and variables. Its last statement gives the result, here an object,
 // which needs parentheses. Each expression runs on its own, so another marker cannot call these functions.
@@ -95,7 +95,7 @@ JsonObject invoice = new()
         }}
         """,
 };
-Print(evaluator.Evaluate(invoice, expressionContext));
+Print(evaluator.EvaluateNode(invoice, expressionContext));
 
 // Whole values and embedded markers: a marker that is the whole string keeps the result's type, and a marker among
 // other text gives a string. A number read unchanged keeps its text, and a computed one gets JavaScript's.
@@ -114,6 +114,8 @@ Print(evaluator.EvaluateJson(
     }
     """,
     expressionContext));
+Console.WriteLine("One string, without a document, with EvaluateString:");
+Print(evaluator.EvaluateString("Items: ${{ order.items.length }}", expressionContext));
 
 // Options: tighten the limits each expression runs under, for example for authors you trust less.
 PrintHeading("Options: a shorter ExpressionTimeout and a lower MaxResultLength");
@@ -156,7 +158,7 @@ using CancellationTokenSource cancellation = new();
 await cancellation.CancelAsync();
 try
 {
-    evaluator.Evaluate(webhook, expressionContext, cancellation.Token);
+    evaluator.EvaluateNode(webhook, expressionContext, cancellation.Token);
 }
 catch (OperationCanceledException)
 {

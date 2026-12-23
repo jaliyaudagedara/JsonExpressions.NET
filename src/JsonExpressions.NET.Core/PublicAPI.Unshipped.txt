@@ -7,8 +7,9 @@ JsonExpressions.NET.IExpressionLanguage
 JsonExpressions.NET.IExpressionLanguage.Evaluate(string! expression, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken) -> System.Text.Json.Nodes.JsonNode?
 JsonExpressions.NET.IExpressionLanguage.Name.get -> string!
 JsonExpressions.NET.JsonExpressionEvaluator
-JsonExpressions.NET.JsonExpressionEvaluator.Evaluate(System.Text.Json.Nodes.JsonNode? document, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
 JsonExpressions.NET.JsonExpressionEvaluator.EvaluateJson(string! json, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
+JsonExpressions.NET.JsonExpressionEvaluator.EvaluateNode(System.Text.Json.Nodes.JsonNode? node, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
+JsonExpressions.NET.JsonExpressionEvaluator.EvaluateString(string! value, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
 JsonExpressions.NET.JsonExpressionEvaluator.JsonExpressionEvaluator(JsonExpressions.NET.IExpressionLanguage! language, JsonExpressions.NET.JsonExpressionEvaluatorOptions? options = null) -> void
 JsonExpressions.NET.JsonExpressionEvaluatorOptions
 JsonExpressions.NET.JsonExpressionEvaluatorOptions.JsonExpressionEvaluatorOptions() -> void

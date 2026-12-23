@@ -14,7 +14,7 @@ public sealed class TimeoutTests
         """;
 
     [Fact]
-    public void Evaluate_TimeoutDuringSecondExpression_ThrowsWithItsPath()
+    public void EvaluateJson_TimeoutDuringSecondExpression_ThrowsWithItsPath()
     {
         FakeLanguage language = new(blockOnCall: 2);
         JsonExpressionEvaluator evaluator = new(language, WithDocumentTimeout(TimeSpan.FromSeconds(2)));
@@ -33,7 +33,7 @@ public sealed class TimeoutTests
     }
 
     [Fact]
-    public void Evaluate_LanguageIgnoresTimeout_ThrowsAtNextExpression()
+    public void EvaluateJson_LanguageIgnoresTimeout_ThrowsAtNextExpression()
     {
         FakeLanguage language = new(blockOnCall: 1, ignoresCancellation: true);
         JsonExpressionEvaluator evaluator = new(language, WithDocumentTimeout(TimeSpan.FromSeconds(1)));
@@ -52,7 +52,7 @@ public sealed class TimeoutTests
 
     // The token's timer is 30 real seconds away, so only the elapsed time can end the document.
     [Fact]
-    public void Evaluate_DeadlinePassedBeforeTimerFires_ThrowsDocumentTimeout()
+    public void EvaluateJson_DeadlinePassedBeforeTimerFires_ThrowsDocumentTimeout()
     {
         ManualTimeProvider timeProvider = new();
         FakeLanguage language = new(expression =>
@@ -77,7 +77,7 @@ public sealed class TimeoutTests
     }
 
     [Fact]
-    public void Evaluate_InfiniteTimeoutAfterLongTime_Completes()
+    public void EvaluateJson_InfiniteTimeoutAfterLongTime_Completes()
     {
         ManualTimeProvider timeProvider = new();
         FakeLanguage language = new(expression =>
@@ -100,7 +100,7 @@ public sealed class TimeoutTests
     }
 
     [Fact]
-    public void Evaluate_CallerCancelsDuringExpression_ThrowsOperationCanceled()
+    public void EvaluateJson_CallerCancelsDuringExpression_ThrowsOperationCanceled()
     {
         using CancellationTokenSource caller = new();
         caller.CancelAfter(TimeSpan.FromMilliseconds(50));

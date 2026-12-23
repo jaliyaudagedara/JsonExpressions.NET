@@ -30,8 +30,9 @@ namespace JsonExpressions.NET;
 /// <see cref="OperationCanceledException"/> for the caller's token.
 /// </description></item>
 /// <item><description>
-/// An <see cref="OperationCanceledException"/> after the document timeout has fired becomes a
-/// <see cref="JsonExpressionException"/> with an inner <see cref="TimeoutException"/>.
+/// An <see cref="OperationCanceledException"/> after the evaluation has passed
+/// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/> becomes a <see cref="JsonExpressionException"/> with
+/// an inner <see cref="TimeoutException"/>.
 /// </description></item>
 /// <item><description>An <see cref="OutOfMemoryException"/> is not wrapped.</description></item>
 /// <item><description>
@@ -55,7 +56,8 @@ public interface IExpressionLanguage
     /// <param name="expression">The trimmed text between <c>${{</c> and <c>}}</c>. It is never empty.</param>
     /// <param name="context">The named data the expression can read. Read it, never change it.</param>
     /// <param name="cancellationToken">
-    /// Cancelled when the caller cancels or the document timeout fires. The language must then throw
+    /// Cancelled when the caller cancels or the evaluation passes
+    /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/>. The language must then throw
     /// <see cref="OperationCanceledException"/>. A language that ignores it is not stopped: the timeout is reported
     /// at the next expression, if there is one; an overrun in the last expression is not reported.
     /// </param>

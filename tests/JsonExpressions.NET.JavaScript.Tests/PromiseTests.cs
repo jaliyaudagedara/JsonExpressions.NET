@@ -9,7 +9,7 @@ public sealed class PromiseTests
     [InlineData("${{ (async () => 7)() }}", "7")]
     public void Evaluate_FulfilledPromise_ReturnsItsValue(string template, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate(template);
+        JsonNode? result = TestEvaluator.EvaluateString(template);
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }

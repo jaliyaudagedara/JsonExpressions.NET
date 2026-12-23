@@ -10,8 +10,8 @@ namespace JsonExpressions.NET;
 /// </summary>
 internal static class JsonText
 {
-    // The depth System.Text.Json parses to by default, so both entry points accept the same documents. The
-    // document they return is held to it too.
+    // The depth System.Text.Json parses to by default, so EvaluateJson and EvaluateNode accept the same
+    // documents. The document they return is held to it too.
     public const int MaxDepth = 64;
 
     // Interpolated text is a string value, so it is escaped once when the result is written. Escaping it here as
