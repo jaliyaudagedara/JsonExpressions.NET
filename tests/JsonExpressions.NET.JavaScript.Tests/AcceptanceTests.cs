@@ -176,6 +176,27 @@ public sealed class AcceptanceTests
     }
 
     [Fact]
+    public void EvaluateString_ContextFromJsonObject_ReadsEachPropertyByName()
+    {
+        JsonObject order = JsonNode.Parse(
+            """
+            {
+                "id": 12345678901234567890,
+                "items": [
+                    {
+                        "sku": "PEN-01"
+                    }
+                ]
+            }
+            """)!.AsObject();
+        ExpressionContext context = new(order);
+
+        JsonNode? result = TestEvaluator.EvaluateString("${{ id }}: ${{ items[0].sku }}", context: context);
+
+        Assert.Equal("12345678901234567890: PEN-01", result?.GetValue<string>());
+    }
+
+    [Fact]
     public void EvaluateJson_QuoteInContextData_StaysInsideItsValue()
     {
         const string name = "Ana\", \"vip\": \"yes";

@@ -13,8 +13,9 @@ namespace JsonExpressions.NET;
 /// What an expression computes from a number follows the language's own arithmetic.
 /// </para>
 /// <para>
-/// Every context name is an ASCII identifier, which <see cref="ExpressionContext.WithData"/> checks. Throw for a name
-/// the language cannot use, such as one of its reserved words.
+/// Every context name is an ASCII identifier: the <see cref="ExpressionContext"/> constructor and
+/// <see cref="ExpressionContext.WithData"/> both check it. Throw for a name the language cannot use, such as one of
+/// its reserved words.
 /// </para>
 /// <para>
 /// Implementations must be thread-safe: one evaluator can be shared between threads, so <see cref="Evaluate"/> may

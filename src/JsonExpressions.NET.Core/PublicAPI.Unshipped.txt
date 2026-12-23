@@ -2,6 +2,7 @@
 JsonExpressions.NET.ExpressionContext
 JsonExpressions.NET.ExpressionContext.Data.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
 JsonExpressions.NET.ExpressionContext.ExpressionContext() -> void
+JsonExpressions.NET.ExpressionContext.ExpressionContext(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, System.Text.Json.Nodes.JsonNode?>>! data) -> void
 JsonExpressions.NET.ExpressionContext.WithData(string! name, System.Text.Json.Nodes.JsonNode? value) -> JsonExpressions.NET.ExpressionContext!
 JsonExpressions.NET.IExpressionLanguage
 JsonExpressions.NET.IExpressionLanguage.Evaluate(string! expression, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken) -> System.Text.Json.Nodes.JsonNode?
