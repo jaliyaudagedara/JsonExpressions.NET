@@ -56,10 +56,11 @@ public sealed class JavaScriptExpressionLanguageOptions
     /// <para>
     /// It runs after the library has applied its limits and defaults, so it can replace them: for example the time
     /// zone (UTC by default, set through both <c>TimeZone</c> and <c>Temporal.TimeZoneProvider</c>), the culture
-    /// (invariant by default) or a module loader for <c>import</c>. <see cref="ExpressionTimeout"/>, the document
-    /// timeout and the caller's cancellation are set after it, so they always apply: <c>TimeoutInterval</c> can only
-    /// shorten the time. Pass your cancellation token to <c>Evaluate</c>, not here. A setting made here can also remove
-    /// another limit or enable .NET access, which makes expressions unsafe to run from untrusted authors.
+    /// (invariant by default) or a module loader for <c>import</c>. <see cref="ExpressionTimeout"/>, the evaluator's
+    /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/> and the caller's cancellation are set after it, so
+    /// they always apply: <c>TimeoutInterval</c> can only shorten the time. Pass your cancellation token to the
+    /// evaluator, not here. A setting made here can also remove another limit or enable .NET access, which makes
+    /// expressions unsafe to run from untrusted authors.
     /// https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript.md#configureengine lists those
     /// settings.
     /// </para>

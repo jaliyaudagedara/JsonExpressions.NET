@@ -17,9 +17,9 @@ Jint is not an operating system security boundary. The limits stop ordinary mist
 
 ## Template injection
 
-A document is code too, so text typed by a user must never become part of it.
+A marker runs wherever it appears in a document, or in a string you pass to `EvaluateString`. So text typed by a user must never become part of either.
 
-**Put user text in the context, never in the document.** Here the user typed `${{ customer.email }}` as their gift message, and it is stored in `order.giftMessage`:
+**Put user text in the context instead.** Here the user typed `${{ customer.email }}` as their gift message, and it is stored in `order.giftMessage`:
 
 ```csharp
 JsonNode? result = evaluator.EvaluateJson(
@@ -39,11 +39,11 @@ The message stays plain text:
 }
 ```
 
-If you pasted the message into the JSON text instead, it would be evaluated and reveal the email address.
+If you pasted the message into the JSON text instead, or passed it to `EvaluateString`, it would be evaluated and reveal the email address.
 
 **Never evaluate a result again.** Markers inside data are left as text only because each value is scanned [once](syntax.md#single-pass).
 
-**If you must merge user text into a document, check it first.** `ContainsExpression` returns `true` for any text that contains `${{`:
+**If you must merge user text into a document or a string, check it first.** `ContainsExpression` returns `true` for any text that contains `${{`:
 
 ```csharp
 if (JsonExpressionSyntax.ContainsExpression(giftMessage))
@@ -81,18 +81,18 @@ Paths and messages can also contain line breaks. Use structured logging, or remo
 
 ## Resource limits
 
-Each JavaScript expression has its own [limits](javascript.md#limits). `JsonExpressionEvaluatorOptions` adds two for the whole document:
+Each JavaScript expression has its own [limits](javascript.md#limits). `JsonExpressionEvaluatorOptions` adds two for each call, whether you pass a document or one string:
 
 | Option | Default | What it limits |
 |---|---|---|
-| `DocumentTimeout` | 30 seconds | The time for the whole document. At most about 49 days, or `Timeout.InfiniteTimeSpan` for no limit |
+| `DocumentTimeout` | 30 seconds | The time for the whole call. At most about 49 days, or `Timeout.InfiniteTimeSpan` for no limit |
 | `MaxOutputLength` | 16,777,216 characters | The text that all expressions produce together. The document's own text does not count |
 
 The limits have gaps:
 
 - **Time:** limits are checked between steps, so one long built-in call can run past them. It is reported as a timeout when it returns.
 - **Memory:** one built-in call can use far more than `MemoryLimitBytes`. If the process runs out, .NET throws `OutOfMemoryException`, which the library does not wrap. Let the process end, and start a new one.
-- **Other languages:** if a language ignores cancellation, a document timeout is noticed only when the next expression starts. It is not reported if the last expression is the slow one.
+- **Other languages:** if a language ignores cancellation, `DocumentTimeout` is noticed only when the next expression starts. It is not reported if the last expression is the slow one.
 
 ## Context binding
 

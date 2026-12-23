@@ -29,7 +29,7 @@ public sealed class AcceptanceTests
     [InlineData("${{ order.items['0'] }}", """{"sku":"PEN-01","name":"pen","price":10.10,"quantity":2}""")]
     public void Evaluate_UseCase_ReturnsExpectedJson(string template, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.Evaluate(template, context: TestShop.CreateContext());
+        JsonNode? result = TestEvaluator.EvaluateString(template, context: TestShop.CreateContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -89,7 +89,7 @@ public sealed class AcceptanceTests
     }
 
     [Fact]
-    public void Evaluate_NestedDocument_ChangesOnlyMarkedValues()
+    public void EvaluateJson_NestedDocument_ChangesOnlyMarkedValues()
     {
         string json =
             """
@@ -173,5 +173,28 @@ public sealed class AcceptanceTests
         JsonNode? result = TestEvaluator.EvaluateJson(json, TestShop.CreateContext());
 
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expectedJson), result), result?.ToJsonString());
+    }
+
+    [Fact]
+    public void EvaluateJson_QuoteInContextData_StaysInsideItsValue()
+    {
+        const string name = "Ana\", \"vip\": \"yes";
+        string json =
+            """
+            {
+                "greeting": "Hi ${{ name }}",
+                "name": "${{ name }}"
+            }
+            """;
+        ExpressionContext context = new ExpressionContext().WithData("name", name);
+        JsonObject expected = new()
+        {
+            ["greeting"] = "Hi " + name,
+            ["name"] = name,
+        };
+
+        JsonNode? result = TestEvaluator.EvaluateJson(json, context);
+
+        Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(result!.ToJsonString())), result.ToJsonString());
     }
 }

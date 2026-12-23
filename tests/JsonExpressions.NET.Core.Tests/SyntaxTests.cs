@@ -28,6 +28,7 @@ public sealed class SyntaxTests
         ("x ${{ ({a:'}}'}).a }} y", "x <({a:'}}'}).a> y"),
         ("Total: $${{ p }}", "Total: $<p>"),
         ("$$${{ x }}", "$$<x>"),
+        ("""{"n":"${{ x }}"}""", """{"n":"<x>"}"""),
     ];
 
     private static readonly string[] _literalRows =
@@ -66,48 +67,53 @@ public sealed class SyntaxTests
     [Theory]
     [MemberData(nameof(WholeValues))]
     [MemberData(nameof(InterpolatedValues))]
-    public void Evaluate_MarkedValue_ReplacesEachMarker(string value, string expected)
+    public void EvaluateString_MarkedValue_ReplacesEachMarker(string value, string expected)
     {
-        JsonNode? result = Evaluate(value, new FakeLanguage());
+        JsonNode? result = TestEvaluator.EvaluateString(value, new FakeLanguage());
 
         Assert.Equal(expected, result!.GetValue<string>());
     }
 
     [Fact]
-    public void Evaluate_WholeValue_ReturnsLanguageNodeAsIs()
+    public void EvaluateString_WholeValue_ReturnsLanguageNodeAsIs()
     {
         JsonNode languageResult = JsonValue.Create("text");
 
-        JsonNode? result = Evaluate("${{ x }}", new FakeLanguage(_ => languageResult));
+        JsonNode? result = TestEvaluator.EvaluateString("${{ x }}", new FakeLanguage(_ => languageResult));
 
         Assert.Same(languageResult, result);
     }
 
     [Theory]
     [MemberData(nameof(LiteralValues))]
-    public void Evaluate_LiteralValue_IsUnchangedAndNotEvaluated(string value)
+    public void EvaluateString_LiteralValue_IsUnchangedAndNotEvaluated(string value)
     {
         FakeLanguage language = new();
 
-        JsonNode? result = Evaluate(value, language);
+        JsonNode? result = TestEvaluator.EvaluateString(value, language);
 
         Assert.Equal(value, result!.GetValue<string>());
         Assert.Empty(language.Calls);
     }
 
-    [Fact]
-    public void Evaluate_WholeValue_KeepsResultType()
+    [Theory]
+    [InlineData("42", JsonValueKind.Number)]
+    [InlineData("true", JsonValueKind.True)]
+    [InlineData("null", JsonValueKind.Null)]
+    public void EvaluateString_WholeValue_KeepsResultType(string languageResultJson, JsonValueKind expectedKind)
     {
-        JsonNode? result = Evaluate("${{ n }}", new FakeLanguage(_ => JsonValue.Create(42)));
+        FakeLanguage language = new(_ => JsonNode.Parse(languageResultJson));
 
-        Assert.Equal(JsonValueKind.Number, result!.GetValueKind());
-        Assert.Equal(42, result.GetValue<int>());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ n }}", language);
+
+        Assert.Equal(expectedKind, result?.GetValueKind() ?? JsonValueKind.Null);
+        Assert.Equal(languageResultJson, result?.ToJsonString() ?? "null");
     }
 
     [Fact]
-    public void Evaluate_InterpolatedValue_GivesString()
+    public void EvaluateString_InterpolatedValue_GivesString()
     {
-        JsonNode? result = Evaluate("n=${{ n }}", new FakeLanguage(_ => JsonValue.Create(42)));
+        JsonNode? result = TestEvaluator.EvaluateString("n=${{ n }}", new FakeLanguage(_ => JsonValue.Create(42)));
 
         Assert.Equal("n=42", result!.GetValue<string>());
     }
@@ -131,17 +137,17 @@ public sealed class SyntaxTests
         ]
         """,
         """[["<x>","ü","say \"hi\""]]""")]
-    public void Evaluate_InterpolatedResult_UsesTextRules(string languageResultJson, string expected)
+    public void EvaluateString_InterpolatedResult_UsesTextRules(string languageResultJson, string expected)
     {
         FakeLanguage language = new(_ => JsonNode.Parse(languageResultJson));
 
-        JsonNode? result = Evaluate("[${{ v }}]", language);
+        JsonNode? result = TestEvaluator.EvaluateString("[${{ v }}]", language);
 
         Assert.Equal(expected, result!.GetValue<string>());
     }
 
     [Fact]
-    public void Evaluate_InterpolatedResultWrappingClrValues_IsWrittenUnescaped()
+    public void EvaluateString_InterpolatedResultWrappingClrValues_IsWrittenUnescaped()
     {
         JsonObject languageResult = new()
         {
@@ -150,7 +156,7 @@ public sealed class SyntaxTests
             ["item"] = JsonValue.Create(new Item("José <b>", 2)),
         };
 
-        JsonNode? result = Evaluate("[${{ v }}]", new FakeLanguage(_ => languageResult));
+        JsonNode? result = TestEvaluator.EvaluateString("[${{ v }}]", new FakeLanguage(_ => languageResult));
 
         Assert.Equal(
             """[{"date":"2026-12-21T00:00:00Z","amount":10.10,"item":{"Name":"José <b>","Count":2}}]""",
@@ -158,7 +164,7 @@ public sealed class SyntaxTests
     }
 
     [Fact]
-    public void Evaluate_InterpolatedStringKindClrValues_AreInsertedWithoutQuotes()
+    public void EvaluateString_InterpolatedStringKindClrValues_AreInsertedWithoutQuotes()
     {
         Dictionary<string, JsonNode> results = new()
         {
@@ -167,7 +173,7 @@ public sealed class SyntaxTests
             ["letter"] = JsonValue.Create('é'),
         };
 
-        JsonNode? result = Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ date }} ${{ id }} ${{ letter }}",
             new FakeLanguage(expression => results[expression]));
 
@@ -207,7 +213,7 @@ public sealed class SyntaxTests
 
     [Theory]
     [MemberData(nameof(InvalidValues))]
-    public void Evaluate_InvalidSyntax_ThrowsWithPathAndWholeValue(string value)
+    public void EvaluateNode_InvalidSyntax_ThrowsWithPathAndWholeValue(string value)
     {
         JsonObject document = new()
         {
@@ -216,9 +222,21 @@ public sealed class SyntaxTests
         JsonExpressionEvaluator evaluator = new(new FakeLanguage());
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.Evaluate(document, new ExpressionContext(), TestContext.Current.CancellationToken));
+            () => evaluator.EvaluateNode(document, new ExpressionContext(), TestContext.Current.CancellationToken));
 
         Assert.Equal("$.field", exception.Path);
+        Assert.Equal(value, exception.Expression);
+        Assert.Null(exception.Language);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidValues))]
+    public void EvaluateString_InvalidSyntax_ThrowsWithRootPathAndWholeValue(string value)
+    {
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => TestEvaluator.EvaluateString(value, new FakeLanguage()));
+
+        Assert.Equal("$", exception.Path);
         Assert.Equal(value, exception.Expression);
         Assert.Null(exception.Language);
     }
@@ -242,16 +260,6 @@ public sealed class SyntaxTests
     public void ContainsExpression_Null_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => JsonExpressionSyntax.ContainsExpression(null!));
-    }
-
-    private static JsonNode? Evaluate(string value, FakeLanguage language)
-    {
-        JsonExpressionEvaluator evaluator = new(language);
-
-        return evaluator.Evaluate(
-            JsonValue.Create(value),
-            new ExpressionContext(),
-            TestContext.Current.CancellationToken);
     }
 
     private sealed record Item(string Name, int Count);

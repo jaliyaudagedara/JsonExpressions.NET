@@ -4,6 +4,8 @@ An expression goes inside `${{ }}`, in a JSON string value. This page has the fu
 
 The examples use JavaScript. Its own rules are in [javascript.md](javascript.md).
 
+An example in quotes, such as `"${{ order.items.length }}"`, is a string value as written in JSON text. For `EvaluateString`, pass what is between the quotes: `evaluator.EvaluateString("${{ order.items.length }}", expressionContext)` gives `2`.
+
 ## Example data
 
 The examples in these docs read this shop order. `order`, `customer` and `store` are each stored in the context under that name:
@@ -56,7 +58,7 @@ An expression can span several lines. JSON text cannot hold a raw line break ins
 
 ## Markers
 
-What surrounds the marker decides the type of the result:
+A string value is one of three kinds. Only a marker on its own keeps the type of its result:
 
 | String value | Kind | Result |
 |---|---|---|
@@ -66,14 +68,33 @@ What surrounds the marker decides the type of the result:
 
 - **Spaces inside a marker don't matter.** `${{ x }}` and `${{x}}` are the same.
 - **Spaces outside it do.** `" ${{ x }}"` is an interpolation, so it gives a string.
-- **To get a string from a whole value,** convert it: `"${{ String(order.items.length) }}"` gives `"2"`.
 - **There is no escape sequence.** `"$${{ order.items[0].price }}"` gives `"$10.10"`. To write a literal `${{`, use an expression that returns it: `"${{ '${{' }}"`.
 - **Put parentheses around a JavaScript object.** `"${{ ({a: 1}) }}"` gives `{"a":1}`. Without them, JavaScript reads `{` as the start of a block, and `"${{ {a: 1} }}"` gives `1`.
 - **An expression can hold several statements.** The result is the value of the last one: `"${{ var a = 1; a }}"` gives `1`.
 
+### Choosing the type
+
+A whole value has the type the expression returns. The JSON quotes around the marker don't make it a string. To get another type, convert in the expression:
+
+| To get | Write | Result |
+|---|---|---|
+| The type the value has | `"${{ order.items[0].price }}"` | `10.10` |
+| A string | `"${{ String(order.items.length) }}"` | `"2"` |
+| A string with two decimals | `"${{ order.items[0].price.toFixed(2) }}"` | `"10.10"` |
+| A number from text | `"${{ Number('42') }}"` | `42` |
+| A boolean | `"${{ order.items.length > 1 }}"` | `true` |
+| A fixed number or boolean | `42` or `true`, without quotes | Unchanged |
+
+The last row is for JSON text and `JsonNode` values. `EvaluateString` always takes a string, so `EvaluateString("42", expressionContext)` gives the string `"42"`.
+
+Two JavaScript rules to know:
+
+- `String(order.items[0].price)` gives `"10.1"`, because JavaScript drops the last zero. Use `toFixed(2)` to keep it.
+- `Boolean('false')` gives `true`, because the text isn't empty. Compare it instead: `value === 'true'`, where `value` is your text.
+
 ### Examples
 
-How a string is split, and the text the language receives:
+How a string is split, and the text the language receives. The strings are shown without JSON quotes or escapes:
 
 | String value | Kind | Parts |
 |---|---|---|
@@ -110,7 +131,7 @@ In an interpolation, each result becomes text:
 | `null` or `undefined` | Nothing (the empty string) |
 | A string | The string itself |
 | A number or a boolean | Its JSON text: `"Price: ${{ order.items[0].price }}"` gives `"Price: 10.10"` |
-| An object or an array | Compact JSON: `${{ ({name: 'José <b>'}) }}` gives `{"name":"José <b>"}` |
+| An object or an array | Compact JSON: `"Customer: ${{ ({name: 'José <b>'}) }}"` gives the text `Customer: {"name":"José <b>"}` |
 
 Inside that compact JSON, an emoji or any other character outside the Basic Multilingual Plane becomes two `\uXXXX` escapes. A plain string keeps it as it is.
 
@@ -154,6 +175,6 @@ In JSON text, a backslash must be doubled:
 | Where | How to write it |
 |---|---|
 | JSON text, for `EvaluateJson` | `"${{ /\\x27/.test(order.giftMessage) }}"` |
-| A C# verbatim string, for `Evaluate` | `@"${{ /\x27/.test(order.giftMessage) }}"` |
+| A C# verbatim string, for `EvaluateString` or a string you put in a `JsonNode` | `@"${{ /\x27/.test(order.giftMessage) }}"` |
 
 With a single backslash, `\x` is not valid JSON, and `EvaluateJson` throws `JsonException`.

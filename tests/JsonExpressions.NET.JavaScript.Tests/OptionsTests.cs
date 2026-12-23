@@ -42,7 +42,7 @@ public sealed class OptionsTests
             ExpressionTimeout = TimeSpan.FromMilliseconds(int.MaxValue - 1L),
         };
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ Promise.resolve(42) }}", options);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ Promise.resolve(42) }}", options);
 
         Assert.Equal("42", result?.ToJsonString());
     }
@@ -113,7 +113,7 @@ public sealed class OptionsTests
     [Fact]
     public void Evaluate_DefaultTimeZone_IsUtc()
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ new Date(2026, 0, 2).toISOString() }}");
+        JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}");
 
         Assert.Equal("2026-01-02T00:00:00.000Z", result?.GetValue<string>());
     }
@@ -127,7 +127,7 @@ public sealed class OptionsTests
             ConfigureEngine = engineOptions => engineOptions.TimeZone = plusFive,
         };
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ new Date(2026, 0, 2).toISOString() }}", options);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}", options);
 
         Assert.Equal("2026-01-01T19:00:00.000Z", result?.GetValue<string>());
     }
@@ -135,7 +135,7 @@ public sealed class OptionsTests
     [Fact]
     public void Evaluate_DefaultTemporalTimeZone_IsUtc()
     {
-        JsonNode? result = TestEvaluator.Evaluate("${{ Temporal.Now.timeZoneId() }}");
+        JsonNode? result = TestEvaluator.EvaluateString("${{ Temporal.Now.timeZoneId() }}");
 
         Assert.Equal("UTC", result?.GetValue<string>());
     }
@@ -148,7 +148,7 @@ public sealed class OptionsTests
             ConfigureEngine = engineOptions => engineOptions.Temporal.TimeZoneProvider = DefaultTimeZoneProvider.Instance,
         };
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ Temporal.Now.timeZoneId() }}", options);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ Temporal.Now.timeZoneId() }}", options);
 
         Assert.Equal(DefaultTimeZoneProvider.Instance.GetDefaultTimeZone(), result?.GetValue<string>());
     }
@@ -157,7 +157,7 @@ public sealed class OptionsTests
     [Fact]
     public void Evaluate_IntlDateTimeFormatGivenUtc_FormatsInUtc()
     {
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'UTC' })"
             + ".format(new Date(Date.UTC(2026,0,2,13,4,5))) }}");
 
@@ -168,7 +168,7 @@ public sealed class OptionsTests
     public void Evaluate_DefaultCulture_IsInvariant()
     {
         // Day and month order and the AM/PM casing differ from common host cultures such as en-NZ and en-GB.
-        JsonNode? result = TestEvaluator.Evaluate("${{ new Date(Date.UTC(2026,0,2,13,4,5)).toLocaleString() }}");
+        JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(Date.UTC(2026,0,2,13,4,5)).toLocaleString() }}");
 
         Assert.Equal("1/2/2026, 1:04:05 PM", result?.GetValue<string>());
     }
@@ -181,7 +181,7 @@ public sealed class OptionsTests
             ConfigureEngine = engineOptions => engineOptions.Culture = CultureInfo.GetCultureInfo("de-DE"),
         };
 
-        JsonNode? result = TestEvaluator.Evaluate("${{ (1234.5).toLocaleString() }}", options);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ (1234.5).toLocaleString() }}", options);
 
         Assert.Equal("1.234,5", result?.GetValue<string>());
     }

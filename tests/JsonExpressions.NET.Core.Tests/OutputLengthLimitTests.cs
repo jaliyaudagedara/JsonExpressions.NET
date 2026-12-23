@@ -33,24 +33,22 @@ public sealed class OutputLengthLimitTests
     [InlineData("<${{ emoji }}>", 2)]
     [InlineData("<${{ face }}>", 20)]
     [InlineData("<${{ text }}${{ text }}>", 20)]
-    public void Evaluate_OutputLength_IsAllowedUpToMaxOutputLength(string template, int length)
+    public void EvaluateString_OutputLength_IsAllowedUpToMaxOutputLength(string template, int length)
     {
-        JsonNode document = JsonValue.Create(template);
-
-        Assert.Null(Record.Exception(() => Evaluate(WithMaxOutputLength(length), document)));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(WithMaxOutputLength(length - 1), document));
+        Assert.Null(Record.Exception(() => EvaluateString(WithMaxOutputLength(length), template)));
+        Assert.Throws<JsonExpressionException>(() => EvaluateString(WithMaxOutputLength(length - 1), template));
     }
 
     [Theory]
     [InlineData("${{ text }}")]
     [InlineData("<${{ text }}>")]
-    public void Evaluate_ResultsTogetherOverMaxOutputLength_ThrowsAtTheOneThatCrossesIt(string template)
+    public void EvaluateNode_ResultsTogetherOverMaxOutputLength_ThrowsAtTheOneThatCrossesIt(string template)
     {
         JsonExpressionEvaluator evaluator = WithMaxOutputLength(25);
         JsonArray document = [template, template, template];
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => Evaluate(evaluator, document));
+            () => EvaluateNode(evaluator, document));
 
         Assert.Equal("$[2]", exception.Path);
         Assert.Equal("text", exception.Expression);
@@ -63,7 +61,7 @@ public sealed class OutputLengthLimitTests
     }
 
     [Fact]
-    public void Evaluate_LiteralsAndStructure_DoNotCount()
+    public void EvaluateNode_LiteralsAndStructure_DoNotCount()
     {
         JsonNode document = JsonNode.Parse(
             """
@@ -76,18 +74,18 @@ public sealed class OutputLengthLimitTests
             }
             """)!;
 
-        JsonNode? result = Evaluate(WithMaxOutputLength(10), document);
+        JsonNode? result = EvaluateNode(WithMaxOutputLength(10), document);
 
         Assert.NotNull(result);
     }
 
     [Fact]
-    public void Evaluate_SecondDocument_IsCountedSeparately()
+    public void EvaluateString_SecondCall_IsCountedSeparately()
     {
         JsonExpressionEvaluator evaluator = WithMaxOutputLength(12);
 
-        Evaluate(evaluator, JsonValue.Create("${{ text }}"));
-        JsonNode? result = Evaluate(evaluator, JsonValue.Create("${{ text }}"));
+        EvaluateString(evaluator, "${{ text }}");
+        JsonNode? result = EvaluateString(evaluator, "${{ text }}");
 
         Assert.NotNull(result);
     }
@@ -117,8 +115,13 @@ public sealed class OutputLengthLimitTests
         return new JsonExpressionEvaluator(language, options);
     }
 
-    private static JsonNode? Evaluate(JsonExpressionEvaluator evaluator, JsonNode document)
+    private static JsonNode? EvaluateNode(JsonExpressionEvaluator evaluator, JsonNode node)
     {
-        return evaluator.Evaluate(document, new ExpressionContext(), TestContext.Current.CancellationToken);
+        return evaluator.EvaluateNode(node, new ExpressionContext(), TestContext.Current.CancellationToken);
+    }
+
+    private static JsonNode? EvaluateString(JsonExpressionEvaluator evaluator, string value)
+    {
+        return evaluator.EvaluateString(value, new ExpressionContext(), TestContext.Current.CancellationToken);
     }
 }

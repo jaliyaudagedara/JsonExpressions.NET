@@ -139,9 +139,10 @@ Set these in `JavaScriptExpressionLanguageOptions`. Each expression gets its own
 | `MaxRecursionDepth` | 256 | How many times one function can be on the call stack at once |
 | `MaxResultLength` | 4,194,304 characters | The result's JSON text |
 
-- One long built-in call or regular expression match can run past the time limit. It is reported as a timeout afterwards.
+- One long built-in call can run past the time limit. It is reported as a timeout afterwards.
+- Each regular expression match gets up to `ExpressionTimeout`, counted from when the match starts. So an expression can take longer than `ExpressionTimeout`, but it still fails with a timeout. `DocumentTimeout` and your cancellation token do not interrupt a match.
 - Returning a large part of the context can reach `MemoryLimitBytes`.
-- The limits for the whole document are in [security.md](security.md#resource-limits).
+- The limits for each call to the evaluator are in [security.md](security.md#resource-limits).
 
 ## Fixed settings
 
@@ -150,7 +151,7 @@ These have no option of their own. Only `ConfigureEngine` can change them:
 - .NET access is off.
 - The culture is invariant, and the time zone is UTC for `Date` and `Temporal`.
 - `Atomics.wait` is disabled.
-- Each regular expression match is limited to `ExpressionTimeout`.
+- Each regular expression match is limited to `ExpressionTimeout`: see [Limits](#limits).
 - The stack-overflow guard is on. It stops most runaway recursion, not all, and a stack overflow ends the process: see [security.md](security.md).
 
 `Intl.DateTimeFormat` is an exception: it uses the host's time zone unless you pass `timeZone: 'UTC'`. `toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` on a `Date` do use UTC.
@@ -174,8 +175,8 @@ JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(options
 - It runs once for each expression, possibly on several threads at once, so it must be thread-safe.
 - Create any object you give to Jint, such as a constraint, inside it. Never share one between engines.
 - To change the time zone, set both `TimeZone` and `Temporal.TimeZoneProvider`.
-- `ExpressionTimeout`, `MaxResultLength`, the document timeout and your cancellation token always apply. `TimeoutInterval` can only shorten the time.
-- Pass your cancellation token to `Evaluate` or `EvaluateJson`, not here.
+- `ExpressionTimeout`, `MaxResultLength`, `DocumentTimeout` and your cancellation token always apply. `TimeoutInterval` can only shorten the time.
+- Pass your cancellation token to the evaluator, not here.
 
 ### Settings to avoid with untrusted authors
 

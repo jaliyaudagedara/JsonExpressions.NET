@@ -3,8 +3,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// An expression in a document could not be evaluated: its syntax is invalid, the language failed, the evaluation
-/// timed out, or the output was too long.
+/// An expression in a document, or in one string value, could not be evaluated: its syntax is invalid, the language
+/// failed, the evaluation timed out, or the output was too long.
 /// </summary>
 /// <remarks>
 /// The message names the path and the language and never includes data values. The
@@ -48,11 +48,12 @@ public sealed class JsonExpressionException : Exception
     /// <c>$['first name'].x</c>.
     /// </summary>
     /// <remarks>
-    /// The path starts at the node passed to the evaluator, also when that node is part of a larger tree. Its format
-    /// is that of <see cref="System.Text.Json.Nodes.JsonNode.GetPath"/> in .NET 10, on every runtime. It is not an
-    /// RFC 9535 Normalized Path. It can be ambiguous for a property name that contains a single quote, for an
-    /// empty name, or for a name with control characters. For example, <c>it's</c> gives <c>$['it's']</c>, the empty
-    /// name gives <c>$.</c>, and a name holding a line break gives a path holding the raw line break.
+    /// The path starts at the node passed to the evaluator, also when that node is part of a larger tree. For
+    /// <see cref="JsonExpressionEvaluator.EvaluateString"/> it is always <c>$</c>. Its format is that of
+    /// <see cref="System.Text.Json.Nodes.JsonNode.GetPath"/> in .NET 10, on every runtime. It is not an RFC 9535
+    /// Normalized Path. It can be ambiguous for a property name that contains a single quote, for an empty name, or
+    /// for a name with control characters. For example, <c>it's</c> gives <c>$['it's']</c>, the empty name gives
+    /// <c>$.</c>, and a name holding a line break gives a path holding the raw line break.
     /// </remarks>
     public string Path { get; }
 

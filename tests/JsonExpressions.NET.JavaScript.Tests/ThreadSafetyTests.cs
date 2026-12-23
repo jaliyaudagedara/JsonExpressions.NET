@@ -33,23 +33,23 @@ public sealed class ThreadSafetyTests
         """;
 
     [Fact]
-    public void Evaluate_SharedEvaluatorAndDocumentInParallel_MatchesSingleThreadedResult()
+    public void EvaluateNode_SharedEvaluatorAndDocumentInParallel_MatchesSingleThreadedResult()
     {
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         string expected = evaluator
-            .Evaluate(JsonNode.Parse(DocumentJson), TestShop.CreateContext(), cancellationToken)!
+            .EvaluateNode(JsonNode.Parse(DocumentJson), TestShop.CreateContext(), cancellationToken)!
             .ToJsonString();
 
         ForEachWorker(
             DocumentJson,
             (document, context) => Assert.Equal(
                 expected,
-                evaluator.Evaluate(document, context, cancellationToken)!.ToJsonString()));
+                evaluator.EvaluateNode(document, context, cancellationToken)!.ToJsonString()));
     }
 
     [Fact]
-    public void Evaluate_SharedDocumentFailsInParallel_EveryFailureHasTheRightPath()
+    public void EvaluateNode_SharedDocumentFailsInParallel_EveryFailureHasTheRightPath()
     {
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 
@@ -58,7 +58,7 @@ public sealed class ThreadSafetyTests
             (document, context) =>
             {
                 JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-                    () => evaluator.Evaluate(document, context, TestContext.Current.CancellationToken));
+                    () => evaluator.EvaluateNode(document, context, TestContext.Current.CancellationToken));
 
                 Assert.Equal("$.orders[1].id", exception.Path);
             });

@@ -48,7 +48,7 @@ public sealed class IsolationTests
     [Fact]
     public void Evaluate_ExpressionAssignsObjectProperty_Succeeds()
     {
-        JsonNode? result = TestEvaluator.Evaluate(
+        JsonNode? result = TestEvaluator.EvaluateString(
             "${{ data.o = {x:1}; data.o.x }}",
             context: TestEvaluator.WithData(DataJson));
 
