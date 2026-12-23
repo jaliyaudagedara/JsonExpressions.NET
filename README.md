@@ -9,10 +9,8 @@ The project is in early development (0.x), so its API may change between release
 ## Install
 
 ```shell
-dotnet add package JsonExpressions.NET.JavaScript --prerelease
+dotnet add package JsonExpressions.NET.JavaScript
 ```
-
-Only pre-release versions are available until 0.1.0, so `--prerelease` is needed.
 
 It needs .NET 10 or later, and brings in `JsonExpressions.NET.Core`, which finds the expressions in the document.
 
@@ -98,6 +96,8 @@ Every method returns a `JsonNode?`. Read a single value with `GetValue<T>()`, su
 Each call returns a new result and leaves your document and data unchanged.
 
 Create one evaluator and reuse it: it is safe to use from several threads. It reads your document and data without copying them, so do not change them while an evaluation is running.
+
+`WithData` returns a new context and leaves the original unchanged, so use the one it returns. If your data is already in a `Dictionary<string, JsonNode?>`, pass it to the constructor instead: `new ExpressionContext(data)`. See [context names](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md#context-names).
 
 ## Syntax
 

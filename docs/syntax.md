@@ -70,7 +70,7 @@ A string value is one of three kinds. Only a marker on its own keeps the type of
 - **Spaces outside it do.** `" ${{ x }}"` is an interpolation, so it gives a string.
 - **There is no escape sequence.** `"$${{ order.items[0].price }}"` gives `"$10.10"`. To write a literal `${{`, use an expression that returns it: `"${{ '${{' }}"`.
 - **Put parentheses around a JavaScript object.** `"${{ ({a: 1}) }}"` gives `{"a":1}`. Without them, JavaScript reads `{` as the start of a block, and `"${{ {a: 1} }}"` gives `1`.
-- **An expression can hold several statements.** The result is the value of the last one: `"${{ var a = 1; a }}"` gives `1`.
+- **An expression can hold several statements.** End with the value you want: `"${{ var a = 1; a }}"` gives `1`. A declaration such as `var a = 1` has no value of its own, so `"${{ var a = 1; }}"` gives `null`, and `"${{ 5; var a = 1; }}"` gives `5`. Neither is an error.
 
 ### Choosing the type
 
@@ -137,9 +137,27 @@ Inside that compact JSON, an emoji or any other character outside the Basic Mult
 
 ## Context names
 
-A name given to `ExpressionContext.WithData` starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`. Names are case-sensitive.
+A context name starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`. Names are case-sensitive. `WithData` and the `ExpressionContext` constructor both throw an `ArgumentException` for any other name.
 
 A language can refuse a name it cannot use: see [JavaScript's reserved names](javascript.md#reserved-names).
+
+To load several names at once, pass a dictionary to the constructor:
+
+```csharp
+Dictionary<string, JsonNode?> data = new()
+{
+    ["order"] = order,
+    ["customer"] = customer,
+};
+ExpressionContext expressionContext = new(data);
+```
+
+The constructor also takes a `JsonObject`, and makes each of its properties a name. It does not add one entry for the object itself. `JsonNode.Parse` returns a `JsonNode`, so call `AsObject()` on it first. With `order` from the [example data](#example-data):
+
+| Context | Expressions read |
+|---|---|
+| `new ExpressionContext().WithData("order", order)` | `order.id`, `order.items` |
+| `new ExpressionContext(order.AsObject())` | `id`, `items`. There is no `order` |
 
 ## Single pass
 

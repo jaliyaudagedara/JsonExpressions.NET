@@ -73,8 +73,6 @@ For each release, beta or final:
 
 3. The release workflow checks that the tag is on `main`, then builds, tests and packs. Approve the `release` environment, and it publishes to nuget.org and creates the GitHub release.
 
-Before tagging 0.1.0, remove `--prerelease` and the note about it from the README's install section. The README is part of the package.
-
 After a final release, open a pull request that:
 
 - moves the entries in each `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt`;
