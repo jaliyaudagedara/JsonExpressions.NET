@@ -2,7 +2,7 @@
 
 JsonExpressions.NET evaluates expressions inside JSON. Write `${{ expr }}` in a string value, pass in your data, and get back a new `JsonNode` with the results filled in. Use it for configuration, templates and messages that need a little logic.
 
-Expressions are written in JavaScript and run by [Jint](https://github.com/sebastienros/jint). You can also [add your own language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md).
+With the `JsonExpressions.NET.JavaScript` package, you write expressions in JavaScript, and [Jint](https://github.com/sebastienros/jint) runs them. You can also [add your own language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md).
 
 The project is in early development (0.x), so its API may change between releases.
 
