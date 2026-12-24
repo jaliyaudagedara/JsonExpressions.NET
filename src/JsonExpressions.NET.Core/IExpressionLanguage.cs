@@ -70,8 +70,8 @@ public interface IExpressionLanguage
     /// The result, or <see langword="null"/> for a JSON null. Core may put a node that has no parent into the
     /// result document as it is, so return a new node. A node that already has a parent, or that is one of the
     /// context's values, is cloned first. The result must be writable as JSON and must not nest the document more than
-    /// 64 levels deep. It counts towards <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>. Throw for a
-    /// result that has no JSON form, such as a function: <see langword="null"/> is for a null or a missing value.
+    /// 64 levels deep. It counts towards <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>. Throw when
+    /// the result is a function: <see langword="null"/> is for a null or a missing value.
     /// </returns>
     JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken);
 

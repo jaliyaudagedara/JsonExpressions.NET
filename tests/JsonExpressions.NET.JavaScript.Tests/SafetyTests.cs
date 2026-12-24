@@ -454,7 +454,7 @@ public sealed class SafetyTests
         AssertFunctionFailsWith<StatementsCountOverflowException>(source, expression, options);
     }
 
-    // Creating one of these takes about 200 statements, so three together are well past the limit.
+    // Creating one of these takes over 100 statements, so three together are well past the limit.
     [Fact]
     public void Evaluate_SeveralFunctionsEachWithinStatementLimit_Succeeds()
     {
@@ -462,6 +462,26 @@ public sealed class SafetyTests
         JavaScriptExpressionLanguageOptions options = new()
         {
             MaxStatements = 250,
+        };
+        ExpressionContext context = new ExpressionContext()
+            .WithFunction("first", source)
+            .WithFunction("second", source)
+            .WithFunction("third", source);
+
+        JsonNode? result = TestEvaluator.EvaluateString("${{ first() + second() + third() }}", options, context);
+
+        Assert.Equal("3", result?.ToJsonString());
+    }
+
+    // Creating one of these allocates over 2 MB, so three together are well past the limit.
+    [Fact]
+    public void Evaluate_SeveralFunctionsEachWithinMemoryLimit_Succeeds()
+    {
+        const string source =
+            "(() => { var a = []; for (let i = 0; i < 1000; i++) a.push('x'.repeat(1000)); return () => 1; })()";
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            MemoryLimitBytes = 4L * 1024 * 1024,
         };
         ExpressionContext context = new ExpressionContext()
             .WithFunction("first", source)

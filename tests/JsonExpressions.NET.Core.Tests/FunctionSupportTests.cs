@@ -71,6 +71,21 @@ public sealed class FunctionSupportTests
     }
 
     [Fact]
+    public void EvaluateJson_UnsupportedFunctionAndCancelledToken_ThrowsForTheFunction()
+    {
+        AssertRefused(evaluator => evaluator.EvaluateJson("1", _context, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
+    public void EvaluateString_SupportsFunctionThrows_ExceptionIsNotWrapped()
+    {
+        JsonExpressionEvaluator evaluator = new(new LanguageThatThrowsForFunctions());
+
+        Assert.Throws<NotSupportedException>(
+            () => evaluator.EvaluateString("${{ today() }}", _context, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public void EvaluateString_LanguageDoesNotImplementSupportsFunction_Throws()
     {
         JsonExpressionEvaluator evaluator = new(new LanguageWithoutFunctions());
@@ -101,6 +116,21 @@ public sealed class FunctionSupportTests
         public JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken)
         {
             return null;
+        }
+    }
+
+    private sealed class LanguageThatThrowsForFunctions : IExpressionLanguage
+    {
+        public string Name => "Throwing";
+
+        public JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken)
+        {
+            return null;
+        }
+
+        public bool SupportsFunction(ExpressionFunction contextFunction)
+        {
+            throw new NotSupportedException();
         }
     }
 }

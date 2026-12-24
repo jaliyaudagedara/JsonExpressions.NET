@@ -116,7 +116,7 @@ ExpressionContext expressionContext = new ExpressionContext()
 
 To call a function:
 
-- **Always write the `()`,** also when it takes no argument. `${{ today }}` is an error, but `${{ 'On ' + today }}` is not: JavaScript joins its own text for the function, `function () { [native code] }`.
+- **Always write the `()`,** also when it takes no argument. `${{ today }}` is an error.
 - **Pass it the data it needs,** as in `lineTotal(order.items[0], taxRate)`. A function can also read `order` from the context directly, but avoid that: it fails wherever the context has no `order`, and the call doesn't show that it needs one.
 - **Pass every argument.** A missing one is `undefined`, not an error, so `${{ lineTotal(order.items[0]) }}` gives `null`.
 - **Put fixed values in `WithData`,** like `taxRate`.
@@ -128,9 +128,15 @@ To write one:
 - **Avoid `async`.** The result is a `Promise`, which gives its value only when it is the whole result of the expression.
 - **Functions can call each other,** in any order. They can use the context only when they are called, not while they are created.
 - **Nothing is kept between expressions.** Each expression creates its own functions, so a value that a function stores is gone in the next one. For a document with very many expressions, add only the functions it needs.
-- **An expression can declare the same name.** That replaces the function for this expression only, also where your other functions call it. In `const lineTotal = lineTotal(order.items[0], taxRate)`, the new constant hides the function, so the call is a `ReferenceError`: use another name.
+- **An expression can declare the same name.** That replaces the function for this expression only. So `const lineTotal = lineTotal(order.items[0], taxRate)` is a `ReferenceError`: use another name.
 
 Text that is not a function fails every expression with a `JsonExpressionException`, whose inner `ArgumentException` names the function. An error inside a function that an expression calls is the same as an error in the expression.
+
+**Check your functions when your app starts.** `WithFunction` doesn't check the text, so a typo is found only when the first expression runs. Run a small one yourself, and a broken function throws straight away:
+
+```csharp
+evaluator.EvaluateString("${{ null }}", expressionContext); // throws if a function's text is broken
+```
 
 ## Result conversion
 
@@ -168,7 +174,7 @@ A failed expression throws a [`JsonExpressionException`](errors.md). Its inner e
 | `InsufficientExecutionStackException` | The expression's source is nested too deeply |
 | `InvalidOperationException` | The result is too long, makes the document more than 64 levels deep, or holds an unpaired surrogate or a `BigInt` that is too long. Also thrown for `import()`, because modules are off, and when the result is a function |
 | `JsonException` | The result on its own is nested more than 64 levels deep |
-| `ArgumentException` | A context value, function or name cannot be used in JavaScript. The message names the context entry |
+| `ArgumentException` | A context value, function or name cannot be used in JavaScript. The message names the context entry. The mistake is in your code, not in the expression |
 | Any type | Your own [C# function](#c-functions) threw it. It is passed on unchanged, with its message |
 
 `JavaScriptErrorException.ErrorName` is the error's name, such as `TypeError`, or `null` if the thrown value was not an `Error`. Its message is cut to 1,024 characters.
@@ -182,15 +188,15 @@ Set these in `JavaScriptExpressionLanguageOptions`. Each expression gets its own
 | Option | Default | What it limits |
 |---|---|---|
 | `ExpressionTimeout` | 2 seconds | The total time: creating the context's functions, copying its data, running the script, waiting for a `Promise` and converting the result. At most about 24.8 days, never infinite |
-| `MaxStatements` | 100,000 | Statements run by the script, and again by the result conversion. Creating each function counts on its own |
-| `MemoryLimitBytes` | 32 MiB | Memory used by the script, and again by the result conversion. Creating each function counts on its own. Approximate, and copying the context's data does not count |
+| `MaxStatements` | 100,000 | Statements run by the script, and again by the result conversion |
+| `MemoryLimitBytes` | 32 MiB | Memory used by the script, and again by the result conversion. Approximate, and copying the context's data does not count |
 | `MaxRecursionDepth` | 256 | How many times one function can be on the call stack at once |
 | `MaxResultLength` | 4,194,304 characters | The result's JSON text |
 
-- One long built-in call can run past the time limit. It is reported as a timeout afterwards.
+- Creating each function in the context has its own `MaxStatements` and `MemoryLimitBytes`.
+- One long built-in call can run past the limits: see [security.md](security.md#resource-limits), which also has the limits for each call to the evaluator.
 - Each regular expression match gets up to `ExpressionTimeout`, counted from when the match starts. So an expression can take longer than `ExpressionTimeout`, but it still fails with a timeout. `DocumentTimeout` and your cancellation token do not interrupt a match.
 - Returning a large part of the context can reach `MemoryLimitBytes`.
-- The limits for each call to the evaluator are in [security.md](security.md#resource-limits).
 
 ## Fixed settings
 
@@ -199,7 +205,6 @@ These have no option of their own. Only `ConfigureEngine` can change them:
 - .NET access is off.
 - The culture is invariant, and the time zone is UTC for `Date` and `Temporal`.
 - `Atomics.wait` is disabled.
-- Each regular expression match is limited to `ExpressionTimeout`: see [Limits](#limits).
 - The stack-overflow guard is on. It stops most runaway recursion, not all, and a stack overflow ends the process: see [security.md](security.md).
 
 `Intl.DateTimeFormat` is an exception: it uses the host's time zone unless you pass `timeZone: 'UTC'`. `toLocaleString`, `toLocaleDateString` and `toLocaleTimeString` on a `Date` do use UTC.

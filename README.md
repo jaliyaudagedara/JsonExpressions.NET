@@ -2,9 +2,9 @@
 
 JsonExpressions.NET evaluates expressions inside JSON. Write `${{ expr }}` in a string value, pass in your data, and get back a new `JsonNode` with the results filled in. Use it for configuration, templates and messages that need a little logic.
 
-You may know `${{ }}` from GitHub Actions and Azure Pipelines. Only the marker is the same here: what goes inside is a language you choose.
+`${{ }}` is the marker that GitHub Actions and Azure Pipelines use for expressions. Only the marker is shared: inside it you write JavaScript, not their expression language.
 
-With the `JsonExpressions.NET.JavaScript` package, you write expressions in JavaScript, and [Jint](https://github.com/sebastienros/jint) runs them. You can also [add your own language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md).
+The `JsonExpressions.NET.JavaScript` package runs the JavaScript with [Jint](https://github.com/sebastienros/jint). You can also [add your own language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md).
 
 The project is in early development (0.x), so its API may change between releases.
 
@@ -86,7 +86,7 @@ The `ExpressionContext` holds everything your expressions can use:
 |---|---|
 | Data | `.WithData("order", order)` |
 | Several names at once | `new ExpressionContext(dictionary)` |
-| A function | `.WithFunction("roundMoney", "value => Math.round(value * 100) / 100")` |
+| A function, called as `${{ roundMoney(4.567) }}` | `.WithFunction("roundMoney", "value => Math.round(value * 100) / 100")` |
 
 `WithData` and `WithFunction` return a new context, so use the one they return. More about [names](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md#context-names) and [functions](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md#functions).
 
@@ -107,6 +107,7 @@ JsonNode? count = evaluator.EvaluateString("${{ order.items.length }}", expressi
 
 - **For a whole document as text, use `EvaluateJson`.** The other two never parse JSON: give either one a document as a C# string, and you get one string back, not an object, and no error.
 - **Every method returns a new `JsonNode?`.** Read a single value with `GetValue<T>()`, such as `count?.GetValue<int>()`, or call `ToString()` for its text. When an expression gives `null`, you get a C# `null`.
+- **A failed expression throws a `JsonExpressionException`,** which says where it was and what went wrong. See [Errors](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/errors.md).
 - **Create one evaluator and reuse it.** It is safe to use from several threads.
 - **Your document and data are never changed.** They are read without copying, so do not change them while an evaluation is running.
 

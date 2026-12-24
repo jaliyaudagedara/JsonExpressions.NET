@@ -117,6 +117,11 @@ ExpressionContext contextWithFunctions = expressionContext
             return roundMoney(net * (1 + taxRate));
         }
         """);
+
+// WithFunction doesn't check the text. In your app, run a small expression like this once at startup: it throws if a
+// function's text is broken.
+evaluator.EvaluateString("${{ null }}", contextWithFunctions);
+
 Print(evaluator.EvaluateJson(
     """
     {

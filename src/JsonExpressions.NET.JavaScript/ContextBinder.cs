@@ -73,8 +73,8 @@ internal sealed class ContextBinder
         };
     }
 
-    // Every function is created before any context name is set. The context has no fixed order, so a source that uses
-    // another context function while it is created would otherwise fail only sometimes.
+    // Every function is created before any context name is set. Otherwise a source that uses another context function
+    // while it is created would work or fail depending on their names.
     public void Bind(ExpressionContext context)
     {
         List<KeyValuePair<string, JsValue>> functions = new(context.Functions.Count);

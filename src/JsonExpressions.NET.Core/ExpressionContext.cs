@@ -13,12 +13,13 @@ public sealed class ExpressionContext
     private static readonly ImmutableDictionary<string, JsonNode?> _noData =
         ImmutableDictionary.Create<string, JsonNode?>(StringComparer.Ordinal);
 
-    private static readonly ImmutableDictionary<string, ExpressionFunction> _noFunctions =
-        ImmutableDictionary.Create<string, ExpressionFunction>(StringComparer.Ordinal);
+    // Sorted, so that a language creates the functions in the same order in every process.
+    private static readonly ImmutableSortedDictionary<string, ExpressionFunction> _noFunctions =
+        ImmutableSortedDictionary.Create<string, ExpressionFunction>(StringComparer.Ordinal);
 
     private readonly ImmutableDictionary<string, JsonNode?> _data;
 
-    private readonly ImmutableDictionary<string, ExpressionFunction> _functions;
+    private readonly ImmutableSortedDictionary<string, ExpressionFunction> _functions;
 
     /// <summary>
     /// Initializes an empty context.
@@ -48,7 +49,7 @@ public sealed class ExpressionContext
 
     private ExpressionContext(
         ImmutableDictionary<string, JsonNode?> data,
-        ImmutableDictionary<string, ExpressionFunction> functions)
+        ImmutableSortedDictionary<string, ExpressionFunction> functions)
     {
         _data = data;
         _functions = functions;
@@ -60,7 +61,7 @@ public sealed class ExpressionContext
     public IReadOnlyDictionary<string, JsonNode?> Data => _data;
 
     /// <summary>
-    /// Gets the functions by name, for languages. Names are case-sensitive.
+    /// Gets the functions by name, for languages. Names are case-sensitive, and the functions are in ordinal name order.
     /// </summary>
     public IReadOnlyDictionary<string, ExpressionFunction> Functions => _functions;
 

@@ -373,4 +373,17 @@ public sealed class ExpressionContextTests
             exception.Message,
             StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Functions_AddedInAnyOrder_AreSortedByName()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithFunction("b", "() => 1")
+            .WithFunction("a", "() => 1")
+            .WithFunction("_a", "() => 1")
+            .WithFunction("B", "() => 1")
+            .WithFunction("c", "() => 1");
+
+        Assert.Equal(["B", "_a", "a", "b", "c"], context.Functions.Keys);
+    }
 }
