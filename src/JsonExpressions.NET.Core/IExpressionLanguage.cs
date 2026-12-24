@@ -13,13 +13,17 @@ namespace JsonExpressions.NET;
 /// What an expression computes from a number follows the language's own arithmetic.
 /// </para>
 /// <para>
-/// Every context name is an ASCII identifier: the <see cref="ExpressionContext"/> constructor and
-/// <see cref="ExpressionContext.WithData"/> both check it. Throw for a name the language cannot use, such as one of
-/// its reserved words.
+/// Every context name is an ASCII identifier, which <see cref="ExpressionContext"/> checks, and names either data or
+/// a function, never both. Throw for a name the language cannot use, such as one of its reserved words.
 /// </para>
 /// <para>
-/// Implementations must be thread-safe: one evaluator can be shared between threads, so <see cref="Evaluate"/> may
-/// run concurrently, for the same context or for different ones. They must not change the nodes in
+/// To support functions, implement <see cref="SupportsFunction"/> and make every function in
+/// <see cref="ExpressionContext.Functions"/> callable by its name. Core does not read a function's text. Throw for text
+/// that is not a function in the language, and name the function in the message.
+/// </para>
+/// <para>
+/// Implementations must be thread-safe: one evaluator can be shared between threads, so its members
+/// may run concurrently, for the same context or for different ones. They must not change the nodes in
 /// <see cref="ExpressionContext.Data"/>, or any node inside them, because those belong to the host.
 /// </para>
 /// <para>
@@ -52,10 +56,10 @@ public interface IExpressionLanguage
     string Name { get; }
 
     /// <summary>
-    /// Evaluates one expression against the context data.
+    /// Evaluates one expression against the context.
     /// </summary>
     /// <param name="expression">The trimmed text between <c>${{</c> and <c>}}</c>. It is never empty.</param>
-    /// <param name="context">The named data the expression can read. Read it, never change it.</param>
+    /// <param name="context">The named data and functions the expression can use. Read it, never change it.</param>
     /// <param name="cancellationToken">
     /// Cancelled when the caller cancels or the evaluation passes
     /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/>. The language must then throw
@@ -66,7 +70,25 @@ public interface IExpressionLanguage
     /// The result, or <see langword="null"/> for a JSON null. Core may put a node that has no parent into the
     /// result document as it is, so return a new node. A node that already has a parent, or that is one of the
     /// context's values, is cloned first. The result must be writable as JSON and must not nest the document more than
-    /// 64 levels deep. It counts towards <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>.
+    /// 64 levels deep. It counts towards <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>. Throw for a
+    /// result that has no JSON form, such as a function: <see langword="null"/> is for a null or a missing value.
     /// </returns>
     JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns whether expressions in this language can call <paramref name="contextFunction"/>. The default is
+    /// <see langword="false"/>.
+    /// </summary>
+    /// <remarks>
+    /// The evaluator asks once for each function in the context, at the start of each call and before
+    /// <see cref="Evaluate"/>. It refuses a context with a function the language does not support, with an
+    /// <see cref="ArgumentException"/>. Return <see langword="false"/> for a function whose
+    /// <see cref="ExpressionFunction.Source"/> is <see langword="null"/>, unless the language can call it another way.
+    /// Return quickly and do not throw: this runs outside
+    /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/>, and an exception reaches the caller unwrapped.
+    /// A language that wraps another must forward the call to it.
+    /// </remarks>
+    /// <param name="contextFunction">A function from <see cref="ExpressionContext.Functions"/>.</param>
+    /// <returns><see langword="true"/> when the language can make the function callable.</returns>
+    bool SupportsFunction(ExpressionFunction contextFunction) => false;
 }

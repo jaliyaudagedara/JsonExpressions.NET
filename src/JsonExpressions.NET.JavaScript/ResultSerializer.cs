@@ -101,7 +101,7 @@ internal sealed class ResultSerializer
         _maxLength = maxLength;
     }
 
-    // Null when JSON.stringify gives undefined.
+    // Null when JSON.stringify gives undefined, except for a function: a forgotten () would silently give null.
     public JsonNode? Serialize(JsValue value)
     {
         ClrFunction replacer = new(_engine, "replacer", Replace);
@@ -109,6 +109,13 @@ internal sealed class ResultSerializer
 
         if (json.IsUndefined())
         {
+            if (value.IsCallable())
+            {
+                throw new InvalidOperationException(
+                    "The result is a function, which cannot be written as JSON. Add () to call it. If you meant a data "
+                    + "field, check that the field exists.");
+            }
+
             return null;
         }
 

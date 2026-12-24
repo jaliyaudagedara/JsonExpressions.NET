@@ -137,7 +137,7 @@ Inside that compact JSON, an emoji or any other character outside the Basic Mult
 
 ## Context names
 
-A context name starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`. Names are case-sensitive. `WithData` and the `ExpressionContext` constructor both throw an `ArgumentException` for any other name.
+A context name starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`. Names are case-sensitive. `WithData`, `WithFunction` and the `ExpressionContext` constructor throw an `ArgumentException` for any other name.
 
 A language can refuse a name it cannot use: see [JavaScript's reserved names](javascript.md#reserved-names).
 
@@ -158,6 +158,39 @@ The constructor also takes a `JsonObject`, and makes each of its properties a na
 |---|---|
 | `new ExpressionContext().WithData("order", order)` | `order.id`, `order.items` |
 | `new ExpressionContext(order.AsObject())` | `id`, `items`. There is no `order` |
+
+To add a dictionary to a context you already have, such as one with functions, use a loop:
+
+```csharp
+foreach ((string name, JsonNode? value) in data)
+{
+    expressionContext = expressionContext.WithData(name, value);
+}
+```
+
+## Functions
+
+`WithFunction` adds a function that every expression can call. Its text is written in the evaluator's language, here JavaScript:
+
+```csharp
+ExpressionContext expressionContext = new ExpressionContext()
+    .WithData("order", order)
+    .WithFunction("roundMoney", "value => Math.round(value * 100) / 100");
+```
+
+`"${{ roundMoney(order.items[0].price * 0.15) }}"` now gives `1.52`. See [javascript.md](javascript.md#functions) for functions with no argument or several, and the JavaScript rules.
+
+- **A name is either data or a function.** `WithData` and `WithFunction` throw an `ArgumentException` for a name the other one already added. Adding a function with the same name again replaces it.
+- **The text is trusted code.** Never build it from user input: see [security.md](security.md#template-injection).
+
+The language must support functions, or the evaluator throws an `ArgumentException`. The text works in one language only, so if you use several, keep the data in one context and add each language's functions to it. `WithFunction` returns a new context, so the shared one doesn't change:
+
+```csharp
+ExpressionContext shared = new ExpressionContext()
+    .WithData("order", order);
+ExpressionContext forJavaScript = shared
+    .WithFunction("itemCount", "items => items.length");
+```
 
 ## Single pass
 

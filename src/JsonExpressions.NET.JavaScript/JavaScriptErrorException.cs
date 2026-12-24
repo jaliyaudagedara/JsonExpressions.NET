@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Jint;
+using Jint.Constraints;
 using Jint.Native;
 using Jint.Native.Error;
 
@@ -42,9 +43,17 @@ public sealed class JavaScriptErrorException : Exception
     /// </summary>
     public string? ErrorName { get; }
 
-    internal static JavaScriptErrorException Create(JsValue thrownValue, string message)
+    // Reading the error's name can run a getter. A time limit or cancellation that stops the getter only leaves the
+    // name unknown, so both are checked again here.
+    internal static JavaScriptErrorException Create(
+        JsValue thrownValue,
+        string message,
+        OperationDeadlineConstraint deadline)
     {
-        return Create(ReadErrorName(thrownValue), message);
+        JavaScriptErrorException error = Create(ReadErrorName(thrownValue), message);
+        deadline.Check();
+
+        return error;
     }
 
     internal static JavaScriptErrorException Create(string? errorName, string message)

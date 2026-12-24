@@ -111,6 +111,21 @@ public sealed class OptionsTests
     }
 
     [Fact]
+    public void Evaluate_CSharpFunctionNotCalled_Throws()
+    {
+        Func<string, string> formatSku = sku => sku.Replace("-", "", StringComparison.Ordinal);
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ConfigureEngine = engineOptions => engineOptions.Configure(
+                engine => engine.SetValue("formatSku", formatSku)),
+        };
+
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ formatSku }}", options);
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+    }
+
+    [Fact]
     public void Evaluate_DefaultTimeZone_IsUtc()
     {
         JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}");

@@ -1,6 +1,6 @@
 # Security
 
-Expressions are code. Each JavaScript expression runs in a new Jint engine with [limits](javascript.md#limits) and no host or .NET access, but **an expression can still end the process it runs in**.
+Expressions are code. Each JavaScript expression runs in a new Jint engine with [limits](javascript.md#limits) and no host or .NET access except the [C# functions](javascript.md#c-functions) you add, but **an expression can still end the process it runs in**.
 
 ## If you don't trust the authors
 
@@ -11,15 +11,16 @@ If people you don't control can write expressions:
 - Keep the default limits, or set tighter ones.
 - Pass only the data the author may see. Every expression can read all of it, and can list the names.
 - Limit the size of a document, and how many you evaluate at once.
+- Don't use a [`WithFunction`](syntax.md#functions) function to restrict them, because an expression can replace it. Never build one from their text: see [Template injection](#template-injection).
 - Don't use the [engine settings that remove limits](javascript.md#settings-to-avoid-with-untrusted-authors).
 
 Jint is not an operating system security boundary. The limits stop ordinary mistakes, not a determined attacker. To report a way past them, see [SECURITY.md](../SECURITY.md).
 
 ## Template injection
 
-A marker runs wherever it appears in a document, or in a string you pass to `EvaluateString`. So text typed by a user must never become part of either.
+A marker runs wherever it appears in a document, or in a string you pass to `EvaluateString`. The text of a `WithFunction` function is code too. So text typed by a user must never become part of any of them.
 
-**Put user text in the context instead.** Here the user typed `${{ customer.email }}` as their gift message, and it is stored in `order.giftMessage`:
+**Put user text in the context with `WithData` instead.** Here the user typed `${{ customer.email }}` as their gift message, and it is stored in `order.giftMessage`:
 
 ```csharp
 JsonNode? result = evaluator.EvaluateJson(
@@ -72,7 +73,7 @@ The exception's own `Message` never holds context data. Be careful with the othe
 | Part | What it can hold |
 |---|---|
 | `Expression` | The author's text |
-| `InnerException.Message` | Your data. For example, `${{ null[customer.name] }}` fails with `Cannot read properties of null (reading 'Ana')` |
+| `InnerException.Message` | Your data. For example, `${{ null[customer.name] }}` fails with `Cannot read properties of null (reading 'Ana')`. Also the message of an exception from your own [C# function](javascript.md#c-functions) |
 | `JavaScriptErrorException.ErrorName` | Any text the author chose |
 | `Path` and `Message` | Property names from the document |
 | `ToString()` | Everything in the inner exception's message |

@@ -17,8 +17,12 @@ namespace JsonExpressions.NET.JavaScript;
 /// Context data is bound as plain JavaScript values. A context name that JavaScript reserves, such as <c>class</c>,
 /// fails with <see cref="ArgumentException"/>. A context number the expression returns unchanged keeps its source
 /// text, such as <c>10.10</c>, and an integer beyond +/-(2^53 - 1) is a <c>BigInt</c>, so it stays exact.
+/// The text of a context function is a JavaScript function, such as <c>value => value * 2</c>. Text that is not one
+/// fails every expression with a <see cref="JsonExpressionException"/> whose inner <see cref="ArgumentException"/>
+/// names the function.
 /// The result is converted with <c>JSON.stringify</c> rules: <c>undefined</c> gives <see langword="null"/>, a
-/// <c>BigInt</c> gives its integer, and a <c>Promise</c> is replaced by its settled value. .NET access is off. The
+/// <c>BigInt</c> gives its integer, and a <c>Promise</c> is replaced by its settled value. A result that is itself a
+/// function, without a <c>toJSON</c>, fails with <see cref="InvalidOperationException"/>. .NET access is off. The
 /// instance is immutable and safe to share between threads. A thrown value, a rejected <c>Promise</c> or recursion
 /// past <see cref="JavaScriptExpressionLanguageOptions.MaxRecursionDepth"/> fails with
 /// <see cref="JavaScriptErrorException"/>, and a timeout with <see cref="TimeoutException"/>.
@@ -98,11 +102,11 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         }
         catch (JavaScriptException exception)
         {
-            throw ToJavaScriptError(exception.Error, exception.Message, deadline);
+            throw JavaScriptErrorException.Create(exception.Error, exception.Message, deadline);
         }
         catch (PromiseRejectedException exception)
         {
-            throw ToJavaScriptError(exception.RejectedValue, exception.Message, deadline);
+            throw JavaScriptErrorException.Create(exception.RejectedValue, exception.Message, deadline);
         }
         catch (RecursionDepthOverflowException)
         {
@@ -117,6 +121,14 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
             throw new TimeoutException(
                 $"A regular expression match did not finish within {exception.MatchTimeout}.");
         }
+    }
+
+    /// <inheritdoc/>
+    bool IExpressionLanguage.SupportsFunction(ExpressionFunction contextFunction)
+    {
+        ArgumentNullException.ThrowIfNull(contextFunction);
+
+        return contextFunction.Source is not null;
     }
 
     private void Configure(Options engineOptions, OperationDeadlineConstraint deadline)
@@ -167,18 +179,5 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         {
             throw new TimeoutException($"The Promise did not settle within {_options.ExpressionTimeout}.");
         }
-    }
-
-    // Reading the error's name can run a getter. A time limit or cancellation that stops the getter only leaves the
-    // name unknown, so both are checked again here.
-    private static JavaScriptErrorException ToJavaScriptError(
-        JsValue thrownValue,
-        string message,
-        OperationDeadlineConstraint deadline)
-    {
-        JavaScriptErrorException error = JavaScriptErrorException.Create(thrownValue, message);
-        deadline.Check();
-
-        return error;
     }
 }

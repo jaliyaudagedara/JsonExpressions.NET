@@ -175,6 +175,41 @@ public sealed class BindingAndConversionTests
     }
 
     [Theory]
+    [InlineData("data.items.map")]
+    [InlineData("data.constructor")]
+    [InlineData("data.constructor ?? 'none'")]
+    [InlineData("() => 1")]
+    [InlineData("class Order {}; Order")]
+    [InlineData("Promise.resolve(() => 1)")]
+    public void Evaluate_ResultIsFunction_Throws(string expression)
+    {
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ " + expression + " }}",
+            context: TestEvaluator.WithData(DataJson));
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+    }
+
+    // A declaration has no value of its own, so a script that ends in one does not give the function.
+    [Theory]
+    [InlineData("function f() {}", "null")]
+    [InlineData("var f = () => 1", "null")]
+    [InlineData("class A {}", "null")]
+    [InlineData("1; function f() {}", "1")]
+    [InlineData("data.missing ?? 'none'", "\"none\"")]
+    [InlineData("Object.hasOwn(data, 'constructor') ? data.constructor : null", "null")]
+    [InlineData("Object.assign(() => 1, { toJSON: () => 'text' })", "\"text\"")]
+    [InlineData("({ a: () => 1, b: [() => 1] })", """{"b":[null]}""")]
+    public void Evaluate_FunctionIsNotTheJsonResult_Succeeds(string expression, string expectedJson)
+    {
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            context: TestEvaluator.WithData(DataJson));
+
+        Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
+    }
+
+    [Theory]
     [InlineData("data.values.decimal")]
     [InlineData("data.list.find(item => item.key === 'decimal').value")]
     [InlineData("data.list.filter(item => item.key === 'decimal')[0].value")]

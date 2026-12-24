@@ -14,8 +14,8 @@ using Jint.Runtime;
 namespace JsonExpressions.NET.JavaScript;
 
 /// <summary>
-/// Gives each context value to an engine as plain JavaScript values, so expressions never reach the host's
-/// <see cref="JsonNode"/>s.
+/// Gives each context function to an engine as a global function, and each context value as plain JavaScript values, so
+/// expressions never reach the host's <see cref="JsonNode"/>s.
 /// </summary>
 /// <remarks>
 /// Each value is written out as JSON once and read back as a <see cref="JsonDocument"/>, which gives the source
@@ -73,23 +73,64 @@ internal sealed class ContextBinder
         };
     }
 
+    // Every function is created before any context name is set. The context has no fixed order, so a source that uses
+    // another context function while it is created would otherwise fail only sometimes.
     public void Bind(ExpressionContext context)
     {
+        List<KeyValuePair<string, JsValue>> functions = new(context.Functions.Count);
+        foreach ((string name, ExpressionFunction function) in context.Functions)
+        {
+            ThrowIfReserved(name, "function");
+            functions.Add(new(name, CreateFunction(name, function.Source)));
+        }
+
+        foreach ((string name, JsValue function) in functions)
+        {
+            _engine.SetValue(name, function);
+        }
+
         foreach ((string name, JsonNode? node) in context.Data)
         {
-            if (_reservedNames.Contains(name))
-            {
-                throw new ArgumentException(
-                    $"The context name '{name}' is reserved in JavaScript. Give the data another name.");
-            }
-
+            ThrowIfReserved(name, "data");
             _engine.SetValue(name, ToJavaScript(name, node));
+        }
+    }
+
+    private static void ThrowIfReserved(string name, string kind)
+    {
+        if (_reservedNames.Contains(name))
+        {
+            throw new ArgumentException(
+                $"The context name '{name}' is reserved in JavaScript. Give the {kind} another name.");
         }
     }
 
     private static ArgumentException CannotBind(string name, Exception? innerException)
     {
         return new ArgumentException($"The context value '{name}' cannot be given to JavaScript.", innerException);
+    }
+
+    private JsValue CreateFunction(string name, string? source)
+    {
+        JsValue function;
+        try
+        {
+            // The parentheses make a function declaration an expression, and the line break ends a trailing comment.
+            function = _engine.Evaluate($"({source}\n)");
+        }
+        catch (JavaScriptException exception)
+        {
+            throw new ArgumentException(
+                $"The context function '{name}' cannot be given to JavaScript.",
+                JavaScriptErrorException.Create(exception.Error, exception.Message, _deadline));
+        }
+
+        if (!function.IsCallable())
+        {
+            throw new ArgumentException($"The source of the context function '{name}' does not give a function.");
+        }
+
+        return function;
     }
 
     private JsValue ToJavaScript(string name, JsonNode? node)

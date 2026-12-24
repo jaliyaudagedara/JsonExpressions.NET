@@ -6,9 +6,9 @@ namespace JsonExpressions.NET.JavaScript;
 public sealed class JavaScriptExpressionLanguageOptions
 {
     /// <summary>
-    /// Gets the time one expression may take in all: binding the context, the script, the wait for a <c>Promise</c>
-    /// result and the result conversion. The default is 2 seconds. It must be greater than zero and at most
-    /// <see cref="int.MaxValue"/> - 1 milliseconds (about 24.8 days), the longest match timeout
+    /// Gets the time one expression may take in all: binding the context with its functions, the script, the wait for a
+    /// <c>Promise</c> result and the result conversion. The default is 2 seconds. It must be greater than zero and at
+    /// most <see cref="int.MaxValue"/> - 1 milliseconds (about 24.8 days), the longest match timeout
     /// <see cref="System.Text.RegularExpressions.Regex"/> accepts. There is no infinite value.
     /// </summary>
     /// <remarks>
@@ -19,14 +19,15 @@ public sealed class JavaScriptExpressionLanguageOptions
     public TimeSpan ExpressionTimeout { get; init; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets the number of statements the script, and then the result conversion, may each run. The default is 100,000.
+    /// Gets the number of statements the script, and then the result conversion, may each run. Creating each context
+    /// function counts on its own. The default is 100,000.
     /// </summary>
     public int MaxStatements { get; init; } = 100_000;
 
     /// <summary>
     /// Gets the memory the script, and then the result conversion, may each allocate, in bytes. The default is
-    /// 32 MiB. Binding the context does not count. Jint measures allocations on the evaluating thread, so the limit is
-    /// approximate, not a quota.
+    /// 32 MiB. Creating each context function counts on its own. Copying the context data does not count. Jint measures
+    /// allocations on the evaluating thread, so the limit is approximate, not a quota.
     /// </summary>
     public long MemoryLimitBytes { get; init; } = 32L * 1024 * 1024;
 

@@ -422,6 +422,91 @@ public sealed class SafetyTests
         Assert.Equal("object", result?.GetValue<string>());
     }
 
+    // A source that does its work at once does it while the function is created, before the expression runs.
+    [Theory]
+    [InlineData("(() => { while(true){} })()", "1")]
+    [InlineData("() => { while(true){} }", "work()")]
+    [InlineData("(() => { var e = new Error(); Object.defineProperty(e, 'name', { get() { for(;;){} } }); throw e; })()", "1")]
+    [InlineData("() => /(a+)+$/.test('a'.repeat(40)+'!')", "work()")]
+    [InlineData("/(a+)+$/.test('a'.repeat(40)+'!')", "1")]
+    public void Evaluate_FunctionRunsPastExpressionTimeout_ThrowsTimeout(string source, string expression)
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ExpressionTimeout = TimeSpan.FromMilliseconds(200),
+            MaxStatements = TestEvaluator.ManyStatements,
+        };
+
+        AssertFunctionFailsWith<TimeoutException>(source, expression, options);
+    }
+
+    [Theory]
+    [InlineData("(() => { while(true){} })()", "1")]
+    [InlineData("() => { while(true){} }", "work()")]
+    public void Evaluate_FunctionRunsTooManyStatements_Throws(string source, string expression)
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ExpressionTimeout = TimeSpan.FromSeconds(30),
+            MaxStatements = 1_000,
+        };
+
+        AssertFunctionFailsWith<StatementsCountOverflowException>(source, expression, options);
+    }
+
+    // Creating one of these takes about 200 statements, so three together are well past the limit.
+    [Fact]
+    public void Evaluate_SeveralFunctionsEachWithinStatementLimit_Succeeds()
+    {
+        const string source = "(() => { for (let i = 0; i < 100; i++) { i; } return () => 1; })()";
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            MaxStatements = 250,
+        };
+        ExpressionContext context = new ExpressionContext()
+            .WithFunction("first", source)
+            .WithFunction("second", source)
+            .WithFunction("third", source);
+
+        JsonNode? result = TestEvaluator.EvaluateString("${{ first() + second() + third() }}", options, context);
+
+        Assert.Equal("3", result?.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("(() => { var a=[]; for(;;) a.push('x'.repeat(1000)); })()", "1")]
+    [InlineData("() => { var a=[]; for(;;) a.push('x'.repeat(1000)); }", "work()")]
+    public void Evaluate_FunctionAllocatesTooMuch_Throws(string source, string expression)
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            MemoryLimitBytes = 4L * 1024 * 1024,
+        };
+
+        AssertFunctionFailsWith<MemoryLimitExceededException>(source, expression, options);
+    }
+
+    [Theory]
+    [InlineData("(function f() { return f(); })()", "1")]
+    [InlineData("() => work()", "work()")]
+    public void Evaluate_FunctionRecursesTooDeeply_ThrowsRangeError(string source, string expression)
+    {
+        JsonExpressionException exception = AssertFunctionFailsWith<JavaScriptErrorException>(source, expression);
+
+        Assert.Equal("RangeError", TestEvaluator.JavaScriptErrorName(exception));
+    }
+
+    [Theory]
+    [InlineData("(() => { while(true){} })()", "1")]
+    [InlineData("() => { while(true){} }", "work()")]
+    public void Evaluate_CallerCancelsDuringFunction_ThrowsOperationCanceled(string source, string expression)
+    {
+        AssertCallerCancellationEndsLoop(
+            expression,
+            WithLongExpressionTimeout(),
+            new ExpressionContext().WithFunction("work", source));
+    }
+
     [Fact]
     public void Evaluate_EvaluatorTimeoutDuringScript_ThrowsDocumentTimeout()
     {
@@ -449,6 +534,22 @@ public sealed class SafetyTests
         AssertCallerCancellationEndsLoop("while(true){}", WithLongExpressionTimeout(RemoveConstraints));
     }
 
+    private static JsonExpressionException AssertFunctionFailsWith<TInnerException>(
+        string source,
+        string expression,
+        JavaScriptExpressionLanguageOptions? options = null)
+        where TInnerException : Exception
+    {
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ " + expression + " }}",
+            options,
+            new ExpressionContext().WithFunction("work", source));
+
+        Assert.IsType<TInnerException>(exception.InnerException);
+
+        return exception;
+    }
+
     private static void AssertDocumentTimeoutEndsLoop(JavaScriptExpressionLanguageOptions options)
     {
         JsonExpressionEvaluator evaluator = new(
@@ -471,7 +572,8 @@ public sealed class SafetyTests
 
     private static void AssertCallerCancellationEndsLoop(
         string expression,
-        JavaScriptExpressionLanguageOptions options)
+        JavaScriptExpressionLanguageOptions options,
+        ExpressionContext? context = null)
     {
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(options));
         using CancellationTokenSource caller = new();
@@ -481,7 +583,7 @@ public sealed class SafetyTests
         Assert.ThrowsAny<OperationCanceledException>(
             () => evaluator.EvaluateString(
                 "${{ " + expression + " }}",
-                new ExpressionContext(),
+                context ?? new ExpressionContext(),
                 caller.Token));
 
         Assert.True(stopwatch.Elapsed < _generousBound, $"Took {stopwatch.Elapsed}.");

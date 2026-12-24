@@ -62,9 +62,10 @@ Problems outside an expression are ordinary .NET exceptions:
 | A document nested more than 64 levels deep | `JsonException` | `JsonException` |
 | Text that cannot be decoded, such as the unpaired surrogate `\ud800` | `JsonException` | `JsonException`, but only for a node parsed from JSON text. A string set in code does not throw |
 | A .NET object or list added directly as a `JsonValue` | Does not apply | `JsonException`. Use `JsonSerializer.SerializeToNode` to build it |
+| A [function](syntax.md#functions) in the context, when the language does not support functions | `ArgumentException` | `ArgumentException` |
 | Your cancellation token was cancelled | `OperationCanceledException` | `OperationCanceledException` |
 
-`EvaluateString` never reads JSON, so of these it throws only `OperationCanceledException`.
+`EvaluateString` never reads JSON, so of these it throws only the last two.
 
 Invalid options throw `ArgumentOutOfRangeException`.
 
