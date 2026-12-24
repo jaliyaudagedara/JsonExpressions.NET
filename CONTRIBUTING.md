@@ -76,4 +76,4 @@ For each release, beta or final:
 After a final release, open a pull request that:
 
 - moves the entries in each `PublicAPI.Unshipped.txt` into `PublicAPI.Shipped.txt`;
-- after 0.1.0, sets `PackageValidationBaselineVersion` to `0.1.0` in `Directory.Build.props`, so package validation compares later releases with it.
+- sets `PackageValidationBaselineVersion` in `Directory.Build.props` to the new version, so `dotnet pack` fails if a later change breaks its API.
