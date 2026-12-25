@@ -6,8 +6,9 @@ namespace JsonExpressions.NET.JavaScript;
 public sealed class JavaScriptExpressionLanguageOptions
 {
     /// <summary>
-    /// Gets the time one expression may take in all: binding the context with its functions, the script, the wait for a
-    /// <c>Promise</c> result and the result conversion. The default is 2 seconds. It must be greater than zero and at
+    /// Gets the time one expression may take in all: binding the context with its functions, the script with the
+    /// libraries it loads, the wait for a <c>Promise</c> result and the result conversion. Parsing a library, which
+    /// happens once, does not count. The default is 2 seconds. It must be greater than zero and at
     /// most <see cref="int.MaxValue"/> - 1 milliseconds (about 24.8 days), the longest match timeout
     /// <see cref="System.Text.RegularExpressions.Regex"/> accepts. There is no infinite value.
     /// </summary>
@@ -20,14 +21,15 @@ public sealed class JavaScriptExpressionLanguageOptions
 
     /// <summary>
     /// Gets the number of statements the script, and then the result conversion, may each run. Creating each context
-    /// function counts on its own. The default is 100,000.
+    /// function counts on its own, and loading a library counts as part of the script. The default is 100,000.
     /// </summary>
     public int MaxStatements { get; init; } = 100_000;
 
     /// <summary>
     /// Gets the memory the script, and then the result conversion, may each allocate, in bytes. The default is
-    /// 32 MiB. Creating each context function counts on its own. Copying the context data does not count. Jint measures
-    /// allocations on the evaluating thread, so the limit is approximate, not a quota.
+    /// 32 MiB. Creating each context function counts on its own, and loading a library counts as part of the script.
+    /// Copying the context data does not count. Jint measures allocations on the evaluating thread, so the limit is
+    /// approximate, not a quota.
     /// </summary>
     public long MemoryLimitBytes { get; init; } = 32L * 1024 * 1024;
 
@@ -60,10 +62,11 @@ public sealed class JavaScriptExpressionLanguageOptions
     /// (invariant by default) or a module loader for <c>import</c>. <see cref="ExpressionTimeout"/>, the evaluator's
     /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/> and the caller's cancellation are set after it, so
     /// they always apply: <c>TimeoutInterval</c> can only shorten the time. Pass your cancellation token to the
-    /// evaluator, not here. A setting made here can also remove another limit or enable .NET access, which makes
-    /// expressions unsafe to run from untrusted authors.
-    /// https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript.md#configureengine lists those
-    /// settings.
+    /// evaluator, not here.
+    /// </para>
+    /// <para>
+    /// Some options make expressions unsafe to run from untrusted authors: removing the statement or memory limit,
+    /// turning off the stack overflow guard, enabling .NET access, or adding a module loader that reads files.
     /// </para>
     /// </remarks>
     public Action<Jint.Options>? ConfigureEngine { get; init; }

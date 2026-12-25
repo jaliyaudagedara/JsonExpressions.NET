@@ -90,7 +90,7 @@ public sealed class JsonExpressionEvaluator
     /// value, not JSON text. A tree with duplicate property names is rejected by System.Text.Json with
     /// <see cref="ArgumentException"/>.
     /// </param>
-    /// <param name="context">The named data and functions the expressions can use.</param>
+    /// <param name="context">The named data, functions and libraries the expressions can use.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// A new document, or <see langword="null"/> when <paramref name="node"/> is <see langword="null"/> or is one
@@ -103,7 +103,7 @@ public sealed class JsonExpressionEvaluator
     /// value, or of the object that holds the name.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="context"/> has a function that the language does not support.
+    /// <paramref name="context"/> has a function or a library that the language does not support.
     /// </exception>
     /// <exception cref="JsonExpressionException">
     /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
@@ -127,7 +127,7 @@ public sealed class JsonExpressionEvaluator
     /// The document as JSON text. A root value such as <c>42</c> is valid JSON, and gives a number. For one string
     /// value that is not JSON text, use <see cref="EvaluateString"/>.
     /// </param>
-    /// <param name="context">The named data and functions the expressions can use.</param>
+    /// <param name="context">The named data, functions and libraries the expressions can use.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// A new document, or <see langword="null"/> when <paramref name="json"/> is the JSON literal <c>null</c> or one
@@ -138,7 +138,7 @@ public sealed class JsonExpressionEvaluator
     /// property name that cannot be decoded, such as one holding an unpaired surrogate escape.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="context"/> has a function that the language does not support.
+    /// <paramref name="context"/> has a function or a library that the language does not support.
     /// </exception>
     /// <exception cref="JsonExpressionException">
     /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
@@ -177,14 +177,14 @@ public sealed class JsonExpressionEvaluator
     /// Evaluates every expression in one string value, as if it were a string inside a document.
     /// </summary>
     /// <param name="value">The string value. It is never read as JSON.</param>
-    /// <param name="context">The named data and functions the expressions can use.</param>
+    /// <param name="context">The named data, functions and libraries the expressions can use.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// The expression's result with its type, which can be <see langword="null"/>, when <paramref name="value"/> is
     /// exactly one marker; otherwise a string.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// <paramref name="context"/> has a function that the language does not support.
+    /// <paramref name="context"/> has a function or a library that the language does not support.
     /// </exception>
     /// <exception cref="JsonExpressionException">
     /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
@@ -205,13 +205,23 @@ public sealed class JsonExpressionEvaluator
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        foreach ((string name, ExpressionFunction function) in context.Functions)
+        ThrowIfUnsupported(context.Functions, _language.SupportsFunction, "function", nameof(context));
+        ThrowIfUnsupported(context.Libraries, _language.SupportsLibrary, "library", nameof(context));
+    }
+
+    private void ThrowIfUnsupported<T>(
+        IReadOnlyDictionary<string, T> entries,
+        Func<T, bool> isSupported,
+        string kind,
+        string parameterName)
+    {
+        foreach ((string name, T entry) in entries)
         {
-            if (!_language.SupportsFunction(function))
+            if (!isSupported(entry))
             {
                 throw new ArgumentException(
-                    $"The '{_languageName}' language does not support the context function '{name}'.",
-                    nameof(context));
+                    $"The '{_languageName}' language does not support the context {kind} '{name}'.",
+                    parameterName);
             }
         }
     }

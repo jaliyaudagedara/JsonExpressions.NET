@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Acornima.Ast;
 using Jint;
 using Jint.Constraints;
 using Jint.Native;
@@ -20,6 +21,13 @@ namespace JsonExpressions.NET.JavaScript;
 /// The text of a context function is a JavaScript function, such as <c>value => value * 2</c>. Text that is not one
 /// fails every expression with a <see cref="JsonExpressionException"/> whose inner <see cref="ArgumentException"/>
 /// names the function.
+/// The text of a context library is a script that sets <c>module.exports</c> or adds to <c>exports</c>, as a UMD or
+/// CommonJS file does. An ES module is not supported, and <c>require</c> is not defined. A library is parsed once for
+/// each <see cref="ExpressionLibrary"/> instance, and runs again in each expression that reads its name, when it is
+/// first read. Text that cannot be parsed fails every expression, and a library that throws or exports nothing fails
+/// each expression that reads it, with a <see cref="JsonExpressionException"/> whose inner
+/// <see cref="ArgumentException"/> names the library. Passing a limit while a library loads fails with the same exception
+/// as in the expression itself.
 /// The result is converted with <c>JSON.stringify</c> rules: <c>undefined</c> gives <see langword="null"/>, a
 /// <c>BigInt</c> gives its integer, and a <c>Promise</c> is replaced by its settled value. A result that is itself a
 /// function, unless its <c>toJSON</c> gives a value, fails with <see cref="InvalidOperationException"/>. .NET access is off. The
@@ -75,6 +83,14 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         OperationDeadlineConstraint deadline = new();
         try
         {
+            // Before the deadline begins: a library is parsed once, not for each expression.
+            List<KeyValuePair<string, Prepared<Script>>> libraries = new(context.Libraries.Count);
+            foreach ((string name, ExpressionLibrary library) in context.Libraries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                libraries.Add(new(name, LibraryParser.Parse(name, library)));
+            }
+
             Options engineOptions = new();
             Configure(engineOptions, deadline);
             using Engine engine = new(engineOptions);
@@ -85,7 +101,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
             // Never ended: the engine is used once, and a getter for a thrown error's name still needs the limit.
             deadline.Begin(_options.ExpressionTimeout, cancellationToken);
             long startTimestamp = Stopwatch.GetTimestamp();
-            binder.Bind(context);
+            binder.Bind(context, libraries);
             JsValue value = Settle(engine.Evaluate(expression), startTimestamp, cancellationToken);
             JsonNode? result = serializer.Serialize(value);
 
@@ -129,6 +145,14 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         ArgumentNullException.ThrowIfNull(contextFunction);
 
         return contextFunction.Source is not null;
+    }
+
+    /// <inheritdoc/>
+    bool IExpressionLanguage.SupportsLibrary(ExpressionLibrary contextLibrary)
+    {
+        ArgumentNullException.ThrowIfNull(contextLibrary);
+
+        return contextLibrary.Source is not null;
     }
 
     private void Configure(Options engineOptions, OperationDeadlineConstraint deadline)

@@ -4,12 +4,18 @@ using System.Text.Json.Nodes;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// The named data that expressions can read and the named functions they can call. The context is immutable:
-/// <see cref="WithData"/> and <see cref="WithFunction"/> return a new one. The nodes are not copied, so do not change
-/// them while an evaluation is running.
+/// The named data that expressions can read, and the named functions and libraries they can use. The context is
+/// immutable: <see cref="WithData"/>, <see cref="WithFunction"/> and <see cref="WithLibrary"/> return a new one. A name
+/// stands for one of the three only. The nodes are not copied, so do not change them while an evaluation is running.
 /// </summary>
 public sealed class ExpressionContext
 {
+    private const string DataKind = "data";
+
+    private const string FunctionKind = "function";
+
+    private const string LibraryKind = "library";
+
     private static readonly ImmutableDictionary<string, JsonNode?> _noData =
         ImmutableDictionary.Create<string, JsonNode?>(StringComparer.Ordinal);
 
@@ -17,15 +23,20 @@ public sealed class ExpressionContext
     private static readonly ImmutableSortedDictionary<string, ExpressionFunction> _noFunctions =
         ImmutableSortedDictionary.Create<string, ExpressionFunction>(StringComparer.Ordinal);
 
+    private static readonly ImmutableSortedDictionary<string, ExpressionLibrary> _noLibraries =
+        ImmutableSortedDictionary.Create<string, ExpressionLibrary>(StringComparer.Ordinal);
+
     private readonly ImmutableDictionary<string, JsonNode?> _data;
 
     private readonly ImmutableSortedDictionary<string, ExpressionFunction> _functions;
+
+    private readonly ImmutableSortedDictionary<string, ExpressionLibrary> _libraries;
 
     /// <summary>
     /// Initializes an empty context.
     /// </summary>
     public ExpressionContext()
-        : this(_noData, _noFunctions)
+        : this(_noData, _noFunctions, _noLibraries)
     {
     }
 
@@ -43,16 +54,18 @@ public sealed class ExpressionContext
     /// A name in <paramref name="data"/> is <see langword="null"/>, is not valid or appears more than once.
     /// </exception>
     public ExpressionContext(IEnumerable<KeyValuePair<string, JsonNode?>> data)
-        : this(CopyData(data), _noFunctions)
+        : this(CopyData(data), _noFunctions, _noLibraries)
     {
     }
 
     private ExpressionContext(
         ImmutableDictionary<string, JsonNode?> data,
-        ImmutableSortedDictionary<string, ExpressionFunction> functions)
+        ImmutableSortedDictionary<string, ExpressionFunction> functions,
+        ImmutableSortedDictionary<string, ExpressionLibrary> libraries)
     {
         _data = data;
         _functions = functions;
+        _libraries = libraries;
     }
 
     /// <summary>
@@ -66,6 +79,12 @@ public sealed class ExpressionContext
     public IReadOnlyDictionary<string, ExpressionFunction> Functions => _functions;
 
     /// <summary>
+    /// Gets the libraries by name, for languages. Names are case-sensitive, and the libraries are in ordinal name
+    /// order.
+    /// </summary>
+    public IReadOnlyDictionary<string, ExpressionLibrary> Libraries => _libraries;
+
+    /// <summary>
     /// Returns a new context with <paramref name="value"/> stored under <paramref name="name"/>, replacing any
     /// earlier value with that name.
     /// </summary>
@@ -77,21 +96,15 @@ public sealed class ExpressionContext
     /// <returns>A new context; this one is unchanged.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="name"/> is not a valid name, or this context has a function with that name.
+    /// <paramref name="name"/> is not a valid name, or this context has a function or a library with that name.
     /// </exception>
     public ExpressionContext WithData(string name, JsonNode? value)
     {
         ArgumentNullException.ThrowIfNull(name);
         ThrowIfInvalidName(name, nameof(name));
+        ThrowIfUsedByAnotherKind(name, DataKind);
 
-        if (_functions.ContainsKey(name))
-        {
-            throw new ArgumentException(
-                $"The context already has a function named '{name}'. Give the data another name.",
-                nameof(name));
-        }
-
-        return new ExpressionContext(_data.SetItem(name, value), _functions);
+        return new ExpressionContext(_data.SetItem(name, value), _functions, _libraries);
     }
 
     /// <summary>
@@ -110,7 +123,7 @@ public sealed class ExpressionContext
     /// <paramref name="name"/> or <paramref name="source"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="name"/> is not a valid name, this context has data with that name, or
+    /// <paramref name="name"/> is not a valid name, this context has data or a library with that name, or
     /// <paramref name="source"/> is empty or white space.
     /// </exception>
     public ExpressionContext WithFunction(string name, string source)
@@ -118,15 +131,37 @@ public sealed class ExpressionContext
         ArgumentNullException.ThrowIfNull(name);
         ThrowIfInvalidName(name, nameof(name));
         ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ThrowIfUsedByAnotherKind(name, FunctionKind);
 
-        if (_data.ContainsKey(name))
-        {
-            throw new ArgumentException(
-                $"The context already has data named '{name}'. Give the function another name.",
-                nameof(name));
-        }
+        return new ExpressionContext(_data, _functions.SetItem(name, new ExpressionFunction(source)), _libraries);
+    }
 
-        return new ExpressionContext(_data, _functions.SetItem(name, new ExpressionFunction(source)));
+    /// <summary>
+    /// Returns a new context with a library that expressions can use as <paramref name="name"/>, replacing any earlier
+    /// library with that name.
+    /// </summary>
+    /// <param name="name">
+    /// The name expressions use to read the library. It follows the same rule as in <see cref="WithData"/>.
+    /// </param>
+    /// <param name="library">
+    /// The library. Create it once, for example in a static field, and pass the same instance to every context:
+    /// a language can then prepare it once. It is trusted code, so never build it from user input.
+    /// </param>
+    /// <returns>A new context; this one is unchanged.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="name"/> or <paramref name="library"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="name"/> is not a valid name, or this context has data or a function with that name.
+    /// </exception>
+    public ExpressionContext WithLibrary(string name, ExpressionLibrary library)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ThrowIfInvalidName(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(library);
+        ThrowIfUsedByAnotherKind(name, LibraryKind);
+
+        return new ExpressionContext(_data, _functions, _libraries.SetItem(name, library));
     }
 
     private static ImmutableDictionary<string, JsonNode?> CopyData(IEnumerable<KeyValuePair<string, JsonNode?>> data)
@@ -151,6 +186,36 @@ public sealed class ExpressionContext
         }
 
         return entries.ToImmutable();
+    }
+
+    // One name means one thing to an expression, so data, functions and libraries share one set of names.
+    private void ThrowIfUsedByAnotherKind(string name, string kind)
+    {
+        string? currentKind = FindKind(name);
+
+        if (currentKind is not null && currentKind != kind)
+        {
+            string current = currentKind == DataKind ? currentKind : $"a {currentKind}";
+
+            throw new ArgumentException(
+                $"The context already has {current} named '{name}'. Give the {kind} another name.",
+                nameof(name));
+        }
+    }
+
+    private string? FindKind(string name)
+    {
+        if (_data.ContainsKey(name))
+        {
+            return DataKind;
+        }
+
+        if (_functions.ContainsKey(name))
+        {
+            return FunctionKind;
+        }
+
+        return _libraries.ContainsKey(name) ? LibraryKind : null;
     }
 
     private static void ThrowIfInvalidName(string name, string parameterName)
