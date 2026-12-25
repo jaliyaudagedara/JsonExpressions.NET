@@ -178,6 +178,19 @@ public sealed class OptionsTests
     }
 
     [Fact]
+    public void Evaluate_ContextLibraryNamedLikeCSharpFunction_ReplacesIt()
+    {
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ formatSku('PEN-01') }}",
+            WithCSharpFunction("formatSku", FormatSku),
+            new ExpressionContext().WithLibrary(
+                "formatSku",
+                ExpressionLibrary.FromText("module.exports = sku => 'context';")));
+
+        Assert.Equal("context", result?.GetValue<string>());
+    }
+
+    [Fact]
     public void Evaluate_DefaultTimeZone_IsUtc()
     {
         JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}");

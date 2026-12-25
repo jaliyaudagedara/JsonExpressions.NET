@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using Acornima.Ast;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
 
@@ -83,6 +85,36 @@ public sealed class ThreadSafetyTests
             (document, _) => Assert.Equal(
                 """{"count":3}""",
                 evaluator.EvaluateNode(document, sharedContext, TestContext.Current.CancellationToken)!.ToJsonString()));
+    }
+
+    [Fact]
+    public void EvaluateNode_NewLibraryInParallel_IsParsedOnceAndGivesEveryResult()
+    {
+        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ExpressionLibrary library = ExpressionLibrary.FromText("exports.count = items => items.length;");
+        ConcurrentBag<Script?> scripts = [];
+        string documentJson =
+            """
+            {
+                "count": "${{ shop.count(order.items) }}"
+            }
+            """;
+
+        ForEachWorker(
+            documentJson,
+            (document, context) =>
+            {
+                scripts.Add(LibraryParser.Parse("shop", library).Program);
+                JsonNode? result = evaluator.EvaluateNode(
+                    document,
+                    context.WithLibrary("shop", library),
+                    cancellationToken);
+
+                Assert.Equal("""{"count":2}""", result?.ToJsonString());
+            });
+
+        Assert.Single(scripts.Distinct());
     }
 
     // A parsed document creates its nodes on first read, so only a freshly parsed one can race.

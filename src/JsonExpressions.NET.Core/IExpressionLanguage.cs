@@ -8,44 +8,13 @@ namespace JsonExpressions.NET;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Never silently change the value of a number from the context. When the language cannot hold a number exactly,
-/// such as a large integer in a language whose numbers are doubles, keep it exact another way or throw.
-/// What an expression computes from a number follows the language's own arithmetic.
+/// Implementations must be thread-safe: one evaluator can be shared between threads, so members may run
+/// concurrently, even for the same context.
 /// </para>
 /// <para>
-/// Every context name is an ASCII identifier, which <see cref="ExpressionContext"/> checks, and names either data or
-/// a function, never both. Throw for a name the language cannot use, such as one of its reserved words.
+/// Never silently change the value of a number from the context. Keep a number the language cannot hold exact
+/// another way, or throw.
 /// </para>
-/// <para>
-/// To support functions, implement <see cref="SupportsFunction"/> and make every function in
-/// <see cref="ExpressionContext.Functions"/> callable by its name. Core does not read a function's text. Throw for text
-/// that is not a function in the language, and name the function in the message.
-/// </para>
-/// <para>
-/// Implementations must be thread-safe: one evaluator can be shared between threads, so its members
-/// may run concurrently, for the same context or for different ones. They must not change the nodes in
-/// <see cref="ExpressionContext.Data"/>, or any node inside them, because those belong to the host.
-/// </para>
-/// <para>
-/// When <see cref="Evaluate"/> throws, Core reports the exception as follows:
-/// </para>
-/// <list type="bullet">
-/// <item><description>
-/// An <see cref="OperationCanceledException"/> while the caller's token is cancelled is thrown to the caller as an
-/// <see cref="OperationCanceledException"/> for the caller's token.
-/// </description></item>
-/// <item><description>
-/// An <see cref="OperationCanceledException"/> after the evaluation has passed
-/// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/> becomes a <see cref="JsonExpressionException"/> with
-/// an inner <see cref="TimeoutException"/>.
-/// </description></item>
-/// <item><description>An <see cref="OutOfMemoryException"/> is not wrapped.</description></item>
-/// <item><description>
-/// Any other exception, including an <see cref="OperationCanceledException"/> when neither has been cancelled, is
-/// wrapped in a <see cref="JsonExpressionException"/> with the message "The expression at '<c>path</c>' failed in
-/// the '<c>Name</c>' language." and the exception as its <see cref="Exception.InnerException"/>.
-/// </description></item>
-/// </list>
 /// </remarks>
 public interface IExpressionLanguage
 {
@@ -58,37 +27,51 @@ public interface IExpressionLanguage
     /// <summary>
     /// Evaluates one expression against the context.
     /// </summary>
+    /// <remarks>
+    /// Throw when the expression fails, when its result is a function, or when the language cannot use a name, a
+    /// function or a library in the context. The evaluator wraps the exception in a
+    /// <see cref="JsonExpressionException"/>, except an <see cref="OutOfMemoryException"/> or a cancellation by the
+    /// caller.
+    /// </remarks>
     /// <param name="expression">The trimmed text between <c>${{</c> and <c>}}</c>. It is never empty.</param>
-    /// <param name="context">The named data and functions the expression can use. Read it, never change it.</param>
+    /// <param name="context">
+    /// The named data, functions and libraries the expression can use. Do not change it, or any node inside its data.
+    /// </param>
     /// <param name="cancellationToken">
     /// Cancelled when the caller cancels or the evaluation passes
-    /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/>. The language must then throw
-    /// <see cref="OperationCanceledException"/>. A language that ignores it is not stopped: the timeout is reported
-    /// at the next expression, if there is one; an overrun in the last expression is not reported.
+    /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/>.
     /// </param>
     /// <returns>
-    /// The result, or <see langword="null"/> for a JSON null. Core may put a node that has no parent into the
-    /// result document as it is, so return a new node. A node that already has a parent, or that is one of the
-    /// context's values, is cloned first. The result must be writable as JSON and must not nest the document more than
-    /// 64 levels deep. It counts towards <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>. Throw when
-    /// the result is a function: <see langword="null"/> is for a null or a missing value.
+    /// A new node, or <see langword="null"/> for a JSON null. It must be writable as JSON and must not nest the
+    /// document more than 64 levels deep. It counts towards
+    /// <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>.
     /// </returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is cancelled.</exception>
     JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken);
 
     /// <summary>
     /// Returns whether expressions in this language can call <paramref name="contextFunction"/>. The default is
-    /// <see langword="false"/>.
+    /// <see langword="false"/>, and the evaluator then refuses the context with an <see cref="ArgumentException"/>.
     /// </summary>
     /// <remarks>
-    /// The evaluator asks once for each function in the context, at the start of each call and before
-    /// <see cref="Evaluate"/>. It refuses a context with a function the language does not support, with an
-    /// <see cref="ArgumentException"/>. Return <see langword="false"/> for a function whose
-    /// <see cref="ExpressionFunction.Source"/> is <see langword="null"/>, unless the language can call it another way.
-    /// Return quickly and do not throw: this runs outside
+    /// Return <see langword="true"/> only for forms of function the language recognizes, such as one whose
+    /// <see cref="ExpressionFunction.Source"/> is not <see langword="null"/>: a later version can add other forms.
+    /// Return quickly and do not throw: this runs before <see cref="Evaluate"/>, outside
     /// <see cref="JsonExpressionEvaluatorOptions.DocumentTimeout"/>, and an exception reaches the caller unwrapped.
-    /// A language that wraps another must forward the call to it.
     /// </remarks>
     /// <param name="contextFunction">A function from <see cref="ExpressionContext.Functions"/>.</param>
-    /// <returns><see langword="true"/> when the language can make the function callable.</returns>
+    /// <returns><see langword="true"/> when the language can make the function callable by its name.</returns>
     bool SupportsFunction(ExpressionFunction contextFunction) => false;
+
+    /// <summary>
+    /// Returns whether expressions in this language can use <paramref name="contextLibrary"/>. The default is
+    /// <see langword="false"/>, and the evaluator then refuses the context with an <see cref="ArgumentException"/>.
+    /// </summary>
+    /// <remarks>
+    /// The rules of <see cref="SupportsFunction"/> apply here too. Hosts pass one <see cref="ExpressionLibrary"/>
+    /// instance to many contexts, so prepare it once for each instance when that is costly.
+    /// </remarks>
+    /// <param name="contextLibrary">A library from <see cref="ExpressionContext.Libraries"/>.</param>
+    /// <returns><see langword="true"/> when the language can make the library readable by its name.</returns>
+    bool SupportsLibrary(ExpressionLibrary contextLibrary) => false;
 }

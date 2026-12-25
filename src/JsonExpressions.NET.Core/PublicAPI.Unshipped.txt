@@ -1,6 +1,13 @@
 #nullable enable
 JsonExpressions.NET.ExpressionContext.Functions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, JsonExpressions.NET.ExpressionFunction!>!
+JsonExpressions.NET.ExpressionContext.Libraries.get -> System.Collections.Generic.IReadOnlyDictionary<string!, JsonExpressions.NET.ExpressionLibrary!>!
 JsonExpressions.NET.ExpressionContext.WithFunction(string! name, string! source) -> JsonExpressions.NET.ExpressionContext!
+JsonExpressions.NET.ExpressionContext.WithLibrary(string! name, JsonExpressions.NET.ExpressionLibrary! library) -> JsonExpressions.NET.ExpressionContext!
 JsonExpressions.NET.ExpressionFunction
 JsonExpressions.NET.ExpressionFunction.Source.get -> string?
+JsonExpressions.NET.ExpressionLibrary
+JsonExpressions.NET.ExpressionLibrary.Source.get -> string?
 JsonExpressions.NET.IExpressionLanguage.SupportsFunction(JsonExpressions.NET.ExpressionFunction! contextFunction) -> bool
+JsonExpressions.NET.IExpressionLanguage.SupportsLibrary(JsonExpressions.NET.ExpressionLibrary! contextLibrary) -> bool
+static JsonExpressions.NET.ExpressionLibrary.FromFile(string! path) -> JsonExpressions.NET.ExpressionLibrary!
+static JsonExpressions.NET.ExpressionLibrary.FromText(string! source) -> JsonExpressions.NET.ExpressionLibrary!

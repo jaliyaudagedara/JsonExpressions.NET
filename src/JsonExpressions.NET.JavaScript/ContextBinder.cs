@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Acornima.Ast;
 using Jint;
 using Jint.Constraints;
 using Jint.Native;
@@ -14,8 +15,9 @@ using Jint.Runtime;
 namespace JsonExpressions.NET.JavaScript;
 
 /// <summary>
-/// Gives each context function to an engine as a global function, and each context value as plain JavaScript values, so
-/// expressions never reach the host's <see cref="JsonNode"/>s.
+/// Gives each context function to an engine as a global function, each context library through a
+/// <see cref="LibraryLoader"/>, and each context value as plain JavaScript values, so expressions never reach the
+/// host's <see cref="JsonNode"/>s.
 /// </summary>
 /// <remarks>
 /// Each value is written out as JSON once and read back as a <see cref="JsonDocument"/>, which gives the source
@@ -75,13 +77,19 @@ internal sealed class ContextBinder
 
     // Every function is created before any context name is set. Otherwise a source that uses another context function
     // while it is created would work or fail depending on their names.
-    public void Bind(ExpressionContext context)
+    public void Bind(ExpressionContext context, IReadOnlyList<KeyValuePair<string, Prepared<Script>>> libraries)
     {
         List<KeyValuePair<string, JsValue>> functions = new(context.Functions.Count);
         foreach ((string name, ExpressionFunction function) in context.Functions)
         {
             ThrowIfReserved(name, "function");
             functions.Add(new(name, CreateFunction(name, function.Source)));
+        }
+
+        foreach ((string name, Prepared<Script> library) in libraries)
+        {
+            ThrowIfReserved(name, "library");
+            new LibraryLoader(_engine, name, _engine.Evaluate(library), _deadline).Install();
         }
 
         foreach ((string name, JsValue function) in functions)
@@ -105,11 +113,6 @@ internal sealed class ContextBinder
         }
     }
 
-    private static ArgumentException CannotBind(string name, Exception? innerException)
-    {
-        return new ArgumentException($"The context value '{name}' cannot be given to JavaScript.", innerException);
-    }
-
     private JsValue CreateFunction(string name, string? source)
     {
         JsValue function;
@@ -120,9 +123,7 @@ internal sealed class ContextBinder
         }
         catch (JavaScriptException exception)
         {
-            throw new ArgumentException(
-                $"The context function '{name}' cannot be given to JavaScript.",
-                JavaScriptErrorException.Create(exception.Error, exception.Message, _deadline));
+            throw ContextErrors.CannotBind("function", name, exception, _deadline);
         }
 
         if (!function.IsCallable())
@@ -157,7 +158,7 @@ internal sealed class ContextBinder
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            throw CannotBind(name, exception);
+            throw ContextErrors.CannotBind("value", name, exception);
         }
 
         try
@@ -167,7 +168,7 @@ internal sealed class ContextBinder
         catch (JsonException)
         {
             // The JSON was just written, so reading it can fail only on the depth limit: a fault in the data.
-            throw CannotBind(name, innerException: null);
+            throw ContextErrors.CannotBind("value", name, innerException: null);
         }
     }
 

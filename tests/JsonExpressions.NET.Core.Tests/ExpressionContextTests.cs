@@ -4,6 +4,8 @@ namespace JsonExpressions.NET.Core.Tests;
 
 public sealed class ExpressionContextTests
 {
+    private static readonly ExpressionLibrary _library = ExpressionLibrary.FromText("library text");
+
     public static TheoryData<string> InvalidNames =>
     [
         "first name",
@@ -360,16 +362,22 @@ public sealed class ExpressionContextTests
         Assert.StartsWith("The context already has data named 'order'.", exception.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void WithData_NameUsedByFunction_Throws()
+    [Theory]
+    [InlineData("data", "function", "data")]
+    [InlineData("data", "library", "data")]
+    [InlineData("function", "data", "a function")]
+    [InlineData("function", "library", "a function")]
+    [InlineData("library", "data", "a library")]
+    [InlineData("library", "function", "a library")]
+    public void With_NameUsedByAnotherKind_Throws(string currentKind, string newKind, string expectedCurrent)
     {
-        ExpressionContext context = new ExpressionContext().WithFunction("today", "() => 1");
+        ExpressionContext context = Add(new ExpressionContext(), currentKind);
 
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => context.WithData("today", 1));
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => Add(context, newKind));
 
         Assert.Equal("name", exception.ParamName);
         Assert.StartsWith(
-            "The context already has a function named 'today'.",
+            $"The context already has {expectedCurrent} named 'order'. Give the {newKind} another name.",
             exception.Message,
             StringComparison.Ordinal);
     }
@@ -385,5 +393,114 @@ public sealed class ExpressionContextTests
             .WithFunction("c", "() => 1");
 
         Assert.Equal(["B", "_a", "a", "b", "c"], context.Functions.Keys);
+    }
+
+    [Fact]
+    public void Libraries_NewContext_IsEmpty()
+    {
+        Assert.Empty(new ExpressionContext().Libraries);
+    }
+
+    [Theory]
+    [InlineData("lodash")]
+    [InlineData("_")]
+    [InlineData("Moment2")]
+    [InlineData("class")]
+    public void WithLibrary_ValidName_AddsTheInstance(string name)
+    {
+        ExpressionContext context = new ExpressionContext().WithLibrary(name, _library);
+
+        Assert.Same(_library, Assert.Single(context.Libraries).Value);
+        Assert.Same(_library, context.Libraries[name]);
+        Assert.Empty(context.Data);
+        Assert.Empty(context.Functions);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidNames))]
+    public void WithLibrary_InvalidName_Throws(string name)
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new ExpressionContext().WithLibrary(name, _library));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.StartsWith($"'{name}' is not a valid context name.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithLibrary_NullName_Throws()
+    {
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => new ExpressionContext().WithLibrary(null!, _library));
+
+        Assert.Equal("name", exception.ParamName);
+    }
+
+    [Fact]
+    public void WithLibrary_NullLibrary_Throws()
+    {
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => new ExpressionContext().WithLibrary("lodash", null!));
+
+        Assert.Equal("library", exception.ParamName);
+    }
+
+    [Fact]
+    public void WithLibrary_RepeatedName_ReplacesTheLibraryInTheNewContextOnly()
+    {
+        ExpressionContext original = new ExpressionContext().WithLibrary("lodash", _library);
+        ExpressionLibrary replacement = ExpressionLibrary.FromText("replacement");
+
+        ExpressionContext updated = original.WithLibrary("lodash", replacement);
+
+        Assert.Same(_library, original.Libraries["lodash"]);
+        Assert.Same(replacement, Assert.Single(updated.Libraries).Value);
+    }
+
+    [Fact]
+    public void WithLibrary_OneLibraryUnderTwoNames_KeepsBoth()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithLibrary("lodash", _library)
+            .WithLibrary("_", _library);
+
+        Assert.Same(context.Libraries["_"], context.Libraries["lodash"]);
+    }
+
+    [Fact]
+    public void With_EachKind_KeepsTheOthers()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithLibrary("lodash", _library)
+            .WithData("customer", 1)
+            .WithFunction("today", "() => 1")
+            .WithLibrary("moment", _library);
+
+        Assert.Equal(["customer"], context.Data.Keys);
+        Assert.Equal(["today"], context.Functions.Keys);
+        Assert.Equal(["lodash", "moment"], context.Libraries.Keys);
+    }
+
+    [Fact]
+    public void Libraries_AddedInAnyOrder_AreSortedByName()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithLibrary("b", _library)
+            .WithLibrary("a", _library)
+            .WithLibrary("_a", _library)
+            .WithLibrary("B", _library);
+
+        Assert.Equal(["B", "_a", "a", "b"], context.Libraries.Keys);
+    }
+
+    private static ExpressionContext Add(ExpressionContext context, string kind)
+    {
+        return kind switch
+        {
+            "data" => context.WithData("order", null),
+            "function" => context.WithFunction("order", "() => 1"),
+            "library" => context.WithLibrary("order", _library),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
+        };
     }
 }

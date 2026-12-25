@@ -77,7 +77,7 @@ public sealed class FunctionTests
             out _));
     }
 
-    // The example in docs/javascript.md.
+    // The example in the documentation.
     [Theory]
     [InlineData("roundMoney(order.items[0].price)", "10.1")]
     [InlineData("roundMoney(order.items[0].price * 0.15)", "1.52")]
