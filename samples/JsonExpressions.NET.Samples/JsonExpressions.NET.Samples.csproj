@@ -12,4 +12,8 @@
     <ProjectReference Include="..\..\src\JsonExpressions.NET.JavaScript\JsonExpressions.NET.JavaScript.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Libraries\*.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
