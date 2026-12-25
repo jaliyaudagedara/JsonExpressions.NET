@@ -64,6 +64,27 @@ public sealed class ThreadSafetyTests
             });
     }
 
+    [Fact]
+    public void EvaluateNode_SharedContextWithFunctionsInParallel_GivesEveryResult()
+    {
+        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
+        ExpressionContext sharedContext = TestShop.CreateContext()
+            .WithFunction("count", "items => add(items.length, 1)")
+            .WithFunction("add", "(left, right) => left + right");
+        string documentJson =
+            """
+            {
+                "count": "${{ count(order.items) }}"
+            }
+            """;
+
+        ForEachWorker(
+            documentJson,
+            (document, _) => Assert.Equal(
+                """{"count":3}""",
+                evaluator.EvaluateNode(document, sharedContext, TestContext.Current.CancellationToken)!.ToJsonString()));
+    }
+
     // A parsed document creates its nodes on first read, so only a freshly parsed one can race.
     private static void ForEachWorker(string documentJson, Action<JsonNode, ExpressionContext> evaluate)
     {

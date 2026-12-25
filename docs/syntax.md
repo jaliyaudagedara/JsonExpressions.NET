@@ -1,6 +1,6 @@
 # Expression syntax
 
-An expression goes inside `${{ }}`, in a JSON string value. This page has the full rules, which are the same for every language.
+An expression goes inside `${{ }}`, in a JSON string value. This page has the full rules for markers, and for the names and functions in the context. They are the same for every language.
 
 The examples use JavaScript. Its own rules are in [javascript.md](javascript.md).
 
@@ -70,7 +70,7 @@ A string value is one of three kinds. Only a marker on its own keeps the type of
 - **Spaces outside it do.** `" ${{ x }}"` is an interpolation, so it gives a string.
 - **There is no escape sequence.** `"$${{ order.items[0].price }}"` gives `"$10.10"`. To write a literal `${{`, use an expression that returns it: `"${{ '${{' }}"`.
 - **Put parentheses around a JavaScript object.** `"${{ ({a: 1}) }}"` gives `{"a":1}`. Without them, JavaScript reads `{` as the start of a block, and `"${{ {a: 1} }}"` gives `1`.
-- **An expression can hold several statements.** End with the value you want: `"${{ var a = 1; a }}"` gives `1`. A declaration such as `var a = 1` has no value of its own, so `"${{ var a = 1; }}"` gives `null`, and `"${{ 5; var a = 1; }}"` gives `5`. Neither is an error.
+- **An expression can hold several statements.** End with the value you want: `"${{ var a = 1; a }}"` gives `1`. A declaration has no value of its own, so `"${{ var a = 1; }}"` gives `null`, not an error.
 
 ### Choosing the type
 
@@ -135,11 +135,17 @@ In an interpolation, each result becomes text:
 
 Inside that compact JSON, an emoji or any other character outside the Basic Multilingual Plane becomes two `\uXXXX` escapes. A plain string keeps it as it is.
 
+## Results are not evaluated again
+
+Only the JSON you pass in is searched for markers, never the results. If `order.giftMessage` holds the text `${{ customer.email }}`, then `"${{ order.giftMessage }}"` gives that text as it is, and `customer.email` is not read.
+
 ## Context names
 
-A context name starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`. Names are case-sensitive. `WithData` and the `ExpressionContext` constructor both throw an `ArgumentException` for any other name.
+A context name starts with an ASCII letter or `_`, followed by ASCII letters, digits or `_`. Names are case-sensitive. `WithData`, `WithFunction` and the `ExpressionContext` constructor throw an `ArgumentException` for any other name.
 
 A language can refuse a name it cannot use: see [JavaScript's reserved names](javascript.md#reserved-names).
+
+### Loading several names
 
 To load several names at once, pass a dictionary to the constructor:
 
@@ -159,9 +165,31 @@ The constructor also takes a `JsonObject`, and makes each of its properties a na
 | `new ExpressionContext().WithData("order", order)` | `order.id`, `order.items` |
 | `new ExpressionContext(order.AsObject())` | `id`, `items`. There is no `order` |
 
-## Single pass
+To add a dictionary to a context you already have, such as one with functions, use a loop:
 
-Each string value is scanned once, and results are never scanned again. So `"${{ '${{ order.id }}' }}"` gives the text `"${{ order.id }}"`.
+```csharp
+foreach ((string name, JsonNode? value) in data)
+{
+    expressionContext = expressionContext.WithData(name, value);
+}
+```
+
+## Functions
+
+`WithFunction` adds a function that every expression can call. Its text is written in the evaluator's language, here JavaScript:
+
+```csharp
+ExpressionContext expressionContext = new ExpressionContext()
+    .WithData("order", order)
+    .WithFunction("roundMoney", "value => Math.round(value * 100) / 100");
+```
+
+`"${{ roundMoney(order.items[0].price * 0.15) }}"` now gives `1.52`. See [javascript.md](javascript.md#functions) for functions with no argument or several, and the JavaScript rules.
+
+- **A name is either data or a function.** `WithData` and `WithFunction` throw an `ArgumentException` for a name the other one already added. Adding a function with the same name again replaces it.
+- **The text is trusted code.** Never build it from user input: see [security.md](security.md#template-injection).
+
+The language must support functions, or the evaluator throws an `ArgumentException`.
 
 ## Finding the end of a marker
 

@@ -111,6 +111,73 @@ public sealed class OptionsTests
     }
 
     [Fact]
+    public void Evaluate_CSharpFunctionNotCalled_Throws()
+    {
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ formatSku }}",
+            WithCSharpFunction("formatSku", FormatSku));
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void Evaluate_CSharpFunctionCalled_GivesItsResult()
+    {
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ formatSku('PEN-01') }}",
+            WithCSharpFunction("formatSku", FormatSku));
+
+        Assert.Equal("PEN01", result?.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("${{ addOne(2.7) }}", "4")]
+    [InlineData("${{ addOne() }}", "1")]
+    public void Evaluate_CSharpFunctionTakesInt_ArgumentIsConvertedSilently(string template, string expected)
+    {
+        Func<int, int> addOne = value => value + 1;
+
+        JsonNode? result = TestEvaluator.EvaluateString(template, WithCSharpFunction("addOne", addOne));
+
+        Assert.Equal(expected, result?.ToJsonString());
+    }
+
+    [Fact]
+    public void Evaluate_CSharpFunctionThrows_ExceptionIsPassedOnUnchanged()
+    {
+        FormatException expected = new("Not a SKU.");
+        Func<string, string> formatSku = _ => throw expected;
+
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ formatSku('PEN-01') }}",
+            WithCSharpFunction("formatSku", formatSku));
+
+        Assert.Same(expected, exception.InnerException);
+    }
+
+    [Fact]
+    public void Evaluate_ContextFunctionNamedLikeCSharpFunction_ReplacesIt()
+    {
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ formatSku('PEN-01') }}",
+            WithCSharpFunction("formatSku", FormatSku),
+            new ExpressionContext().WithFunction("formatSku", "sku => 'context'"));
+
+        Assert.Equal("context", result?.GetValue<string>());
+    }
+
+    [Fact]
+    public void Evaluate_ContextDataNamedLikeCSharpFunction_ReplacesIt()
+    {
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ formatSku }}",
+            WithCSharpFunction("formatSku", FormatSku),
+            new ExpressionContext().WithData("formatSku", "context"));
+
+        Assert.Equal("context", result?.GetValue<string>());
+    }
+
+    [Fact]
     public void Evaluate_DefaultTimeZone_IsUtc()
     {
         JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}");
@@ -201,5 +268,18 @@ public sealed class OptionsTests
             options);
 
         Assert.IsType<TimeoutException>(exception.InnerException);
+    }
+
+    private static string FormatSku(string sku)
+    {
+        return sku.Replace("-", "", StringComparison.Ordinal);
+    }
+
+    private static JavaScriptExpressionLanguageOptions WithCSharpFunction(string name, Delegate function)
+    {
+        return new JavaScriptExpressionLanguageOptions
+        {
+            ConfigureEngine = engineOptions => engineOptions.Configure(engine => engine.SetValue(name, function)),
+        };
     }
 }

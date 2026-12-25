@@ -90,7 +90,7 @@ public sealed class JsonExpressionEvaluator
     /// value, not JSON text. A tree with duplicate property names is rejected by System.Text.Json with
     /// <see cref="ArgumentException"/>.
     /// </param>
-    /// <param name="context">The named data the expressions can read.</param>
+    /// <param name="context">The named data and functions the expressions can use.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// A new document, or <see langword="null"/> when <paramref name="node"/> is <see langword="null"/> or is one
@@ -102,6 +102,9 @@ public sealed class JsonExpressionEvaluator
     /// wraps a .NET object written as a JSON object or array. <see cref="JsonException.Path"/> is the path of that
     /// value, or of the object that holds the name.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="context"/> has a function that the language does not support.
+    /// </exception>
     /// <exception cref="JsonExpressionException">
     /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
     /// <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>.
@@ -112,15 +115,9 @@ public sealed class JsonExpressionEvaluator
         ExpressionContext context,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfInvalidContext(context);
 
-        using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(_documentTimeout);
-
-        DocumentEvaluation evaluation = new(this, context, cancellationToken, timeoutSource.Token);
-
-        return evaluation.EvaluateNode(node);
+        return EvaluateDocument(node, context, cancellationToken);
     }
 
     /// <summary>
@@ -130,7 +127,7 @@ public sealed class JsonExpressionEvaluator
     /// The document as JSON text. A root value such as <c>42</c> is valid JSON, and gives a number. For one string
     /// value that is not JSON text, use <see cref="EvaluateString"/>.
     /// </param>
-    /// <param name="context">The named data the expressions can read.</param>
+    /// <param name="context">The named data and functions the expressions can use.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// A new document, or <see langword="null"/> when <paramref name="json"/> is the JSON literal <c>null</c> or one
@@ -139,6 +136,9 @@ public sealed class JsonExpressionEvaluator
     /// <exception cref="JsonException">
     /// <paramref name="json"/> is not valid JSON, is nested more than 64 levels deep, or has a string value or
     /// property name that cannot be decoded, such as one holding an unpaired surrogate escape.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="context"/> has a function that the language does not support.
     /// </exception>
     /// <exception cref="JsonExpressionException">
     /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
@@ -151,7 +151,7 @@ public sealed class JsonExpressionEvaluator
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(json);
-        ArgumentNullException.ThrowIfNull(context);
+        ThrowIfInvalidContext(context);
         cancellationToken.ThrowIfCancellationRequested();
 
         JsonDocumentOptions documentOptions = new()
@@ -170,19 +170,22 @@ public sealed class JsonExpressionEvaluator
             throw NotDecodable("A property name in the JSON", path: null, exception);
         }
 
-        return EvaluateNode(document, context, cancellationToken);
+        return EvaluateDocument(document, context, cancellationToken);
     }
 
     /// <summary>
     /// Evaluates every expression in one string value, as if it were a string inside a document.
     /// </summary>
     /// <param name="value">The string value. It is never read as JSON.</param>
-    /// <param name="context">The named data the expressions can read.</param>
+    /// <param name="context">The named data and functions the expressions can use.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// The expression's result with its type, which can be <see langword="null"/>, when <paramref name="value"/> is
     /// exactly one marker; otherwise a string.
     /// </returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="context"/> has a function that the language does not support.
+    /// </exception>
     /// <exception cref="JsonExpressionException">
     /// An expression has invalid syntax, the language failed, the timeout elapsed, or the output passed
     /// <see cref="JsonExpressionEvaluatorOptions.MaxOutputLength"/>.
@@ -196,6 +199,36 @@ public sealed class JsonExpressionEvaluator
         ArgumentNullException.ThrowIfNull(value);
 
         return EvaluateNode(JsonValue.Create(value), context, cancellationToken);
+    }
+
+    private void ThrowIfInvalidContext(ExpressionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        foreach ((string name, ExpressionFunction function) in context.Functions)
+        {
+            if (!_language.SupportsFunction(function))
+            {
+                throw new ArgumentException(
+                    $"The '{_languageName}' language does not support the context function '{name}'.",
+                    nameof(context));
+            }
+        }
+    }
+
+    private JsonNode? EvaluateDocument(
+        JsonNode? document,
+        ExpressionContext context,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(_documentTimeout);
+
+        DocumentEvaluation evaluation = new(this, context, cancellationToken, timeoutSource.Token);
+
+        return evaluation.EvaluateNode(document);
     }
 
     private static JsonException NotDecodable(string subject, string? path, InvalidOperationException exception)

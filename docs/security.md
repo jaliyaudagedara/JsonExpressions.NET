@@ -1,6 +1,6 @@
 # Security
 
-Expressions are code. Each JavaScript expression runs in a new Jint engine with [limits](javascript.md#limits) and no host or .NET access, but **an expression can still end the process it runs in**.
+Expressions are code. Each JavaScript expression runs in a new Jint engine with [limits](javascript.md#limits) and no host or .NET access except the [C# functions](javascript.md#c-functions) you add, but **an expression can still end the process it runs in**.
 
 ## If you don't trust the authors
 
@@ -11,15 +11,16 @@ If people you don't control can write expressions:
 - Keep the default limits, or set tighter ones.
 - Pass only the data the author may see. Every expression can read all of it, and can list the names.
 - Limit the size of a document, and how many you evaluate at once.
+- Don't use a function to restrict them, whether from [`WithFunction`](syntax.md#functions) or [C#](javascript.md#c-functions), because an expression can replace it. Never build one from their text: see [Template injection](#template-injection).
 - Don't use the [engine settings that remove limits](javascript.md#settings-to-avoid-with-untrusted-authors).
 
 Jint is not an operating system security boundary. The limits stop ordinary mistakes, not a determined attacker. To report a way past them, see [SECURITY.md](../SECURITY.md).
 
 ## Template injection
 
-A marker runs wherever it appears in a document, or in a string you pass to `EvaluateString`. So text typed by a user must never become part of either.
+A marker runs wherever it appears in a document, or in a string you pass to `EvaluateString`. The text of a `WithFunction` function is code too. So text typed by a user must never become part of any of them.
 
-**Put user text in the context instead.** Here the user typed `${{ customer.email }}` as their gift message, and it is stored in `order.giftMessage`:
+**Put user text in the context with `WithData` instead.** Here the user typed `${{ customer.email }}` as their gift message, and it is stored in `order.giftMessage`:
 
 ```csharp
 JsonNode? result = evaluator.EvaluateJson(
@@ -41,7 +42,7 @@ The message stays plain text:
 
 If you pasted the message into the JSON text instead, or passed it to `EvaluateString`, it would be evaluated and reveal the email address.
 
-**Never evaluate a result again.** Markers inside data are left as text only because each value is scanned [once](syntax.md#single-pass).
+**Never evaluate a result again.** The library [never does](syntax.md#results-are-not-evaluated-again), and that is why a marker inside your data stays plain text.
 
 **If you must merge user text into a document or a string, check it first.** `ContainsExpression` returns `true` for any text that contains `${{`:
 
@@ -72,7 +73,7 @@ The exception's own `Message` never holds context data. Be careful with the othe
 | Part | What it can hold |
 |---|---|
 | `Expression` | The author's text |
-| `InnerException.Message` | Your data. For example, `${{ null[customer.name] }}` fails with `Cannot read properties of null (reading 'Ana')` |
+| `InnerException.Message` | Your data. For example, `${{ null[customer.name] }}` fails with `Cannot read properties of null (reading 'Ana')`. Also the message of an exception from your own [C# function](javascript.md#c-functions) |
 | `JavaScriptErrorException.ErrorName` | Any text the author chose |
 | `Path` and `Message` | Property names from the document |
 | `ToString()` | Everything in the inner exception's message |
@@ -87,6 +88,18 @@ Each JavaScript expression has its own [limits](javascript.md#limits). `JsonExpr
 |---|---|---|
 | `DocumentTimeout` | 30 seconds | The time for the whole call. At most about 49 days, or `Timeout.InfiniteTimeSpan` for no limit |
 | `MaxOutputLength` | 16,777,216 characters | The text that all expressions produce together. The document's own text does not count |
+
+Pass the options, and your cancellation token, like this:
+
+```csharp
+JsonExpressionEvaluatorOptions options = new()
+{
+    DocumentTimeout = TimeSpan.FromSeconds(5),
+};
+JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(), options);
+
+JsonNode? result = evaluator.EvaluateJson(json, expressionContext, cancellationToken);
+```
 
 The limits have gaps:
 

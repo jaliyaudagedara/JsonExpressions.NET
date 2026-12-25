@@ -52,6 +52,14 @@ This prints:
 
 Before you write a real one, read the XML docs of [`IExpressionLanguage`](../src/JsonExpressions.NET.Core/IExpressionLanguage.cs). They have the rules for numbers, threads, cancellation, results and exceptions.
 
+This language has no functions, so the evaluator throws an `ArgumentException` for a context that has any. To support [`WithFunction`](syntax.md#functions):
+
+- implement `SupportsFunction`, and return `true` for each function you can call. `Source` is `null` for one that was not given as text: return `false`, unless you can call it another way;
+- in `Evaluate`, make every function in `context.Functions` callable by its name;
+- throw for text that is not a function in your language, and name the function in the message.
+
+`SupportsFunction` runs outside `DocumentTimeout`, and the caller gets its exceptions unwrapped, so return quickly and don't throw. If your language wraps another one, forward the call to it.
+
 Three more things to know:
 
 - **Quotes work the same in every language.** Core [finds the end of a marker](syntax.md#finding-the-end-of-a-marker) before your language runs, so `${{ it's }}` is always a syntax error: its quote never closes.

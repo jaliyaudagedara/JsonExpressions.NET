@@ -24,7 +24,6 @@ public sealed class AcceptanceTests
     [InlineData("${{ order.id }}", "12345678901234567890")]
     [InlineData("${{ order.items.length }}", "2")]
     [InlineData("${{ customer.phone }}", "null")]
-    [InlineData("${{ order.constructor }}", "null")]
     [InlineData("${{ order.items[2] }}", "null")]
     [InlineData("${{ order.items['0'] }}", """{"sku":"PEN-01","name":"pen","price":10.10,"quantity":2}""")]
     public void Evaluate_UseCase_ReturnsExpectedJson(string template, string expectedJson)

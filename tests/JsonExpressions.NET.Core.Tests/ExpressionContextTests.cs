@@ -244,4 +244,146 @@ public sealed class ExpressionContextTests
 
         Assert.False(context.Data.ContainsKey("Data"));
     }
+
+    [Fact]
+    public void Functions_NewContext_IsEmpty()
+    {
+        Assert.Empty(new ExpressionContext().Functions);
+    }
+
+    [Theory]
+    [InlineData("today")]
+    [InlineData("_")]
+    [InlineData("Round2")]
+    [InlineData("class")]
+    public void WithFunction_ValidName_AddsSource(string name)
+    {
+        ExpressionContext context = new ExpressionContext().WithFunction(name, "() => 1");
+
+        Assert.Single(context.Functions);
+        Assert.Equal("() => 1", context.Functions[name].Source);
+        Assert.Empty(context.Data);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidNames))]
+    public void WithFunction_InvalidName_Throws(string name)
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new ExpressionContext().WithFunction(name, "() => 1"));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.StartsWith($"'{name}' is not a valid context name.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithFunction_NullName_Throws()
+    {
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => new ExpressionContext().WithFunction(null!, "() => 1"));
+
+        Assert.Equal("name", exception.ParamName);
+    }
+
+    [Fact]
+    public void WithFunction_NullSource_Throws()
+    {
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => new ExpressionContext().WithFunction("today", (string)null!));
+
+        Assert.Equal("source", exception.ParamName);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \n")]
+    public void WithFunction_SourceWithoutText_Throws(string source)
+    {
+        ArgumentException exception = Assert.Throws<ArgumentException>(
+            () => new ExpressionContext().WithFunction("today", source));
+
+        Assert.Equal("source", exception.ParamName);
+    }
+
+    [Fact]
+    public void WithFunction_RepeatedName_ReplacesEarlierSourceInTheNewContextOnly()
+    {
+        ExpressionContext original = new ExpressionContext().WithFunction("today", "() => 1");
+
+        ExpressionContext updated = original.WithFunction("today", "() => 2");
+
+        Assert.Equal("() => 1", original.Functions["today"].Source);
+        Assert.Equal("() => 2", Assert.Single(updated.Functions).Value.Source);
+    }
+
+    [Fact]
+    public void WithFunction_NamesDifferingOnlyByCase_KeepsBoth()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithData("Today", 1)
+            .WithFunction("today", "() => 1")
+            .WithFunction("TODAY", "() => 2");
+
+        Assert.Equal(["TODAY", "today"], context.Functions.Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WithDataAndWithFunction_KeepEachOther()
+    {
+        JsonObject order = [];
+        Dictionary<string, JsonNode?> data = new()
+        {
+            ["order"] = order,
+        };
+
+        ExpressionContext context = new ExpressionContext(data)
+            .WithFunction("today", "() => 1")
+            .WithData("customer", 2);
+
+        Assert.Same(order, context.Data["order"]);
+        Assert.Equal(2, context.Data.Count);
+        Assert.Equal("() => 1", context.Functions["today"].Source);
+    }
+
+    [Fact]
+    public void WithFunction_NameUsedByData_Throws()
+    {
+        Dictionary<string, JsonNode?> data = new()
+        {
+            ["order"] = null,
+        };
+        ExpressionContext context = new(data);
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => context.WithFunction("order", "() => 1"));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.StartsWith("The context already has data named 'order'.", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WithData_NameUsedByFunction_Throws()
+    {
+        ExpressionContext context = new ExpressionContext().WithFunction("today", "() => 1");
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => context.WithData("today", 1));
+
+        Assert.Equal("name", exception.ParamName);
+        Assert.StartsWith(
+            "The context already has a function named 'today'.",
+            exception.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Functions_AddedInAnyOrder_AreSortedByName()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithFunction("b", "() => 1")
+            .WithFunction("a", "() => 1")
+            .WithFunction("_a", "() => 1")
+            .WithFunction("B", "() => 1")
+            .WithFunction("c", "() => 1");
+
+        Assert.Equal(["B", "_a", "a", "b", "c"], context.Functions.Keys);
+    }
 }
