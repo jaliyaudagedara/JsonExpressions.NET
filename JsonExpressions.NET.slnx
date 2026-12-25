@@ -29,11 +29,19 @@
     <File Path=".github/workflows/scorecard.yml" />
   </Folder>
   <Folder Name="/docs/">
+    <File Path="docs/README.md" />
+    <File Path="docs/context.md" />
     <File Path="docs/errors.md" />
-    <File Path="docs/javascript.md" />
+    <File Path="docs/evaluating.md" />
     <File Path="docs/languages.md" />
     <File Path="docs/security.md" />
     <File Path="docs/syntax.md" />
+  </Folder>
+  <Folder Name="/docs/javascript/">
+    <File Path="docs/javascript/README.md" />
+    <File Path="docs/javascript/functions.md" />
+    <File Path="docs/javascript/libraries.md" />
+    <File Path="docs/javascript/options.md" />
   </Folder>
   <Folder Name="/samples/">
     <File Path="samples/README.md" />
