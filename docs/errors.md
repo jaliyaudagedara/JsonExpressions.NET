@@ -14,7 +14,7 @@ Core sets these inner exceptions:
 - `TimeoutException`: the call took longer than `DocumentTimeout`.
 - `InvalidOperationException`: the results together are longer than `MaxOutputLength`.
 
-The JavaScript ones are in [javascript.md](javascript.md#errors).
+For the JavaScript ones, see [JavaScript errors](javascript/README.md#errors).
 
 A result also fails if it cannot be written as JSON, or makes the document more than 64 levels deep.
 
@@ -62,7 +62,7 @@ Problems outside an expression are ordinary .NET exceptions:
 | A document nested more than 64 levels deep | `JsonException` | `JsonException` |
 | Text that cannot be decoded, such as the unpaired surrogate `\ud800` | `JsonException` | `JsonException`, but only for a node parsed from JSON text. A string set in code does not throw |
 | A .NET object or list added directly as a `JsonValue` | Does not apply | `JsonException`. Use `JsonSerializer.SerializeToNode` to build it |
-| A [function](syntax.md#functions) in the context, when the language does not support functions | `ArgumentException` | `ArgumentException` |
+| A [function](context.md#functions) or [library](context.md#libraries) in the context, when the language does not support it | `ArgumentException` | `ArgumentException` |
 | Your cancellation token was cancelled | `OperationCanceledException` | `OperationCanceledException` |
 
 `EvaluateString` never reads JSON, so of these it throws only the last two.

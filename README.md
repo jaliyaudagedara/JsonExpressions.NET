@@ -87,8 +87,9 @@ The `ExpressionContext` holds everything your expressions can use:
 | Data | `.WithData("order", order)` |
 | Several names at once | `new ExpressionContext(dictionary)` |
 | A function, called as `${{ roundMoney(4.567) }}` | `.WithFunction("roundMoney", "value => Math.round(value * 100) / 100")` |
+| A [library](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript/libraries.md) such as Moment or Lodash | `.WithLibrary("moment", ExpressionLibrary.FromFile("moment.min.js"))` |
 
-`WithData` and `WithFunction` return a new context, so use the one they return. More about [names](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md#context-names) and [functions](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md#functions).
+Each `With` method returns a new context, so use the one it returns. More in [Context](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/context.md).
 
 ## Evaluate
 
@@ -105,11 +106,11 @@ JsonNode? greeting = evaluator.EvaluateString("Hi ${{ customer.name }}", express
 JsonNode? count = evaluator.EvaluateString("${{ order.items.length }}", expressionContext); // 2
 ```
 
-- **For a whole document as text, use `EvaluateJson`.** The other two never parse JSON: give either one a document as a C# string, and you get one string back, not an object, and no error.
-- **Every method returns a new `JsonNode?`.** Read a single value with `GetValue<T>()`, such as `count?.GetValue<int>()`, or call `ToString()` for its text. When an expression gives `null`, you get a C# `null`.
+- **For a whole document as text, use `EvaluateJson`.** The other two never parse JSON.
 - **A failed expression throws a `JsonExpressionException`,** which says where it was and what went wrong. See [Errors](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/errors.md).
 - **Create one evaluator and reuse it.** It is safe to use from several threads.
-- **Your document and data are never changed.** They are read without copying, so do not change them while an evaluation is running.
+
+More in [Evaluating](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/evaluating.md).
 
 ## Syntax
 
@@ -124,23 +125,26 @@ With the data above:
 | `"${{ '${{' }}"` | `"${{"` | How to write a literal `${{` |
 | `"${HOME}"`, `"123"` | Unchanged | Everything else is left alone |
 
-The full rules are in [docs/syntax.md](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md).
+The full rules are in [Syntax](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md).
 
 ## Safety
 
 Expressions have no host or .NET access unless you add it, and run with limits on time, memory and output. Two rules to follow:
 
-- **Put text your users type in the context with `WithData`.** Never put it in the document, in a function's text or in a string you pass to `EvaluateString`: those run as code.
+- **Put text your users type in the context with `WithData`.** Never put it in the document, in the text of a function or library, or in a string you pass to `EvaluateString`: those run as code.
 - **Run expressions from people you don't trust in a separate process or container.** An expression can still end the process it runs in.
 
-Read [docs/security.md](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/security.md) before you accept expressions from other people.
+Read [Security](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/security.md) before you accept expressions from other people.
 
 ## Documentation
 
 These links follow the `main` branch, which can be ahead of the version you use.
 
-- [Syntax](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md): markers, interpolation, context names and functions.
-- [JavaScript](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript.md): numbers, result conversion, limits and engine settings.
+- [All features](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/README.md): start here.
+- [Context](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/context.md): data, functions, libraries and names.
+- [Evaluating](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/evaluating.md): the three methods, options, cancellation and threads.
+- [Syntax](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/syntax.md): markers and interpolation.
+- [JavaScript](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript/README.md): numbers, results, functions, libraries and options.
 - [Errors](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/errors.md): the exceptions and what they carry.
 - [Security](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/security.md): untrusted authors and text, logging and limits.
 - [Writing a language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md): implementing `IExpressionLanguage`.
@@ -148,7 +152,7 @@ These links follow the `main` branch, which can be ahead of the version you use.
 
 ## Versioning
 
-Any 0.x release may change `IExpressionLanguage`. A new [Jint major version](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript.md#jint-version) is also a breaking release.
+Any 0.x release may change `IExpressionLanguage`. A new [Jint major version](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript/options.md#jint-version) is also a breaking release.
 
 ## Licence
 
