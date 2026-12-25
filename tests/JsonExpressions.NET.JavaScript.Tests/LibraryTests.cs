@@ -367,7 +367,7 @@ public sealed class LibraryTests
         ExpressionLibrary library = ExpressionLibrary.FromText(
             "exports.a = " + new string('[', depth) + new string(']', depth) + ";");
 
-        Exception? first = RunWithStack(256 * 1024, () => LibraryParser.Parse("shop", library));
+        Exception? first = RunWithStack(128 * 1024, () => LibraryParser.Parse("shop", library));
         Exception? second = RunWithStack(64 * 1024 * 1024, () => LibraryParser.Parse("shop", library));
 
         Assert.IsType<InsufficientExecutionStackException>(Assert.IsType<ArgumentException>(first).InnerException);
@@ -468,7 +468,8 @@ public sealed class LibraryTests
     }
 
     // The first read happens with too little stack left for the parser, which stops the library halfway with .NET's own
-    // exception. The probe makes sure that enough is left to get that far. With a full stack, the library loads.
+    // exception. The probe makes sure that enough is left to get that far. The stack is small because filling Linux's
+    // default stack takes longer than ExpressionTimeout. With a full stack, the library loads.
     [Fact]
     public void Evaluate_LibraryRunsOutOfStack_NextReadFailsAgain()
     {
@@ -495,7 +496,13 @@ public sealed class LibraryTests
             ConfigureEngine = CatchClrExceptions,
         };
 
-        Assert.Equal("[false,true]", Evaluate(expression, WithLibrary(source), options));
+        string? reads = null;
+        Exception? unexpected = RunWithStack(
+            512 * 1024,
+            () => reads = Evaluate(expression, WithLibrary(source), options));
+
+        Assert.Null(unexpected);
+        Assert.Equal("[false,true]", reads);
         Assert.Equal("\"number\"", Evaluate("typeof shop.b", WithLibrary(source), options));
     }
 
