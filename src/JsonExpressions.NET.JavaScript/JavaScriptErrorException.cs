@@ -7,8 +7,9 @@ using Jint.Native.Error;
 namespace JsonExpressions.NET.JavaScript;
 
 /// <summary>
-/// A JavaScript expression threw an error or another value, gave a <c>Promise</c> that was rejected, or recursed
-/// past <see cref="JavaScriptExpressionLanguageOptions.MaxRecursionDepth"/>.
+/// JavaScript code (an expression, or a function or library in the context) threw an error or another value, gave a
+/// <c>Promise</c> that was rejected, or recursed past
+/// <see cref="JavaScriptExpressionLanguageOptions.MaxRecursionDepth"/>.
 /// </summary>
 /// <remarks>
 /// The message is the JavaScript error's message, or for a rejected <c>Promise</c>, Jint's message

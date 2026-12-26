@@ -26,13 +26,13 @@ namespace JsonExpressions.NET.JavaScript;
 /// each <see cref="ExpressionLibrary"/> instance, and runs again in each expression that reads its name, when it is
 /// first read. Text that cannot be parsed fails every expression, and a library that throws or exports nothing fails
 /// each expression that reads it, with a <see cref="JsonExpressionException"/> whose inner
-/// <see cref="ArgumentException"/> names the library. Passing a limit while a library loads fails with the same exception
-/// as in the expression itself.
+/// <see cref="ArgumentException"/> names the library. Passing a limit while a library loads fails with the
+/// same exception as in the expression itself.
 /// The result is converted with <c>JSON.stringify</c> rules: <c>undefined</c> gives <see langword="null"/>, a
 /// <c>BigInt</c> gives its integer, and a <c>Promise</c> is replaced by its settled value. A result that is itself a
-/// function, unless its <c>toJSON</c> gives a value, fails with <see cref="InvalidOperationException"/>. .NET access is off. The
-/// instance is immutable and safe to share between threads. A thrown value, a rejected <c>Promise</c> or recursion
-/// past <see cref="JavaScriptExpressionLanguageOptions.MaxRecursionDepth"/> fails with
+/// function, unless its <c>toJSON</c> gives a value, fails with <see cref="InvalidOperationException"/>. .NET access
+/// is off. The instance is immutable and safe to share between threads. A thrown value, a rejected <c>Promise</c> or
+/// recursion past <see cref="JavaScriptExpressionLanguageOptions.MaxRecursionDepth"/> fails with
 /// <see cref="JavaScriptErrorException"/>, and a timeout with <see cref="TimeoutException"/>.
 /// </remarks>
 public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
