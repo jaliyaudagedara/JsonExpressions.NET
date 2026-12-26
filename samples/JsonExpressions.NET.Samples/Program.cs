@@ -1,34 +1,47 @@
 using JsonExpressions.NET.Samples;
 using JsonExpressions.NET.Samples.JavaScript;
 
-Dictionary<string, Action> samples = new(StringComparer.OrdinalIgnoreCase)
+Dictionary<string, Func<Task>> samples = new(StringComparer.OrdinalIgnoreCase)
 {
-    ["evaluating"] = EvaluatingSample.Run,
-    ["options"] = JsonExpressionEvaluatorOptionsSample.Run,
-    ["syntax"] = SyntaxSample.Run,
-    ["functions"] = FunctionsSample.Run,
-    ["libraries"] = LibrariesSample.Run,
-    ["errors"] = ErrorsSample.Run,
-    ["javascript-options"] = JavaScriptExpressionLanguageOptionsSample.Run,
+    ["evaluating"] = ToAsync(EvaluatingSample.Run),
+    ["options"] = ToAsync(JsonExpressionEvaluatorOptionsSample.Run),
+    ["syntax"] = ToAsync(SyntaxSample.Run),
+    ["functions"] = ToAsync(FunctionsSample.Run),
+    ["libraries"] = ToAsync(LibrariesSample.Run),
+    ["errors"] = ToAsync(ErrorsSample.Run),
+    ["javascript-options"] = ToAsync(JavaScriptExpressionLanguageOptionsSample.Run),
+
+    // Last, because it needs an internet connection.
+    ["external-library"] = ExternalLibrarySample.RunAsync,
 };
 
 if (args.Length == 0)
 {
-    foreach (Action runSample in samples.Values)
+    foreach (Func<Task> runSample in samples.Values)
     {
-        runSample();
+        await runSample();
     }
 
     return 0;
 }
 
-if (!samples.TryGetValue(args[0], out Action? run))
+if (!samples.TryGetValue(args[0], out Func<Task>? run))
 {
     Console.WriteLine($"There is no sample named '{args[0]}'. Use one of: {string.Join(", ", samples.Keys)}.");
 
     return 1;
 }
 
-run();
+await run();
 
 return 0;
+
+static Func<Task> ToAsync(Action run)
+{
+    return () =>
+    {
+        run();
+
+        return Task.CompletedTask;
+    };
+}

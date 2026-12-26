@@ -21,5 +21,6 @@ dotnet run --project samples/JsonExpressions.NET.Samples -- functions
 | `libraries` | [LibrariesSample.cs](JsonExpressions.NET.Samples/LibrariesSample.cs) | A library file with `WithLibrary` |
 | `errors` | [ErrorsSample.cs](JsonExpressions.NET.Samples/ErrorsSample.cs) | Catching `JsonExpressionException` |
 | `javascript-options` | [JavaScriptExpressionLanguageOptionsSample.cs](JsonExpressions.NET.Samples/JavaScript/JavaScriptExpressionLanguageOptionsSample.cs) | JavaScript limits, and Jint's options with `ConfigureEngine` |
+| `external-library` | [ExternalLibrarySample.cs](JsonExpressions.NET.Samples/ExternalLibrarySample.cs) | Moment, downloaded from a URL, with `WithLibrary`. Needs an internet connection |
 
 The data in [ShopData.cs](JsonExpressions.NET.Samples/ShopData.cs) is the [example data](../docs/syntax.md#example-data) the docs use, so you can try the docs' examples against it.

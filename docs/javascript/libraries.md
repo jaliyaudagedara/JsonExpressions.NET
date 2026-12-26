@@ -38,7 +38,7 @@ Use the UMD or CommonJS file, often named `.min.js`. It must be one file that gi
 Saving the file with your app is safer. If you need to load it from a URL, download the text once, when your app starts:
 
 ```csharp
-string momentText = await httpClient.GetStringAsync("https://cdn.jsdelivr.net/npm/moment@2.30.1/min/moment.min.js");
+string momentText = await httpClient.GetStringAsync("https://cdn.jsdelivr.net/npm/moment@2.31.0/min/moment.min.js");
 ExpressionLibrary moment = ExpressionLibrary.FromText(momentText);
 ```
 
