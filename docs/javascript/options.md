@@ -33,7 +33,7 @@ These have no option of their own. Only `ConfigureEngine` can change them:
 
 ## Jint engine options (`ConfigureEngine`)
 
-`ConfigureEngine` gives you Jint's own `Options`, after the library has set its defaults. This formats numbers the German way:
+`ConfigureEngine` gives you Jint's own `Options`, after JsonExpressions.NET has set its defaults. This formats numbers the German way:
 
 ```csharp
 using System.Globalization;

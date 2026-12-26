@@ -16,7 +16,7 @@ If people you don't control can write expressions:
 - Don't use a function or a library to restrict them, even one from [`WithFunction`](context.md#functions) or [`WithLibrary`](context.md#libraries), because an expression can replace it. Never build one from their text: see [Template injection](#template-injection).
 - Don't use engine options that remove limits, such as [these for JavaScript](javascript/options.md#options-to-avoid-with-untrusted-authors).
 
-The library is not an operating system security boundary. The limits stop ordinary mistakes, not a determined attacker. To report a way past them, see [SECURITY.md](../SECURITY.md).
+JsonExpressions.NET is not an operating system security boundary. The limits stop ordinary mistakes, not a determined attacker. To report a way past them, see [SECURITY.md](../SECURITY.md).
 
 ## Template injection
 
@@ -44,16 +44,9 @@ The message stays plain text:
 
 If you pasted the message into the JSON text instead, or passed it to `EvaluateString`, it would be evaluated and reveal the email address.
 
-**Never evaluate a result again.** The library [never does](syntax.md#results-are-not-evaluated-again), and that is why a marker inside your data stays plain text.
+**Never evaluate a result again.** JsonExpressions.NET [never does](syntax.md#results-are-not-evaluated-again), and that is why a marker inside your data stays plain text.
 
-**If you must merge user text into a document or a string, check it first.** `ContainsExpression` returns `true` for any text that contains `${{`:
-
-```csharp
-if (JsonExpressionSyntax.ContainsExpression(giftMessage))
-{
-    throw new ArgumentException("The gift message cannot contain '${{'.", nameof(giftMessage));
-}
-```
+**Checking the text for `${{` first is not enough.** The text around it can complete a marker, and JSON text can hide one behind escapes.
 
 ## Logging and sensitive data
 
@@ -89,5 +82,5 @@ Each call to the evaluator has [two limits](evaluating.md#options), and a langua
 The limits have gaps:
 
 - **Time:** limits are checked between steps, so one long built-in call can run past them. It is reported as a timeout when it returns.
-- **Memory:** one built-in call can use far more than a language's memory limit. If the process runs out, .NET throws `OutOfMemoryException`, which the library does not wrap. Let the process end, and start a new one.
+- **Memory:** one built-in call can use far more than a language's memory limit. If the process runs out, .NET throws `OutOfMemoryException`, which JsonExpressions.NET does not wrap. Let the process end, and start a new one.
 - **Cancellation:** if a language ignores cancellation, `DocumentTimeout` is noticed only when the next expression starts. It is not reported if the last expression is the slow one.

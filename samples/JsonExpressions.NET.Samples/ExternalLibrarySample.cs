@@ -22,6 +22,9 @@ internal static class ExternalLibrarySample
         ExpressionContext context = ShopData.CreateContext()
             .WithLibrary("moment", moment);
 
+        // Read the library once when your app starts: it throws if the library is broken.
+        evaluator.EvaluateString("${{ typeof moment }}", context);
+
         OutputHelpers.Heading("WithLibrary: Moment, downloaded from a URL");
         OutputHelpers.Print(evaluator.EvaluateJson(
             """
