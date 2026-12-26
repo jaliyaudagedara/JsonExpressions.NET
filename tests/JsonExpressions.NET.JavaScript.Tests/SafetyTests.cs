@@ -326,13 +326,15 @@ public sealed class SafetyTests
         Assert.NotNull(result);
     }
 
-    [Fact]
-    public void Evaluate_ResultOverConfiguredLength_Throws()
+    // Each result is one character longer than the limit when it is written as JSON.
+    [Theory]
+    [InlineData("'abcd'", 5)]
+    [InlineData("[12345]", 6)]
+    public void Evaluate_ResultOverConfiguredLength_Throws(string expression, int maxResultLength)
     {
-        // 'abcd' is six characters of JSON with its quotes.
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ 'abcd' }}",
-            WithMaxResultLength(5));
+            "${{ " + expression + " }}",
+            WithMaxResultLength(maxResultLength));
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
