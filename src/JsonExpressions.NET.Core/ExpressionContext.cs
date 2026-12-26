@@ -16,14 +16,14 @@ public sealed class ExpressionContext
 
     private const string LibraryKind = "library";
 
-    private static readonly ImmutableDictionary<string, JsonNode?> _noData =
+    private static readonly ImmutableDictionary<string, JsonNode?> _emptyData =
         ImmutableDictionary.Create<string, JsonNode?>(StringComparer.Ordinal);
 
     // Sorted, so that a language creates the functions in the same order in every process.
-    private static readonly ImmutableSortedDictionary<string, ExpressionFunction> _noFunctions =
+    private static readonly ImmutableSortedDictionary<string, ExpressionFunction> _emptyFunctions =
         ImmutableSortedDictionary.Create<string, ExpressionFunction>(StringComparer.Ordinal);
 
-    private static readonly ImmutableSortedDictionary<string, ExpressionLibrary> _noLibraries =
+    private static readonly ImmutableSortedDictionary<string, ExpressionLibrary> _emptyLibraries =
         ImmutableSortedDictionary.Create<string, ExpressionLibrary>(StringComparer.Ordinal);
 
     private readonly ImmutableDictionary<string, JsonNode?> _data;
@@ -36,7 +36,7 @@ public sealed class ExpressionContext
     /// Initializes an empty context.
     /// </summary>
     public ExpressionContext()
-        : this(_noData, _noFunctions, _noLibraries)
+        : this(_emptyData, _emptyFunctions, _emptyLibraries)
     {
     }
 
@@ -54,7 +54,7 @@ public sealed class ExpressionContext
     /// A name in <paramref name="data"/> is <see langword="null"/>, is not valid or appears more than once.
     /// </exception>
     public ExpressionContext(IEnumerable<KeyValuePair<string, JsonNode?>> data)
-        : this(CopyData(data), _noFunctions, _noLibraries)
+        : this(CopyData(data), _emptyFunctions, _emptyLibraries)
     {
     }
 
@@ -168,7 +168,7 @@ public sealed class ExpressionContext
     {
         ArgumentNullException.ThrowIfNull(data);
 
-        ImmutableDictionary<string, JsonNode?>.Builder entries = _noData.ToBuilder();
+        ImmutableDictionary<string, JsonNode?>.Builder entries = _emptyData.ToBuilder();
 
         foreach ((string name, JsonNode? value) in data)
         {

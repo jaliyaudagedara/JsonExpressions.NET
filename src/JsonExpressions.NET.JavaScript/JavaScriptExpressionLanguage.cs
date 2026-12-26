@@ -192,12 +192,12 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
             return value;
         }
 
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         TimeSpan timeLeft = _options.ExpressionTimeout - Stopwatch.GetElapsedTime(startTimestamp);
-        timeout.CancelAfter(timeLeft > TimeSpan.Zero ? timeLeft : TimeSpan.Zero);
+        timeoutSource.CancelAfter(timeLeft > TimeSpan.Zero ? timeLeft : TimeSpan.Zero);
         try
         {
-            return value.UnwrapIfPromise(timeout.Token);
+            return value.UnwrapIfPromise(timeoutSource.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

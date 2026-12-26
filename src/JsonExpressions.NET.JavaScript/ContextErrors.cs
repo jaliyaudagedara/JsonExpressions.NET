@@ -8,19 +8,19 @@ namespace JsonExpressions.NET.JavaScript;
 /// </summary>
 internal static class ContextErrors
 {
-    public static ArgumentException CannotBind(string kind, string name, Exception? innerException)
+    public static ArgumentException CreateCannotBindException(string kind, string name, Exception? innerException)
     {
         return new ArgumentException($"The context {kind} '{name}' cannot be given to JavaScript.", innerException);
     }
 
     // Jint's exception is not kept, because it holds the whole thrown value.
-    public static ArgumentException CannotBind(
+    public static ArgumentException CreateCannotBindException(
         string kind,
         string name,
         JavaScriptException exception,
         OperationDeadlineConstraint deadline)
     {
-        return CannotBind(
+        return CreateCannotBindException(
             kind,
             name,
             JavaScriptErrorException.Create(exception.Error, exception.Message, deadline));
