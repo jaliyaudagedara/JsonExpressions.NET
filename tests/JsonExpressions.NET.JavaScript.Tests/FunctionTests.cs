@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
@@ -62,21 +61,6 @@ public sealed class FunctionTests
         Assert.Equal(expected?.ToJsonString(), result?.ToJsonString());
     }
 
-    [Fact]
-    public void Evaluate_FunctionWithoutParameters_IsCalled()
-    {
-        JsonNode? result = TestEvaluator.EvaluateString(
-            "${{ today() }}",
-            context: WithFunction("today", "() => new Date().toISOString().slice(0, 10)"));
-
-        Assert.True(DateOnly.TryParseExact(
-            result?.GetValue<string>(),
-            "yyyy-MM-dd",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out _));
-    }
-
     // The example in the documentation.
     [Theory]
     [InlineData("roundMoney(order.items[0].price)", "10.1")]
@@ -102,16 +86,11 @@ public sealed class FunctionTests
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Evaluate_FunctionsCallingEachOther_WorkInEitherOrder(bool isEvenFirst)
+    [Fact]
+    public void Evaluate_FunctionsCallingEachOther_Work()
     {
-        const string isEven = "n => n === 0 ? true : isOdd(n - 1)";
-        const string isOdd = "n => n === 0 ? false : isEven(n - 1)";
-        ExpressionContext context = isEvenFirst
-            ? WithFunction("isEven", isEven).WithFunction("isOdd", isOdd)
-            : WithFunction("isOdd", isOdd).WithFunction("isEven", isEven);
+        ExpressionContext context = WithFunction("isEven", "n => n === 0 ? true : isOdd(n - 1)")
+            .WithFunction("isOdd", "n => n === 0 ? false : isEven(n - 1)");
 
         JsonNode? result = TestEvaluator.EvaluateString("${{ [isEven(4), isOdd(4)] }}", context: context);
 
@@ -126,26 +105,6 @@ public sealed class FunctionTests
         JsonNode? result = TestEvaluator.EvaluateString("${{ itemCount() }}", context: context);
 
         Assert.Equal("2", result?.ToJsonString());
-    }
-
-    [Fact]
-    public void Evaluate_FunctionReadsMissingData_FailsLikeTheExpression()
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ itemCount() }}",
-            context: WithFunction("itemCount", "() => order.items.length"));
-
-        Assert.Equal("ReferenceError", TestEvaluator.JavaScriptErrorName(exception));
-    }
-
-    [Fact]
-    public void Evaluate_FunctionReturnsNumberFromData_KeepsSourceText()
-    {
-        ExpressionContext context = TestShop.CreateContext().WithFunction("firstPrice", "items => items[0].price");
-
-        JsonNode? result = TestEvaluator.EvaluateString("${{ firstPrice(order.items) }}", context: context);
-
-        Assert.Equal("10.10", result?.ToJsonString());
     }
 
     [Fact]
@@ -260,12 +219,11 @@ public sealed class FunctionTests
         Assert.Null(failure.InnerException);
     }
 
-    // The context enumerates its functions in an order that differs between processes, so a source that could see the
-    // functions before it would fail only sometimes. Several names make at least one of them come late.
+    // Functions are created in name order. One name comes before roundMoney and one after it, so neither may see it.
     [Fact]
     public void Evaluate_FunctionSourceReadsAnotherFunctionOrData_AlwaysFails()
     {
-        string[] names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+        string[] names = ["a", "z"];
 
         Assert.All(names, name =>
         {

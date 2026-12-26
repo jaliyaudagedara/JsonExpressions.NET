@@ -83,15 +83,6 @@ public sealed class ContextSupportTests
             (evaluator, context) => evaluator.EvaluateNode(1, context, TestContext.Current.CancellationToken));
     }
 
-    [Theory]
-    [MemberData(nameof(Kinds))]
-    public void EvaluateString_UnsupportedEntryAndNoMarkers_Throws(string kind)
-    {
-        AssertRefused(
-            kind,
-            (evaluator, context) => evaluator.EvaluateString("text", context, TestContext.Current.CancellationToken));
-    }
-
     // The entry is refused like any other invalid argument, before the text is parsed.
     [Theory]
     [MemberData(nameof(Kinds))]

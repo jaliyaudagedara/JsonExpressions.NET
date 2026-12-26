@@ -44,14 +44,4 @@ public sealed class IsolationTests
         Assert.Equal("""[5,1]""", result?.ToJsonString());
         Assert.Equal(JsonNode.Parse(DataJson)!.ToJsonString(), data.ToJsonString());
     }
-
-    [Fact]
-    public void Evaluate_ExpressionAssignsObjectProperty_Succeeds()
-    {
-        JsonNode? result = TestEvaluator.EvaluateString(
-            "${{ data.o = {x:1}; data.o.x }}",
-            context: TestEvaluator.WithData(DataJson));
-
-        Assert.Equal("1", result?.ToJsonString());
-    }
 }

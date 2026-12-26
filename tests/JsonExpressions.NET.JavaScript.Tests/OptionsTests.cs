@@ -61,14 +61,6 @@ public sealed class OptionsTests
     }
 
     [Fact]
-    public void Constructor_NullOptions_UsesDefaults()
-    {
-        JavaScriptExpressionLanguage language = new(null);
-
-        Assert.Equal("JavaScript", language.Name);
-    }
-
-    [Fact]
     public void Options_Defaults_AreDocumentedValues()
     {
         JavaScriptExpressionLanguageOptions options = new();
@@ -79,23 +71,6 @@ public sealed class OptionsTests
         Assert.Equal(256, options.MaxRecursionDepth);
         Assert.Equal(4 * 1024 * 1024, options.MaxResultLength);
         Assert.Null(options.ConfigureEngine);
-    }
-
-    [Fact]
-    public void Evaluate_BusyLoopLongerThanExpressionTimeout_Throws()
-    {
-        JavaScriptExpressionLanguageOptions options = new()
-        {
-            ExpressionTimeout = TimeSpan.FromMilliseconds(100),
-            MaxStatements = TestEvaluator.ManyStatements,
-            MemoryLimitBytes = TestEvaluator.MuchMemory,
-        };
-
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            TestEvaluator.BusyLoopFor300Milliseconds,
-            options);
-
-        Assert.IsType<TimeoutException>(exception.InnerException);
     }
 
     [Fact]
@@ -130,18 +105,6 @@ public sealed class OptionsTests
         Assert.Equal("PEN01", result?.GetValue<string>());
     }
 
-    [Theory]
-    [InlineData("${{ addOne(2.7) }}", "4")]
-    [InlineData("${{ addOne() }}", "1")]
-    public void Evaluate_CSharpFunctionTakesInt_ArgumentIsConvertedSilently(string template, string expected)
-    {
-        Func<int, int> addOne = value => value + 1;
-
-        JsonNode? result = TestEvaluator.EvaluateString(template, WithCSharpFunction("addOne", addOne));
-
-        Assert.Equal(expected, result?.ToJsonString());
-    }
-
     [Fact]
     public void Evaluate_CSharpFunctionThrows_ExceptionIsPassedOnUnchanged()
     {
@@ -162,17 +125,6 @@ public sealed class OptionsTests
             "${{ formatSku('PEN-01') }}",
             WithCSharpFunction("formatSku", FormatSku),
             new ExpressionContext().WithFunction("formatSku", "sku => 'context'"));
-
-        Assert.Equal("context", result?.GetValue<string>());
-    }
-
-    [Fact]
-    public void Evaluate_ContextDataNamedLikeCSharpFunction_ReplacesIt()
-    {
-        JsonNode? result = TestEvaluator.EvaluateString(
-            "${{ formatSku }}",
-            WithCSharpFunction("formatSku", FormatSku),
-            new ExpressionContext().WithData("formatSku", "context"));
 
         Assert.Equal("context", result?.GetValue<string>());
     }

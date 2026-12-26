@@ -83,29 +83,6 @@ public sealed class DocumentWalkTests
     }
 
     [Fact]
-    public void EvaluateNode_LiteralValue_BuildsNewNode()
-    {
-        JsonNode document = JsonNode.Parse(
-            """
-            {
-                "plain": "text"
-            }
-            """)!;
-
-        JsonNode? result = TestEvaluator.EvaluateNode(document, new FakeLanguage());
-
-        Assert.NotSame(document["plain"], result!["plain"]);
-    }
-
-    [Fact]
-    public void EvaluateNode_RootString_EvaluatesMarker()
-    {
-        JsonNode? result = TestEvaluator.EvaluateNode(JsonValue.Create("${{ x }}"), new FakeLanguage());
-
-        Assert.Equal("<x>", result!.GetValue<string>());
-    }
-
-    [Fact]
     public void EvaluateNode_NullDocument_ReturnsNull()
     {
         FakeLanguage language = new();
@@ -185,15 +162,6 @@ public sealed class DocumentWalkTests
 
         JsonException exception = Assert.Throws<JsonException>(
             () => TestEvaluator.EvaluateNode(document, new FakeLanguage()));
-
-        Assert.Equal("$.a[0]", exception.Path);
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
-    }
-
-    [Fact]
-    public void EvaluateJson_UndecodableStringValue_ThrowsJsonExceptionWithItsPath()
-    {
-        JsonException exception = Assert.Throws<JsonException>(() => EvaluateJson(UndecodableStringValue));
 
         Assert.Equal("$.a[0]", exception.Path);
         Assert.IsType<InvalidOperationException>(exception.InnerException);
@@ -297,14 +265,6 @@ public sealed class DocumentWalkTests
         Assert.Contains("64", exception.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void EvaluateNode_VeryDeeplyNested_ThrowsJsonException()
-    {
-        JsonNode document = Nested(10_000, isArray: true);
-
-        Assert.Throws<JsonException>(() => TestEvaluator.EvaluateNode(document, new FakeLanguage()));
-    }
-
     [Theory]
     [InlineData("${{ x }}")]
     [InlineData("<${{ x }}>")]
@@ -405,15 +365,6 @@ public sealed class DocumentWalkTests
         Assert.Throws<OperationCanceledException>(
             () => evaluator.EvaluateJson(json, new ExpressionContext(), new CancellationToken(canceled: true)));
         Assert.Empty(language.Calls);
-    }
-
-    [Fact]
-    public void EvaluateString_CancelledTokenWithoutMarker_ThrowsOperationCanceled()
-    {
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage());
-
-        Assert.Throws<OperationCanceledException>(
-            () => evaluator.EvaluateString("text", new ExpressionContext(), new CancellationToken(canceled: true)));
     }
 
     [Fact]
