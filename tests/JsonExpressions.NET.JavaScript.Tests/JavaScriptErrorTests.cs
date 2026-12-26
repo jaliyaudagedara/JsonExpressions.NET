@@ -16,19 +16,12 @@ public sealed class JavaScriptErrorTests
     private const int MaxTextLength = 1024;
 
     [Fact]
-    public void Evaluate_TypeError_KeepsNameAndMessage()
+    public void Evaluate_TypeError_KeepsNameAndMessageWithoutJintException()
     {
         JavaScriptErrorException javaScriptError = EvaluateExpectingJavaScriptError("null[customer.name]");
 
         Assert.Equal("TypeError", javaScriptError.ErrorName);
         Assert.Equal("Cannot read properties of null (reading 'Ana')", javaScriptError.Message);
-    }
-
-    [Fact]
-    public void Evaluate_JavaScriptError_DoesNotChainJintException()
-    {
-        JavaScriptErrorException javaScriptError = EvaluateExpectingJavaScriptError("null[customer.name]");
-
         Assert.Null(javaScriptError.InnerException);
     }
 

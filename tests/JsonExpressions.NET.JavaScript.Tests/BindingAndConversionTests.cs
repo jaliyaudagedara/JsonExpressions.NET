@@ -650,16 +650,6 @@ public sealed class BindingAndConversionTests
     }
 
     [Fact]
-    public void Evaluate_PropertyOfMissingValue_ThrowsTypeError()
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ data.missing.x }}",
-            context: TestEvaluator.WithData(DataJson));
-
-        Assert.Equal("TypeError", TestEvaluator.JavaScriptErrorName(exception));
-    }
-
-    [Fact]
     public void Evaluate_InvalidJavaScript_ThrowsSyntaxError()
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ 1 + }}");

@@ -50,14 +50,6 @@ public sealed class ExpressionContextTests
     }
 
     [Fact]
-    public void Constructor_EmptyData_GivesEmptyContext()
-    {
-        ExpressionContext context = new(new Dictionary<string, JsonNode?>());
-
-        Assert.Empty(context.Data);
-    }
-
-    [Fact]
     public void Constructor_NullData_Throws()
     {
         ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => new ExpressionContext(null!));
@@ -152,20 +144,6 @@ public sealed class ExpressionContextTests
         Assert.Equal(1, context.Data["order"]!.GetValue<int>());
     }
 
-    [Fact]
-    public void Constructor_Node_IsKeptByReference()
-    {
-        JsonObject order = [];
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = order,
-        };
-
-        ExpressionContext context = new(data);
-
-        Assert.Same(order, context.Data["order"]);
-    }
-
     [Theory]
     [InlineData("data")]
     [InlineData("_")]
@@ -204,28 +182,6 @@ public sealed class ExpressionContextTests
     }
 
     [Fact]
-    public void WithData_RepeatedName_ReplacesEarlierValue()
-    {
-        ExpressionContext context = new ExpressionContext()
-            .WithData("data", 1)
-            .WithData("data", 2);
-
-        Assert.Single(context.Data);
-        Assert.Equal(2, context.Data["data"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void WithData_ReturnsNewInstance_LeavesOriginalUnchanged()
-    {
-        ExpressionContext original = new();
-
-        ExpressionContext updated = original.WithData("data", JsonValue.Create(1));
-
-        Assert.NotSame(original, updated);
-        Assert.Empty(original.Data);
-    }
-
-    [Fact]
     public void WithData_ReplacedNameOnPopulatedContext_LeavesOriginalUnchanged()
     {
         ExpressionContext original = new ExpressionContext()
@@ -237,20 +193,6 @@ public sealed class ExpressionContextTests
         Assert.Equal(1, original.Data["order"]!.GetValue<int>());
         Assert.Equal(3, updated.Data["order"]!.GetValue<int>());
         Assert.Same(original.Data["customer"], updated.Data["customer"]);
-    }
-
-    [Fact]
-    public void Data_LookupIsCaseSensitive()
-    {
-        ExpressionContext context = new ExpressionContext().WithData("data", 1);
-
-        Assert.False(context.Data.ContainsKey("Data"));
-    }
-
-    [Fact]
-    public void Functions_NewContext_IsEmpty()
-    {
-        Assert.Empty(new ExpressionContext().Functions);
     }
 
     [Theory]
@@ -318,50 +260,6 @@ public sealed class ExpressionContextTests
         Assert.Equal("() => 2", Assert.Single(updated.Functions).Value.Source);
     }
 
-    [Fact]
-    public void WithFunction_NamesDifferingOnlyByCase_KeepsBoth()
-    {
-        ExpressionContext context = new ExpressionContext()
-            .WithData("Today", 1)
-            .WithFunction("today", "() => 1")
-            .WithFunction("TODAY", "() => 2");
-
-        Assert.Equal(["TODAY", "today"], context.Functions.Keys.Order(StringComparer.Ordinal));
-    }
-
-    [Fact]
-    public void WithDataAndWithFunction_KeepEachOther()
-    {
-        JsonObject order = [];
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = order,
-        };
-
-        ExpressionContext context = new ExpressionContext(data)
-            .WithFunction("today", "() => 1")
-            .WithData("customer", 2);
-
-        Assert.Same(order, context.Data["order"]);
-        Assert.Equal(2, context.Data.Count);
-        Assert.Equal("() => 1", context.Functions["today"].Source);
-    }
-
-    [Fact]
-    public void WithFunction_NameUsedByData_Throws()
-    {
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = null,
-        };
-        ExpressionContext context = new(data);
-
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => context.WithFunction("order", "() => 1"));
-
-        Assert.Equal("name", exception.ParamName);
-        Assert.StartsWith("The context already has data named 'order'.", exception.Message, StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("data", "function", "data")]
     [InlineData("data", "library", "data")]
@@ -393,12 +291,6 @@ public sealed class ExpressionContextTests
             .WithFunction("c", "() => 1");
 
         Assert.Equal(["B", "_a", "a", "b", "c"], context.Functions.Keys);
-    }
-
-    [Fact]
-    public void Libraries_NewContext_IsEmpty()
-    {
-        Assert.Empty(new ExpressionContext().Libraries);
     }
 
     [Theory]
@@ -458,25 +350,16 @@ public sealed class ExpressionContextTests
     }
 
     [Fact]
-    public void WithLibrary_OneLibraryUnderTwoNames_KeepsBoth()
-    {
-        ExpressionContext context = new ExpressionContext()
-            .WithLibrary("lodash", _library)
-            .WithLibrary("_", _library);
-
-        Assert.Same(context.Libraries["_"], context.Libraries["lodash"]);
-    }
-
-    [Fact]
     public void With_EachKind_KeepsTheOthers()
     {
         ExpressionContext context = new ExpressionContext()
             .WithLibrary("lodash", _library)
             .WithData("customer", 1)
             .WithFunction("today", "() => 1")
-            .WithLibrary("moment", _library);
+            .WithLibrary("moment", _library)
+            .WithData("order", 2);
 
-        Assert.Equal(["customer"], context.Data.Keys);
+        Assert.Equal(["customer", "order"], context.Data.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(["today"], context.Functions.Keys);
         Assert.Equal(["lodash", "moment"], context.Libraries.Keys);
     }

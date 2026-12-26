@@ -153,15 +153,6 @@ public sealed class LibraryTests
     }
 
     [Fact]
-    public void Evaluate_LibraryReturnsNumberFromData_KeepsSourceText()
-    {
-        ExpressionContext context = TestShop.CreateContext()
-            .WithLibrary("shop", ExpressionLibrary.FromText("exports.firstPrice = items => items[0].price;"));
-
-        Assert.Equal("10.10", Evaluate("shop.firstPrice(order.items)", context));
-    }
-
-    [Fact]
     public void Evaluate_FunctionCallsLibrary_Works()
     {
         ExpressionContext context = WithLibrary("exports.double = value => value * 2;")

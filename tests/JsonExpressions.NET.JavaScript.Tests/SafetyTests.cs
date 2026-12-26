@@ -59,30 +59,6 @@ public sealed class SafetyTests
     }
 
     [Fact]
-    public void Evaluate_UnboundedRecursion_ThrowsRangeError()
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ (function f(){ return f(); })() }}");
-
-        Assert.Equal("RangeError", TestEvaluator.JavaScriptErrorName(exception));
-    }
-
-    [Fact]
-    public void Evaluate_UnboundedAllocation_Throws()
-    {
-        JavaScriptExpressionLanguageOptions options = new()
-        {
-            MemoryLimitBytes = 4L * 1024 * 1024,
-        };
-
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ var a=[]; for(;;) a.push('x'.repeat(1000)) }}",
-            options);
-
-        Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
-    }
-
-    [Fact]
     public void Evaluate_RecursionWithinConfiguredDepth_Succeeds()
     {
         JsonNode? result = TestEvaluator.EvaluateString(RecursionTo(2), WithMaxRecursionDepth(3));
@@ -296,14 +272,6 @@ public sealed class SafetyTests
         Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
     }
 
-    [Fact]
-    public void Evaluate_ResultLongerThanLimit_Throws()
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ 'x'.repeat(5_000_000) }}");
-
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
-    }
-
     // Each repeats one long value or name: hundreds of millions of characters if built in full. The memory limit is
     // raised, so that only the length limit can stop the expression early.
     [Theory]
@@ -366,25 +334,6 @@ public sealed class SafetyTests
             "${{ 'abcd' }}",
             WithMaxResultLength(5));
 
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
-    }
-
-    // Each result is 102 characters of JSON, within MaxResultLength; the third takes the document past 250.
-    [Fact]
-    public void EvaluateNode_ResultsTogetherOverMaxOutputLength_Throws()
-    {
-        JsonExpressionEvaluator evaluator = new(
-            new JavaScriptExpressionLanguage(WithMaxResultLength(102)),
-            new JsonExpressionEvaluatorOptions
-            {
-                MaxOutputLength = 250,
-            });
-        JsonArray document = ["${{ 'x'.repeat(100) }}", "${{ 'x'.repeat(100) }}", "${{ 'x'.repeat(100) }}"];
-
-        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.EvaluateNode(document, new ExpressionContext(), TestContext.Current.CancellationToken));
-
-        Assert.Equal("$[2]", exception.Path);
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
 

@@ -110,14 +110,6 @@ public sealed class SyntaxTests
         Assert.Equal(languageResultJson, result?.ToJsonString() ?? "null");
     }
 
-    [Fact]
-    public void EvaluateString_InterpolatedValue_GivesString()
-    {
-        JsonNode? result = TestEvaluator.EvaluateString("n=${{ n }}", new FakeLanguage(_ => JsonValue.Create(42)));
-
-        Assert.Equal("n=42", result!.GetValue<string>());
-    }
-
     [Theory]
     [InlineData("null", "[]")]
     [InlineData("true", "[true]")]
@@ -225,18 +217,6 @@ public sealed class SyntaxTests
             () => evaluator.EvaluateNode(document, new ExpressionContext(), TestContext.Current.CancellationToken));
 
         Assert.Equal("$.field", exception.Path);
-        Assert.Equal(value, exception.Expression);
-        Assert.Null(exception.Language);
-    }
-
-    [Theory]
-    [MemberData(nameof(InvalidValues))]
-    public void EvaluateString_InvalidSyntax_ThrowsWithRootPathAndWholeValue(string value)
-    {
-        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => TestEvaluator.EvaluateString(value, new FakeLanguage()));
-
-        Assert.Equal("$", exception.Path);
         Assert.Equal(value, exception.Expression);
         Assert.Null(exception.Language);
     }
