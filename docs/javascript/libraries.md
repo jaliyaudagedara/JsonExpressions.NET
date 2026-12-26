@@ -46,6 +46,8 @@ ExpressionLibrary moment = ExpressionLibrary.FromText(momentText);
 - **You run whatever the server sends,** and it can read the whole context. Use only a server you trust.
 - **If the download fails, you have no library.** Decide what your app does then.
 
+The [sample](../../samples/JsonExpressions.NET.Samples/ExternalLibrarySample.cs) shows this, but with the latest version.
+
 ## When a library runs
 
 - **Only when an expression reads its name.** An expression that doesn't use the library doesn't run it.

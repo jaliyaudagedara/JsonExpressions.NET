@@ -1,7 +1,7 @@
 using JsonExpressions.NET.Samples;
 using JsonExpressions.NET.Samples.JavaScript;
 
-Dictionary<string, Func<Task>> samples = new(StringComparer.OrdinalIgnoreCase)
+OrderedDictionary<string, Func<Task>> samples = new(StringComparer.OrdinalIgnoreCase)
 {
     ["evaluating"] = ToAsync(EvaluatingSample.Run),
     ["options"] = ToAsync(JsonExpressionEvaluatorOptionsSample.Run),
@@ -15,24 +15,19 @@ Dictionary<string, Func<Task>> samples = new(StringComparer.OrdinalIgnoreCase)
     ["external-library"] = ExternalLibrarySample.RunAsync,
 };
 
-if (args.Length == 0)
-{
-    foreach (Func<Task> runSample in samples.Values)
-    {
-        await runSample();
-    }
-
-    return 0;
-}
-
-if (!samples.TryGetValue(args[0], out Func<Task>? run))
+if (args.Length > 0 && !samples.ContainsKey(args[0]))
 {
     Console.WriteLine($"There is no sample named '{args[0]}'. Use one of: {string.Join(", ", samples.Keys)}.");
 
     return 1;
 }
 
-await run();
+IEnumerable<string> names = args.Length == 0 ? samples.Keys : [args[0]];
+
+foreach (string name in names)
+{
+    await samples[name]();
+}
 
 return 0;
 

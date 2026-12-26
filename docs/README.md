@@ -16,7 +16,7 @@ These work the same way for every language:
 | Stop an evaluation | A `CancellationToken` | [Evaluating](evaluating.md#cancellation) |
 | Use one evaluator from several threads | `JsonExpressionEvaluator` | [Evaluating](evaluating.md#using-one-evaluator-from-several-threads) |
 | Find out what went wrong | `JsonExpressionException` | [Errors](errors.md) |
-| Check a text for markers | `JsonExpressionSyntax.ContainsExpression` | [Security](security.md#template-injection) |
+| Check a text for markers | `JsonExpressionSyntax.ContainsExpression` | [Syntax](syntax.md#syntax-errors) |
 | Add another expression language | `IExpressionLanguage` | [Writing a language](languages.md) |
 
 ## Writing expressions

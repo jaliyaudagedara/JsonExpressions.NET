@@ -67,7 +67,7 @@ Two kinds of number are not given as a `BigInt`: an integer of more than 1,000 d
 
 | | Who reads it | Where it works |
 |---|---|---|
-| `${{ expr }}` | This library | In a JSON string value |
+| `${{ expr }}` | JsonExpressions.NET | In a JSON string value |
 | `${ expr }` | JavaScript, in a [template literal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals) | Only between backticks, inside a marker |
 
 So `"${customer.name}"` on its own is plain text, and stays unchanged.
@@ -88,11 +88,11 @@ They differ for numbers such as prices, because a template literal turns the num
 | `"Price: ${{ order.items[0].price }}"` | `"Price: 10.10"` |
 | ``"${{ `Price: ${order.items[0].price}` }}"`` | `"Price: 10.1"` |
 
-A template literal inside another one is a syntax error: see [the scanner's limits](#quotes-and-braces).
+A template literal inside another one works, unless the inner one has an unmatched quote or brace: see [Quotes and braces](#quotes-and-braces).
 
 ## Quotes and braces
 
-The library [finds the end of a marker](../syntax.md#finding-the-end-of-a-marker) by counting quotes and braces, before JavaScript reads the text. So these forms go wrong:
+JsonExpressions.NET [finds the end of a marker](../syntax.md#finding-the-end-of-a-marker) by counting quotes and braces, before JavaScript reads the text. So these forms go wrong:
 
 | Form | Example | What happens |
 |---|---|---|
@@ -100,14 +100,14 @@ The library [finds the end of a marker](../syntax.md#finding-the-end-of-a-marker
 | A brace in a regular expression | `${{ /}/.test(order.giftMessage) }}` | Syntax error |
 | `}}` in a regular expression | `${{ /a}}/.test(order.giftMessage) }}` | The marker ends too early: JavaScript `SyntaxError` |
 | A quote or a brace in a comment | `${{ 1 // it's }}`, `${{ 1 /* { */ }}` | Syntax error |
-| A template literal inside another | ``${{ `${ `}` }` }}`` | Syntax error |
+| An unmatched quote or brace in a template literal inside another | ``${{ `${ `it's` }` }}`` | Syntax error |
 | An extra `}` | `${{ 1 } }}` | Syntax error |
 
 To avoid them:
 
 - **In a regular expression,** write the character as an escape: `\x27` for `'`, `\x22` for `"`, `\x60` for a backtick, `\x7b` for `{` and `\x7d` for `}`.
 - **In a comment,** leave out quotes and braces.
-- **Instead of nesting template literals,** use a `var` or join strings with `+`.
+- **Instead of a nested template literal with an unmatched quote or brace,** use a `var` or join strings with `+`.
 
 In JSON text, a backslash must be doubled:
 
