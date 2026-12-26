@@ -22,7 +22,7 @@ internal sealed class LibraryLoader
 
     private readonly string _name;
 
-    private readonly JsValue _library;
+    private readonly JsValue _libraryFunction;
 
     private readonly OperationDeadlineConstraint _deadline;
 
@@ -34,12 +34,12 @@ internal sealed class LibraryLoader
 
     private ArgumentException? _failure;
 
-    // The library is the function that LibraryParser makes of its text.
-    public LibraryLoader(Engine engine, string name, JsValue library, OperationDeadlineConstraint deadline)
+    // The function is what LibraryParser makes of the library's text.
+    public LibraryLoader(Engine engine, string name, JsValue libraryFunction, OperationDeadlineConstraint deadline)
     {
         _engine = engine;
         _name = name;
-        _library = library;
+        _libraryFunction = libraryFunction;
         _deadline = deadline;
         _originalExports = new JsObject(engine);
         _module = JsObject.CreateFromEntries(engine, [new(ExportsProperty, _originalExports)]);
@@ -77,7 +77,7 @@ internal sealed class LibraryLoader
     // library is still half loaded then, so later reads fail too.
     private void Load()
     {
-        ArgumentException? failure = ContextErrors.CannotBind("library", _name, innerException: null);
+        ArgumentException? failure = ContextErrors.CreateCannotBindException("library", _name, innerException: null);
         try
         {
             failure = Run();
@@ -92,7 +92,7 @@ internal sealed class LibraryLoader
     {
         try
         {
-            _engine.Call(_library, _originalExports, [_module, _originalExports]);
+            _engine.Call(_libraryFunction, _originalExports, [_module, _originalExports]);
 
             bool hasExports = !ReferenceEquals(_module.Get(ExportsProperty), _originalExports)
                 || _originalExports.GetOwnPropertyKeys().Count > 0;
@@ -105,12 +105,12 @@ internal sealed class LibraryLoader
         }
         catch (JavaScriptException exception)
         {
-            return ContextErrors.CannotBind("library", _name, exception, _deadline);
+            return ContextErrors.CreateCannotBindException("library", _name, exception, _deadline);
         }
         catch (InvalidOperationException exception)
         {
             // Jint throws it for what the engine does not offer, such as import() without a module loader.
-            return ContextErrors.CannotBind("library", _name, exception);
+            return ContextErrors.CreateCannotBindException("library", _name, exception);
         }
     }
 

@@ -57,7 +57,7 @@ internal static class LibraryParser
                 ExceptionDispatchInfo.Throw(outOfMemory);
             }
 
-            throw ContextErrors.CannotBind("library", name, exception.InnerException);
+            throw ContextErrors.CreateCannotBindException("library", name, exception.InnerException);
         }
     }
 
@@ -96,13 +96,13 @@ internal static class LibraryParser
 
         if (cause is not ParseErrorException error)
         {
-            return name => ContextErrors.CannotBind("library", name, cause);
+            return name => ContextErrors.CreateCannotBindException("library", name, cause);
         }
 
         int column = error.LineNumber == 1 ? error.Column - Prefix.Length : error.Column;
         string message = $"{error.Description} (<anonymous>:{error.LineNumber}:{column + 1})";
 
-        return name => ContextErrors.CannotBind(
+        return name => ContextErrors.CreateCannotBindException(
             "library",
             name,
             JavaScriptErrorException.Create("SyntaxError", message));

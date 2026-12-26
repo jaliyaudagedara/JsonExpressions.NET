@@ -57,7 +57,7 @@ internal sealed class ContextBinder
 
     private readonly JsonDocumentOptions _documentOptions;
 
-    private readonly ArrayBufferWriter<byte> _json = new();
+    private readonly ArrayBufferWriter<byte> _jsonBuffer = new();
 
     // maxDepth is Jint's JSON parse depth, so context data is held to the depth JSON.parse allows.
     public ContextBinder(
@@ -123,7 +123,7 @@ internal sealed class ContextBinder
         }
         catch (JavaScriptException exception)
         {
-            throw ContextErrors.CannotBind("function", name, exception, _deadline);
+            throw ContextErrors.CreateCannotBindException("function", name, exception, _deadline);
         }
 
         if (!function.IsCallable())
@@ -148,27 +148,27 @@ internal sealed class ContextBinder
 
     private JsonDocument Read(string name, JsonNode node)
     {
-        _json.ResetWrittenCount();
+        _jsonBuffer.ResetWrittenCount();
         try
         {
-            using Utf8JsonWriter writer = new(_json);
+            using Utf8JsonWriter writer = new(_jsonBuffer);
 
             // Serializes a value that wraps a .NET object, whose converters can throw any exception.
             node.WriteTo(writer);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            throw ContextErrors.CannotBind("value", name, exception);
+            throw ContextErrors.CreateCannotBindException("value", name, exception);
         }
 
         try
         {
-            return JsonDocument.Parse(_json.WrittenMemory, _documentOptions);
+            return JsonDocument.Parse(_jsonBuffer.WrittenMemory, _documentOptions);
         }
         catch (JsonException)
         {
             // The JSON was just written, so reading it can fail only on the depth limit: a fault in the data.
-            throw ContextErrors.CannotBind("value", name, innerException: null);
+            throw ContextErrors.CreateCannotBindException("value", name, innerException: null);
         }
     }
 

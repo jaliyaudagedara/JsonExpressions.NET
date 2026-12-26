@@ -63,11 +63,11 @@ internal sealed class ResultSerializer
 
     private readonly Engine _engine;
 
-    private readonly JsValue _isRawJson;
+    private readonly JsValue _isRawJsonFunction;
 
-    private readonly JsValue _rawJson;
+    private readonly JsValue _rawJsonFunction;
 
-    private readonly JsValue _stringify;
+    private readonly JsValue _stringifyFunction;
 
     private readonly JsValue _scriptFrameFunction;
 
@@ -91,9 +91,9 @@ internal sealed class ResultSerializer
     {
         _engine = engine;
         ObjectInstance json = engine.GetValue("JSON").AsObject();
-        _isRawJson = json.Get(_isRawJsonProperty);
-        _rawJson = json.Get(_rawJsonProperty);
-        _stringify = json.Get(_stringifyProperty);
+        _isRawJsonFunction = json.Get(_isRawJsonProperty);
+        _rawJsonFunction = json.Get(_rawJsonProperty);
+        _stringifyFunction = json.Get(_stringifyProperty);
         _scriptFrameFunction = engine.Evaluate(_scriptFrame);
         _deadline = deadline;
         _memoryLimit = engine.Constraints.Find<MemoryLimitConstraint>();
@@ -105,7 +105,7 @@ internal sealed class ResultSerializer
     public JsonNode? Serialize(JsValue value)
     {
         ClrFunction replacer = new(_engine, "replacer", Replace);
-        JsValue json = _engine.Call(_scriptFrameFunction, _stringify, value, replacer);
+        JsValue json = _engine.Call(_scriptFrameFunction, _stringifyFunction, value, replacer);
 
         if (json.IsUndefined())
         {
@@ -152,7 +152,7 @@ internal sealed class ResultSerializer
     {
         if (_numberSources.TryGetSource(value, out string? source))
         {
-            return _rawJson.Call(new JsString(source));
+            return _rawJsonFunction.Call(new JsString(source));
         }
 
         if (!value.IsBigInt())
@@ -168,7 +168,7 @@ internal sealed class ResultSerializer
                 "The result holds a BigInt that is too long to write: the limit is about 10,000 digits.");
         }
 
-        return _rawJson.Call(new JsString(integer.ToString(CultureInfo.InvariantCulture)));
+        return _rawJsonFunction.Call(new JsString(integer.ToString(CultureInfo.InvariantCulture)));
     }
 
     private void Check(long length)
@@ -203,7 +203,7 @@ internal sealed class ResultSerializer
         }
 
         // The serializer writes the text of JSON.rawJSON as it is, without calling the replacer again.
-        return value is ObjectInstance and not (JsObject or JsArray) && _isRawJson.Call(value).AsBoolean()
+        return value is ObjectInstance and not (JsObject or JsArray) && _isRawJsonFunction.Call(value).AsBoolean()
             ? value.Get(_rawJsonProperty).ToString().Length
             : 1;
     }

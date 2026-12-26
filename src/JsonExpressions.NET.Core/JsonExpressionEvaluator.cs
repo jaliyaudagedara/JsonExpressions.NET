@@ -167,7 +167,7 @@ public sealed class JsonExpressionEvaluator
         catch (InvalidOperationException exception)
         {
             // The duplicate-name check decodes every property name, and gives no location for one that fails.
-            throw NotDecodable("A property name in the JSON", path: null, exception);
+            throw CreateNotDecodableException("A property name in the JSON", path: null, exception);
         }
 
         return EvaluateDocument(document, context, cancellationToken);
@@ -241,7 +241,10 @@ public sealed class JsonExpressionEvaluator
         return evaluation.EvaluateNode(document);
     }
 
-    private static JsonException NotDecodable(string subject, string? path, InvalidOperationException exception)
+    private static JsonException CreateNotDecodableException(
+        string subject,
+        string? path,
+        InvalidOperationException exception)
     {
         string location = path is null ? string.Empty : $" at '{path}'";
 
@@ -283,7 +286,7 @@ public sealed class JsonExpressionEvaluator
         {
             if (_path.Depth == JsonText.MaxDepth && node is JsonObject or JsonArray)
             {
-                throw InvalidValue($"is nested more than {JsonText.MaxDepth} levels deep.");
+                throw CreateInvalidValueException($"is nested more than {JsonText.MaxDepth} levels deep.");
             }
 
             return node switch
@@ -294,7 +297,7 @@ public sealed class JsonExpressionEvaluator
                 JsonValue jsonValue when TryGetString(jsonValue, out string? value)
                     && JsonExpressionSyntax.ContainsExpression(value) => EvaluateTemplate(value),
                 JsonValue jsonValue when jsonValue.GetValueKind() is JsonValueKind.Object or JsonValueKind.Array
-                    => throw InvalidValue(
+                    => throw CreateInvalidValueException(
                         "wraps a .NET object that is written as a JSON object or array, so markers in it cannot be "
                         + "evaluated. Build it with JsonSerializer.SerializeToNode instead."),
                 _ => node.DeepClone(),
@@ -353,7 +356,7 @@ public sealed class JsonExpressionEvaluator
 
             if (_evaluationToken.IsCancellationRequested || IsPastDeadline())
             {
-                throw TimedOut(expression);
+                throw CreateTimeoutException(expression);
             }
 
             (T Value, int Length) output;
@@ -369,7 +372,7 @@ public sealed class JsonExpressionEvaluator
             }
             catch (OperationCanceledException) when (_evaluationToken.IsCancellationRequested)
             {
-                throw TimedOut(expression);
+                throw CreateTimeoutException(expression);
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -387,7 +390,7 @@ public sealed class JsonExpressionEvaluator
 
             if (_outputLength > _evaluator._maxOutputLength)
             {
-                throw OutputTooLong(expression);
+                throw CreateOutputTooLongException(expression);
             }
 
             return output.Value;
@@ -400,7 +403,7 @@ public sealed class JsonExpressionEvaluator
                 && _evaluator._timeProvider.GetElapsedTime(_startTimestamp) >= _evaluator._documentTimeout;
         }
 
-        private JsonExpressionException TimedOut(string expression)
+        private JsonExpressionException CreateTimeoutException(string expression)
         {
             string path = _path.ToString();
             string message = $"The document did not finish evaluating within {_evaluator._documentTimeout}.";
@@ -413,7 +416,7 @@ public sealed class JsonExpressionEvaluator
                 new TimeoutException(message));
         }
 
-        private JsonExpressionException OutputTooLong(string expression)
+        private JsonExpressionException CreateOutputTooLongException(string expression)
         {
             string path = _path.ToString();
             int maxLength = _evaluator._maxOutputLength;
@@ -427,7 +430,7 @@ public sealed class JsonExpressionEvaluator
                 new InvalidOperationException($"The output is more than the limit of {maxLength} characters."));
         }
 
-        private JsonException InvalidValue(string problem)
+        private JsonException CreateInvalidValueException(string problem)
         {
             string path = _path.ToString();
 
@@ -466,7 +469,7 @@ public sealed class JsonExpressionEvaluator
             }
             catch (InvalidOperationException exception)
             {
-                throw NotDecodable("The string", _path.ToString(), exception);
+                throw CreateNotDecodableException("The string", _path.ToString(), exception);
             }
         }
 
@@ -479,7 +482,7 @@ public sealed class JsonExpressionEvaluator
             }
             catch (InvalidOperationException exception)
             {
-                throw NotDecodable("A property name in the object", _path.ToString(), exception);
+                throw CreateNotDecodableException("A property name in the object", _path.ToString(), exception);
             }
         }
 
