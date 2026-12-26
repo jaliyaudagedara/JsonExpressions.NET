@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Jint;
 using Jint.Runtime;
@@ -366,6 +367,30 @@ public sealed class LibraryTests
     }
 
     [Fact]
+    public void Evaluate_ParsingTakesLongerThanExpressionTimeout_Succeeds()
+    {
+        string source = string.Concat(Enumerable.Repeat("(function (a) { return a + 1; });", 200_000));
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ExpressionTimeout = TimeSpan.FromMilliseconds(200),
+        };
+
+        Assert.Equal("1", Evaluate("1", WithLibrary(source), options));
+    }
+
+    [Fact]
+    public void Evaluate_LibraryNoLongerUsed_IsReleased()
+    {
+        WeakReference library = EvaluateWithNewLibrary();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.False(library.IsAlive);
+    }
+
+    [Fact]
     public void Evaluate_CancelledToken_LibraryIsNotParsed()
     {
         IExpressionLanguage language = new JavaScriptExpressionLanguage();
@@ -685,6 +710,16 @@ public sealed class LibraryTests
         Assert.Equal(
             $"The context name '{name}' is reserved in JavaScript. Give the library another name.",
             EvaluateExpectingArgumentException("1", context).Message);
+    }
+
+    // Not inlined, so no local variable of the test keeps the library alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference EvaluateWithNewLibrary()
+    {
+        ExpressionLibrary library = ExpressionLibrary.FromText("exports.value = 1;");
+        Evaluate("shop.value", new ExpressionContext().WithLibrary("shop", library));
+
+        return new WeakReference(library);
     }
 
     private static ExpressionContext WithLibrary(string source)
