@@ -2,9 +2,7 @@
 
 JsonExpressions.NET evaluates expressions inside JSON. Write `${{ expr }}` in a string value, pass in your data, and get back a new `JsonNode` with the results filled in. Use it for configuration, templates and messages that need a little logic.
 
-`${{ }}` is the marker that GitHub Actions and Azure Pipelines use for expressions. Only the marker is shared: inside it you write JavaScript, not their expression language.
-
-The `JsonExpressions.NET.JavaScript` package runs the JavaScript with [Jint](https://github.com/sebastienros/jint). You can also [add your own language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md).
+The `${{ }}` syntax will look familiar if you have used GitHub Actions or Azure Pipelines. Inside it, you write JavaScript, which the `JsonExpressions.NET.JavaScript` package runs with [Jint](https://github.com/sebastienros/jint). You can also [add your own language](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/languages.md).
 
 The project is in early development (0.x), so its API may change between releases.
 
@@ -28,6 +26,7 @@ using JsonExpressions.NET.JavaScript;
 JsonNode? order = JsonNode.Parse(
     """
     {
+        "placedAt": "2026-12-22T09:30:00Z",
         "items": [
             {
                 "price": 10.10,
@@ -87,7 +86,7 @@ The `ExpressionContext` holds everything your expressions can use:
 | Data | `.WithData("order", order)` |
 | Several names at once | `new ExpressionContext(dictionary)` |
 | A function, called as `${{ roundMoney(4.567) }}` | `.WithFunction("roundMoney", "value => Math.round(value * 100) / 100")` |
-| A [library](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript/libraries.md) such as Moment or Lodash | `.WithLibrary("moment", ExpressionLibrary.FromFile("moment.min.js"))` |
+| A [library](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/javascript/libraries.md) such as Moment, used as `${{ moment.utc(order.placedAt).format('DD MMM YYYY') }}` | `.WithLibrary("moment", ExpressionLibrary.FromFile("moment.min.js"))` |
 
 Each `With` method returns a new context, so use the one it returns. More in [Context](https://github.com/JaliyaUdagedara/JsonExpressions.NET/blob/main/docs/context.md).
 
