@@ -52,6 +52,7 @@
   <Folder Name="/src/">
     <Project Path="src/JsonExpressions.NET.Analyzers/JsonExpressions.NET.Analyzers.csproj" />
     <Project Path="src/JsonExpressions.NET.Core/JsonExpressions.NET.Core.csproj" />
+    <Project Path="src/JsonExpressions.NET.CSharp/JsonExpressions.NET.CSharp.csproj" />
     <Project Path="src/JsonExpressions.NET.JavaScript/JsonExpressions.NET.JavaScript.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
@@ -62,6 +63,7 @@
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/JsonExpressions.NET.Core.Tests/JsonExpressions.NET.Core.Tests.csproj" />
+    <Project Path="tests/JsonExpressions.NET.CSharp.Tests/JsonExpressions.NET.CSharp.Tests.csproj" />
     <Project Path="tests/JsonExpressions.NET.JavaScript.Tests/JsonExpressions.NET.JavaScript.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Shared/">

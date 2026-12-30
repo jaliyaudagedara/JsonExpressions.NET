@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Evaluates JsonExpressions.NET expressions as C# with Roslyn. An expression can do anything your app can: there is no sandbox. Only run expressions from people you trust.</Description>
+    <PackageTags>$(PackageTags);roslyn;csharp</PackageTags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- No earlier version of this package exists to compare the public API with. -->
+    <PackageValidationBaselineVersion />
+    <!-- The JsonExpressionValue type is written for the text of expressions, not for calls from an app:
+         CA2225 asks for a named method beside each operator, which no expression would call.
+         CA1043 allows only text and integers as an indexer's key. The JsonExpressionValue key is what lets one property
+         select another, as in store.rates[order.currency].
+         CA1036 asks for the operators that compare, because JsonExpressionValue is IComparable for LINQ's OrderBy, Max
+         and Min. An expression compares numbers as decimal, which C# does by itself. -->
+    <NoWarn>$(NoWarn);CA2225;CA1043;CA1036</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="JsonExpressions.NET.CSharp.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <PackageReference Include="MinVer" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JsonExpressions.NET.Core\JsonExpressions.NET.Core.csproj" />
+  </ItemGroup>
+
+</Project>

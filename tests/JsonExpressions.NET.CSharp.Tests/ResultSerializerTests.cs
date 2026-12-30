@@ -1,0 +1,661 @@
+using System.Collections;
+using System.Dynamic;
+using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using JsonExpressions.NET.CSharp.Values;
+
+namespace JsonExpressions.NET.CSharp.Tests;
+
+public sealed class ResultSerializerTests
+{
+    // Each puts a value one level deeper. The second argument is the level, for those that take turns.
+    private static readonly Dictionary<string, Func<object?, int, object>> _containers = new()
+    {
+        ["array"] = (value, _) => new[] { value },
+        ["list"] = (value, _) => new List<object?> { value },
+        ["dictionary"] = (value, _) => ToDictionary(value),
+        ["anonymous type"] = (value, _) => new
+        {
+            value,
+        },
+        ["app class"] = (value, _) => ToHolder(value),
+        ["JSON data"] = (value, _) => JsonExpressionValue.FromNode(new JsonArray(ToNode(value)))!,
+        ["node"] = (value, _) => new JsonArray(ToNode(value)),
+        ["array and app class"] = (value, level) => level % 2 == 0 ? new[] { value } : ToHolder(value),
+        ["app class and dictionary"] = (value, level) => level % 2 == 0 ? ToHolder(value) : ToDictionary(value),
+    };
+
+    private static readonly DateTime _dateTime = new(2026, 12, 22, 9, 30, 0, DateTimeKind.Utc);
+
+    private static readonly Dictionary<string, (object? Value, string Expected)> _results = new()
+    {
+        ["null"] = (null, "null"),
+        ["int"] = (5, "5"),
+        ["decimal"] = (24.70m, "24.70"),
+        ["double"] = (1e300, "1E+300"),
+        ["string"] = ("é\"<", "\"é\\\"<\""),
+        ["bool"] = (true, "true"),
+        ["char"] = ('x', "\"x\""),
+        ["DateTime"] = (_dateTime, "\"2026-12-22T09:30:00Z\""),
+        ["DateTimeOffset"] = (new DateTimeOffset(_dateTime), "\"2026-12-22T09:30:00+00:00\""),
+        ["DateOnly"] = (new DateOnly(2026, 12, 22), "\"2026-12-22\""),
+        ["TimeOnly"] = (new TimeOnly(9, 30), "\"09:30:00\""),
+        ["TimeSpan"] = (TimeSpan.FromMinutes(90), "\"01:30:00\""),
+        ["Guid"] = (new Guid("0f8fad5b-d9cb-469f-a165-70867728950e"), "\"0f8fad5b-d9cb-469f-a165-70867728950e\""),
+        ["enum"] = (DayOfWeek.Monday, "1"),
+        ["bytes"] = (new byte[] { 1, 2, 3 }, "\"AQID\""),
+        ["JsonNode"] = (JsonNode.Parse("[1.0]"), "[1.0]"),
+        ["class"] = (
+            new Order
+            {
+                Total = JsonExpressionValue.FromNode(JsonNode.Parse("10.10")),
+                Id = BigInteger.Pow(10, 30),
+            },
+            "{\"total\":10.10,\"Id\":1000000000000000000000000000000}"),
+        ["BigInteger"] = (BigInteger.Pow(10, 30), "1000000000000000000000000000000"),
+        ["dictionary"] = (new Dictionary<string, object?> { ["a"] = 1, ["b"] = null }, "{\"a\":1,\"b\":null}"),
+        ["Hashtable"] = (new Hashtable { [1] = "one" }, "{\"1\":\"one\"}"),
+        ["ExpandoObject"] = (CreateExpando(), "{\"a\":1}"),
+        ["IReadOnlyDictionary"] = (new ReadOnlyMap(), "{\"a\":1}"),
+        ["keys"] = (
+            new Dictionary<object, int>
+            {
+                [JsonExpressionValue.FromNode(JsonNode.Parse("\"json\""))!] = 1,
+                [1.5m] = 2,
+                [DayOfWeek.Monday] = 3,
+                [_dateTime] = 4,
+                ['x'] = 5,
+                [true] = 6,
+            },
+            "{\"json\":1,\"1.5\":2,\"Monday\":3,\"2026-12-22T09:30:00Z\":4,\"x\":5,\"true\":6}"),
+        ["array"] = (new object?[] { 1, "a", null }, "[1,\"a\",null]"),
+        ["sequence"] = (Enumerable.Range(1, 3).Where(number => number != 2), "[1,3]"),
+        ["pairs"] = (
+            new[] { KeyValuePair.Create("a", (object)new Func<int>(() => 1).Invoke()) },
+            "[{\"Key\":\"a\",\"Value\":1}]"),
+        ["anonymous"] = (
+            new
+            {
+                name = "pen",
+                Total = 24.70m,
+            },
+            "{\"name\":\"pen\",\"Total\":24.70}"),
+    };
+
+    public static TheoryData<string> ResultNames => [.. _results.Keys];
+
+    [Theory]
+    [MemberData(nameof(ResultNames))]
+    public void Serialize_Value_GivesItsJson(string name)
+    {
+        (object? value, string expected) = _results[name];
+
+        Assert.Equal(expected, Serialize(value));
+    }
+
+    [Fact]
+    public void Serialize_Function_ThrowsAndSaysToCallIt()
+    {
+        const string problem = "a function, which cannot be written as JSON. Add () to call it.";
+        Func<int> function = () => 1;
+
+        Assert.Equal($"The result is {problem}", SerializeExpectingFailure(function));
+        Assert.Equal($"The result holds {problem}", SerializeExpectingFailure(new List<object> { function }));
+    }
+
+    [Fact]
+    public void Serialize_Tuple_ThrowsAndSaysToUseNew()
+    {
+        const string expected =
+            "The result holds a tuple, whose names are lost in JSON. Use new { ... } instead.";
+
+        Assert.Equal(expected, SerializeExpectingFailure((1, 2)));
+        Assert.Equal(expected, SerializeExpectingFailure(Tuple.Create(1, 2)));
+    }
+
+    [Fact]
+    public void Serialize_TaskOrException_Throws()
+    {
+        const string taskError =
+            "The result holds a task, which cannot be written as JSON. Return the task's value instead.";
+
+        Assert.Equal(taskError, SerializeExpectingFailure(Task.CompletedTask));
+        Assert.Equal(taskError, SerializeExpectingFailure(Task.FromResult(1)));
+        Assert.Equal(taskError, SerializeExpectingFailure(ValueTask.CompletedTask));
+        Assert.Equal(taskError, SerializeExpectingFailure(new ValueTask<int>(1)));
+        Assert.Equal(
+            "The result holds an exception, which cannot be written as JSON. Throw it, or return its message.",
+            SerializeExpectingFailure(new FormatException()));
+    }
+
+    [Theory]
+    [InlineData(double.NaN, "NaN")]
+    [InlineData(double.PositiveInfinity, "Infinity")]
+    [InlineData(double.NegativeInfinity, "-Infinity")]
+    [InlineData(float.NaN, "NaN")]
+    [InlineData(float.NegativeInfinity, "-Infinity")]
+    public void Serialize_NumberThatJsonCannotHold_ThrowsNamingIt(object number, string name)
+    {
+        string expected = $"The result holds {name}, which is not a number in JSON.";
+
+        Assert.Equal(expected, SerializeExpectingFailure(number));
+        Assert.Equal(expected, SerializeExpectingFailure(new[] { 1, number }));
+        Assert.Equal(
+            expected,
+            SerializeExpectingFailure(new
+            {
+                Value = number,
+            }));
+        Assert.Equal(expected, SerializeExpectingFailure(new Dictionary<string, object> { ["value"] = number }));
+        Assert.Equal(expected, SerializeExpectingFailure((Half)(float)Convert.ToDouble(number, provider: null)));
+    }
+
+    // The limit counts as .NET does, where a character outside the first 65,536 is two. Only a converter of an app
+    // writes such a character as it is.
+    [Fact]
+    public void Serialize_RawTextWithCharactersOfTwoUnits_CountsBothTowardsTheLimit()
+    {
+        RawText text = new(string.Concat(Enumerable.Repeat("\U0001F600", 10)));
+
+        Assert.Equal(20, text.Text.Length);
+        Assert.Equal(text.Text, JsonNode.Parse(Serialize(text, 22))!.GetValue<string>());
+        Assert.Equal(
+            "The result is longer than the limit of 21 characters of JSON.",
+            SerializeExpectingFailure(text, 21));
+    }
+
+    [Fact]
+    public void Serialize_EndlessSequence_StopsAtTheLimit()
+    {
+        const string expected = "The result is longer than the limit of 1000 characters of JSON.";
+
+        Assert.Equal(expected, SerializeExpectingFailure(Enumerable.Repeat("x", int.MaxValue), 1000));
+        Assert.Equal(
+            expected,
+            SerializeExpectingFailure(new Lines { Items = Enumerable.Repeat("x", int.MaxValue) }, 1000));
+    }
+
+    [Theory]
+    [InlineData("é")]
+    [InlineData("日")]
+    public void Serialize_TextOutsideAscii_CountsCharacters(string character)
+    {
+        string text = string.Concat(Enumerable.Repeat(character, 8));
+
+        Assert.Equal($"\"{text}\"", Serialize(text, 10));
+        Assert.Equal($"\"{text}\"", Serialize(JsonExpressionValue.FromNode(text), 10));
+        SerializeExpectingFailure(text, 9);
+        SerializeExpectingFailure(JsonExpressionValue.FromNode(text), 9);
+    }
+
+    [Fact]
+    public void Serialize_TextLongerThanTheLimit_IsRefusedBeforeItIsWritten()
+    {
+        string text = new('x', 50_000_000);
+        object[] values =
+        [
+            text,
+            JsonValue.Create(text),
+            JsonExpressionValue.FromNode(text)!,
+            new JsonArray(text),
+            new byte[50_000_000],
+            new Dictionary<string, int> { [text] = 1 },
+        ];
+        ResultSerializer serializer = new(1000);
+
+        foreach (object value in values)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Throws<InvalidOperationException>(
+                () => serializer.Serialize(value, TestContext.Current.CancellationToken));
+
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1_000_000);
+        }
+    }
+
+    [Fact]
+    public void Serialize_BytesAtTheLimit_AreWritten()
+    {
+        Assert.Equal("\"AQID\"", Serialize(new byte[] { 1, 2, 3 }, 6));
+        SerializeExpectingFailure(new byte[] { 1, 2, 3 }, 5);
+    }
+
+    [Fact]
+    public void Serialize_UnpairedSurrogate_Throws()
+    {
+        const string half = "\ud83d";
+        object[] values =
+        [
+            half,
+            '\ud83d',
+            JsonExpressionValue.FromNode(half)!,
+            JsonValue.Create(half),
+            JsonValue.Create('\ud83d'),
+            new JsonArray(half),
+            new JsonObject { ["a"] = half },
+            new JsonObject { [half] = 1 },
+            new Dictionary<string, int> { [half] = 1 },
+            new Dictionary<char, int> { ['\ud83d'] = 1 },
+            new Order { Total = JsonExpressionValue.FromNode(half) },
+            new Holder { Value = half },
+        ];
+
+        foreach (object value in values)
+        {
+            Assert.Equal(
+                "The result holds a string with an unpaired surrogate.",
+                SerializeExpectingFailure(value));
+        }
+
+        Assert.Equal("\"\\uD83D\\uDE00\uFFFD\"", Serialize("😀\uFFFD"));
+    }
+
+    [Fact]
+    public void Serialize_IntegerOfManyDigits_ThrowsBeforeItIsWritten()
+    {
+        Assert.Equal(
+            "The result holds a BigInteger that is too long to write: the limit is about 10,000 digits.",
+            SerializeExpectingFailure(BigInteger.One << 50_000_000));
+    }
+
+    [Fact]
+    public void Serialize_SixtyFourLevels_IsTheLimit()
+    {
+        object? atLimit = Nest(Array.Empty<object>(), 63, _containers["array"]);
+        object? tooDeep = Nest(Array.Empty<object>(), 64, _containers["array"]);
+
+        Assert.NotNull(Serialize(atLimit));
+        Assert.Throws<InvalidOperationException>(() => Serialize(tooDeep));
+    }
+
+    [Fact]
+    public void Serialize_ObjectThatHoldsItself_Throws()
+    {
+        List<object> list = [];
+        list.Add(list);
+
+        Assert.Throws<InvalidOperationException>(() => Serialize(list));
+        Assert.ThrowsAny<Exception>(() => Serialize(new Node()));
+    }
+
+    [Fact]
+    public void Serialize_KeysWithTheSameText_Throws()
+    {
+        Assert.Throws<JsonException>(() => Serialize(new Dictionary<object, int> { [1] = 1, ["1"] = 2 }));
+    }
+
+    [Fact]
+    public void Serialize_KeyThatIsNotText_Throws()
+    {
+        Assert.Equal(
+            "The result holds a dictionary whose keys cannot be property names. Use text or numbers as keys.",
+            SerializeExpectingFailure(new Dictionary<object, int> { [new { a = 1 }] = 1 }));
+        SerializeExpectingFailure(
+            new Dictionary<object, int> { [JsonExpressionValue.FromNode(JsonNode.Parse("{}"))!] = 1 });
+        SerializeExpectingFailure(
+            new Dictionary<object, int> { [JsonExpressionValue.FromNode(JsonNode.Parse("[]"))!] = 1 });
+    }
+
+    [Fact]
+    public void Serialize_ObjectPropertyOfAppClass_FollowsTheSameRules()
+    {
+        Assert.Contains("a tuple", SerializeExpectingFailure(new Holder { Value = (1, 2) }), StringComparison.Ordinal);
+        Assert.Contains(
+            "a task",
+            SerializeExpectingFailure(new Holder { Value = Task.CompletedTask }),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "an exception",
+            SerializeExpectingFailure(new Holder { Value = new FormatException() }),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "a function",
+            SerializeExpectingFailure(new Holder { Value = () => 1 }),
+            StringComparison.Ordinal);
+    }
+
+    public static TheoryData<string, object> ValuesOfTypesThatJsonCannotShow => new()
+    {
+        { "tuple", new Typed<(int A, string B)> { Value = (1, "a") } },
+        { "tuple", new Typed<(int, string)?> { Value = (1, "a") } },
+        { "tuple", new Typed<Tuple<int>> { Value = Tuple.Create(1) } },
+        { "tuple", new Typed<List<(int, int)>> { Value = [(1, 2)] } },
+        { "tuple", new List<Typed<(int, int)>> { new() } },
+        { "tuple", new Typed<Dictionary<string, (int, int)>> { Value = new() { ["a"] = (1, 2) } } },
+        { "tuple", new Typed<Dictionary<(int, int), string>> { Value = new() { [(1, 2)] = "a" } } },
+        { "task", new Typed<Task> { Value = Task.CompletedTask } },
+        { "task", new Typed<Task<int>> { Value = Task.FromResult(1) } },
+        { "task", new Typed<ValueTask> { Value = ValueTask.CompletedTask } },
+        { "task", new Typed<ValueTask<int>> { Value = new ValueTask<int>(1) } },
+        { "task", new Typed<ValueTask<int>?> { Value = new ValueTask<int>(1) } },
+    };
+
+    [Theory]
+    [MemberData(nameof(ValuesOfTypesThatJsonCannotShow), DisableDiscoveryEnumeration = true)]
+    public void Serialize_TupleOrTaskInsideAppClass_Throws(string kind, object value)
+    {
+        string expected = kind == "tuple"
+            ? "The result holds a tuple, whose names are lost in JSON. Use new { ... } instead."
+            : "The result holds a task, which cannot be written as JSON. Return the task's value instead.";
+
+        Assert.Equal(expected, SerializeExpectingFailure(value));
+    }
+
+    [Fact]
+    public void Serialize_TupleOrTaskThatIsNotWritten_Works()
+    {
+        Assert.Equal("{\"Value\":null}", Serialize(new Typed<Tuple<int>>()));
+        Assert.Equal("{\"Value\":null}", Serialize(new Typed<Task>()));
+        Assert.Equal("{\"Value\":null}", Serialize(new Typed<(int, int)?>()));
+        Assert.Equal("{\"Value\":[]}", Serialize(new Typed<List<(int, int)>> { Value = [] }));
+        Assert.Equal("{\"Name\":\"n\",\"Pair\":\"1-2\"}", Serialize(new WithoutTask()));
+    }
+
+    [Fact]
+    public void Serialize_ObjectPropertyOfAppClass_WritesOtherValues()
+    {
+        Assert.Equal("{\"Value\":null}", Serialize(new Holder()));
+        Assert.Equal("{\"Value\":{}}", Serialize(new Holder { Value = new object() }));
+        Assert.Equal("{\"Value\":{\"Value\":1.50}}", Serialize(new Holder { Value = new Holder { Value = 1.50m } }));
+        Assert.Equal(
+            "{\"Value\":[1,\"a\",{\"b\":null}]}",
+            Serialize(new Holder { Value = new object[] { 1, "a", new { b = (string?)null } } }));
+        Assert.Equal(
+            "{\"Declared\":{\"Name\":\"n\"},\"Keys\":{\"1\":2},\"Node\":[1.0],\"More\":[10.10],\"extra\":1.0}",
+            Serialize(new Mixed()));
+        Assert.Equal("{}", Serialize(new object()));
+
+        // As System.Text.Json writes them inside a class: items by their declared type, and its own names for keys.
+        Assert.Equal(
+            "{\"Value\":[{\"Name\":\"n\"}]}",
+            Serialize(new Holder { Value = new List<Declared> { new Derived() } }));
+        Assert.Equal(
+            "{\"Value\":{\"True\":1}}",
+            Serialize(new Holder { Value = new Dictionary<bool, int> { [true] = 1 } }));
+    }
+
+    public static TheoryData<string> Containers => [.. _containers.Keys];
+
+    // 64 levels is the deepest that a document can be, whatever the levels are made of and whatever is inside.
+    [Theory]
+    [MemberData(nameof(Containers))]
+    public void Serialize_ValueAtTheDepthLimit_IsWrittenAndOneLevelDeeperFails(string container)
+    {
+        foreach (object? value in new object?[] { 1, "a", null, 1.5m, true })
+        {
+            string written = Serialize(Nest(value, 64, _containers[container]));
+            object? tooDeep = Nest(value, 65, _containers[container]);
+
+            Assert.Equal(64, written.Count(character => character is '[' or '{'));
+            Assert.ThrowsAny<Exception>(() => Serialize(tooDeep));
+        }
+    }
+
+    [Fact]
+    public void Serialize_ObjectPropertyOfAppClass_KeepsTheLimits()
+    {
+        Holder self = new();
+        self.Value = self;
+        Holder nested = new();
+        for (int level = 1; level < 64; level++)
+        {
+            nested = new Holder { Value = nested };
+        }
+
+        Assert.Throws<JsonException>(() => Serialize(self));
+        Assert.NotNull(Serialize(nested));
+        Assert.Throws<JsonException>(() => Serialize(new Holder { Value = nested }));
+        Assert.Equal(
+            "The result is longer than the limit of 1000 characters of JSON.",
+            SerializeExpectingFailure(new Holder { Value = Enumerable.Repeat("x", int.MaxValue) }, 1000));
+    }
+
+    [Fact]
+    public void Serialize_SequenceWithItsOwnConverter_UsesIt()
+    {
+        Assert.Equal("\"1-2\"", Serialize(new Span()));
+        Assert.Equal("[\"1-2\"]", Serialize(new[] { new Span() }));
+    }
+
+    [Fact]
+    public void Serialize_TokenCancelledDuringSequence_Throws()
+    {
+        using CancellationTokenSource source = new();
+        int items = 0;
+        IEnumerable<int> sequence = Enumerable.Range(1, 1000).Select(number =>
+        {
+            items++;
+
+            if (number == 10)
+            {
+                source.Cancel();
+            }
+
+            return number;
+        });
+
+        Assert.Throws<OperationCanceledException>(() => new ResultSerializer(1000).Serialize(sequence, source.Token));
+        Assert.Equal(10, items);
+    }
+
+    private static ExpandoObject CreateExpando()
+    {
+        ExpandoObject expando = new();
+        ((IDictionary<string, object?>)expando)["a"] = 1;
+
+        return expando;
+    }
+
+    private static string Serialize(object? value, int? maxLength = null)
+    {
+        ResultSerializer serializer = new(maxLength ?? new CSharpExpressionLanguageOptions().MaxResultLength);
+        JsonNode? result = serializer.Serialize(value, TestContext.Current.CancellationToken);
+
+        return result?.ToJsonString(JsonOptions.Write) ?? "null";
+    }
+
+    private static object? Nest(object? value, int levels, Func<object?, int, object> container)
+    {
+        object? nested = value;
+        for (int level = 0; level < levels; level++)
+        {
+            nested = container(nested, level);
+        }
+
+        return nested;
+    }
+
+    private static Holder ToHolder(object? value)
+    {
+        return new Holder
+        {
+            Value = value,
+        };
+    }
+
+    private static Dictionary<string, object?> ToDictionary(object? value)
+    {
+        return new Dictionary<string, object?>
+        {
+            ["a"] = value,
+        };
+    }
+
+    private static JsonNode? ToNode(object? value)
+    {
+        return value switch
+        {
+            JsonExpressionValue data => data.Node.DeepClone(),
+            JsonNode node => node,
+            _ => JsonSerializer.SerializeToNode(value),
+        };
+    }
+
+    private static string SerializeExpectingFailure(object? value, int? maxLength = null)
+    {
+        return Assert.Throws<InvalidOperationException>(() => Serialize(value, maxLength)).Message;
+    }
+
+    public sealed class Order
+    {
+        [JsonPropertyName("total")]
+        public JsonExpressionValue? Total { get; init; }
+
+        public BigInteger Id { get; init; }
+    }
+
+    public sealed class Holder
+    {
+        public object? Value { get; set; }
+    }
+
+    public sealed class Typed<T>
+    {
+        public T? Value { get; set; }
+    }
+
+    public sealed class WithoutTask
+    {
+        public string Name { get; } = "n";
+
+        [JsonIgnore]
+        public Task<int> Ignored { get; } = Task.FromResult(1);
+
+        [JsonConverter(typeof(PairConverter))]
+        public (int First, int Second) Pair { get; } = (1, 2);
+    }
+
+    public sealed class PairConverter : JsonConverter<(int First, int Second)>
+    {
+        public override (int First, int Second) Read(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(
+            Utf8JsonWriter writer,
+            (int First, int Second) value,
+            JsonSerializerOptions options)
+        {
+            writer.WriteStringValue($"{value.First}-{value.Second}");
+        }
+    }
+
+    public class Declared
+    {
+        public string Name { get; } = "n";
+    }
+
+    public sealed class Derived : Declared
+    {
+        public string Hidden { get; } = "hidden";
+    }
+
+    public sealed class Mixed
+    {
+        public Declared Declared { get; } = new Derived();
+
+        public Dictionary<object, int> Keys { get; } = new() { [1] = 2 };
+
+        public JsonNode? Node { get; } = JsonNode.Parse("[1.0]");
+
+        public List<object> More { get; } = [JsonExpressionValue.FromNode(JsonNode.Parse("10.10"))!];
+
+        [JsonExtensionData]
+        public Dictionary<string, object> Extension { get; } = new() { ["extra"] = 1.0m };
+    }
+
+    [JsonConverter(typeof(SpanConverter))]
+    public sealed class Span : IEnumerable<int>
+    {
+        public IEnumerator<int> GetEnumerator()
+        {
+            return Enumerable.Range(1, 2).GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
+    }
+
+    public sealed class SpanConverter : JsonConverter<Span>
+    {
+        public override Span Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(Utf8JsonWriter writer, Span value, JsonSerializerOptions options)
+        {
+            writer.WriteStringValue("1-2");
+        }
+    }
+
+    public sealed class Lines
+    {
+        public IEnumerable<string> Items { get; init; } = [];
+    }
+
+    public sealed class Node
+    {
+        public Node Self => this;
+    }
+
+    private sealed class ReadOnlyMap : IReadOnlyDictionary<string, int>
+    {
+        public int Count => 1;
+
+        public IEnumerable<string> Keys => ["a"];
+
+        public IEnumerable<int> Values => [1];
+
+        public int this[string key] => 1;
+
+        public bool ContainsKey(string key)
+        {
+            return key == "a";
+        }
+
+        public bool TryGetValue(string key, out int value)
+        {
+            value = 1;
+
+            return key == "a";
+        }
+
+        public IEnumerator<KeyValuePair<string, int>> GetEnumerator()
+        {
+            yield return KeyValuePair.Create("a", 1);
+        }
+
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            return GetEnumerator();
+        }
+    }
+
+    [JsonConverter(typeof(RawTextConverter))]
+    private sealed class RawText(string text)
+    {
+        public string Text => text;
+    }
+
+    private sealed class RawTextConverter : JsonConverter<RawText>
+    {
+        public override RawText Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(Utf8JsonWriter writer, RawText value, JsonSerializerOptions options)
+        {
+            writer.WriteRawValue($"\"{value.Text}\"");
+        }
+    }
+}
