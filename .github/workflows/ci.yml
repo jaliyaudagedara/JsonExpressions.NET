@@ -60,21 +60,44 @@ jobs:
           dotnet test -c Release --no-build --results-directory TestResults --report-xunit-trx
           --coverage --coverage-output-format cobertura
 
+      # An app can use a newer Roslyn than the oldest one, which the packages are built with. The separate folder keeps
+      # this build out of the packages.
+      - name: Test the C# package with a newer Roslyn
+        if: runner.os == 'Linux'
+        run: >-
+          dotnet test --project tests/JsonExpressions.NET.CSharp.Tests -c Release
+          -p:RoslynVersion=5.13.0 --artifacts-path "${{ runner.temp }}/newer-roslyn"
+
       - name: Pack
         if: runner.os == 'Linux'
         run: dotnet pack -c Release --no-build -o artifacts
 
       # Directory.Build.targets makes this dependency exact through an internal NuGet target, which a NuGet
       # update could break without any error.
-      - name: Check the JavaScript package depends on exactly its own Core version
+      - name: Check each language package depends on exactly its own Core version
         if: runner.os == 'Linux'
         run: |
-          nuspec="$(unzip -p artifacts/JsonExpressions.NET.JavaScript.*.nupkg JsonExpressions.NET.JavaScript.nuspec)"
-          version="$(grep -oP '(?<=<version>)[^<]+' <<< "$nuspec")"
-          if ! grep -qF "<dependency id=\"JsonExpressions.NET.Core\" version=\"[$version]\"" <<< "$nuspec"; then
-            echo "::error::JsonExpressions.NET.JavaScript must depend on JsonExpressions.NET.Core [$version]."
+          checked=0
+          for package in artifacts/JsonExpressions.NET.*.nupkg; do
+            if [[ "$package" == artifacts/JsonExpressions.NET.Core.* ]]; then
+              continue
+            fi
+            nuspec="$(unzip -p "$package" '*.nuspec')"
+            version="$(grep -oP '(?<=<version>)[^<]+' <<< "$nuspec")"
+            if ! grep -qF "<dependency id=\"JsonExpressions.NET.Core\" version=\"[$version]\"" <<< "$nuspec"; then
+              echo "::error::$package must depend on JsonExpressions.NET.Core [$version]."
+              exit 1
+            fi
+            checked=$((checked + 1))
+          done
+          if [[ "$checked" -ne 2 ]]; then
+            echo "::error::Expected 2 language packages in artifacts, the C# and JavaScript ones, but found $checked."
             exit 1
           fi
+
+      - name: Check the Core package has the analyzer
+        if: runner.os == 'Linux'
+        run: unzip -l artifacts/JsonExpressions.NET.Core.*.nupkg | grep -F analyzers/dotnet/cs/JsonExpressions.NET.Analyzers.dll
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && runner.os == 'Linux'

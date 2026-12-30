@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The tests use JsonExpressionValue as an expression does, with arrays written in place (CA1861). -->
+    <NoWarn>$(NoWarn);CA1861</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\LanguageFacts\*.cs" LinkBase="LanguageFacts" />
+    <Compile Include="..\Shared\GarbageCollection.cs" Link="GarbageCollection.cs" />
+    <Compile Include="..\Shared\NameMessages.cs" Link="NameMessages.cs" />
+    <Compile Include="..\Shared\OtherLanguage.cs" Link="OtherLanguage.cs" />
+    <Compile Include="..\Shared\SnippetContext.cs" Link="SnippetContext.cs" />
+    <Compile Include="..\Shared\TestShop.cs" Link="TestShop.cs" />
+    <Compile Include="..\Shared\Workers.cs" Link="Workers.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.CSharp\JsonExpressions.NET.CSharp.csproj" />
+  </ItemGroup>
+
+</Project>

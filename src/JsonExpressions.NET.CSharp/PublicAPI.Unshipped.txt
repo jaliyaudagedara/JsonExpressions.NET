@@ -1,0 +1,81 @@
+#nullable enable
+JsonExpressions.NET.CSharp.CSharpExpressionLanguage
+JsonExpressions.NET.CSharp.CSharpExpressionLanguage.CSharpExpressionLanguage(JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions? options = null) -> void
+JsonExpressions.NET.CSharp.CSharpExpressionLanguage.Name.get -> string!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddFunctions(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! functions) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddFunctions(string! name, System.Delegate! function) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddFunctions(string! name, string! text) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddLibraries(System.Collections.Generic.IReadOnlyDictionary<string!, System.Type!>! libraries) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddLibraries(string! name, System.Type! library) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddReferences(System.Collections.Generic.IEnumerable<System.Reflection.Assembly!>! references) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddReferences(params System.Reflection.Assembly![]! references) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddUsings(System.Collections.Generic.IEnumerable<string!>! usings) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.AddUsings(params string![]! usings) -> JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.Build() -> JsonExpressions.NET.CSharp.CSharpExpressionLanguage!
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.CSharpExpressionLanguageBuilder() -> void
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.CSharpExpressionLanguageBuilder(JsonExpressions.NET.CSharp.CSharpExpressionLanguage! language) -> void
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder.CSharpExpressionLanguageBuilder(JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions! options) -> void
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions.CSharpExpressionLanguageOptions() -> void
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions.MaxResultLength.get -> int
+JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions.MaxResultLength.set -> void
+JsonExpressions.NET.CSharp.JsonExpressionValue
+JsonExpressions.NET.CSharp.JsonExpressionValue.Equals(JsonExpressions.NET.CSharp.JsonExpressionValue? other) -> bool
+JsonExpressions.NET.CSharp.JsonExpressionValue.this[JsonExpressions.NET.CSharp.JsonExpressionValue! key].get -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+JsonExpressions.NET.CSharp.JsonExpressionValue.this[System.Index index].get -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+JsonExpressions.NET.CSharp.JsonExpressionValue.this[int index].get -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+JsonExpressions.NET.CSharp.JsonExpressionValue.this[string! name].get -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+JsonExpressions.NET.CSharp.JsonExpressionValueExtensions
+override JsonExpressions.NET.CSharp.JsonExpressionValue.Equals(object? obj) -> bool
+override JsonExpressions.NET.CSharp.JsonExpressionValue.GetHashCode() -> int
+override JsonExpressions.NET.CSharp.JsonExpressionValue.ToString() -> string!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.FromNode(System.Text.Json.Nodes.JsonNode? node) -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.GetProperty(JsonExpressions.NET.CSharp.JsonExpressionValue? value, string! name) -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator bool?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> bool?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator byte(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> byte
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator byte?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> byte?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator decimal?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> decimal?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator double(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> double
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator double?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> double?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator float(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> float
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator float?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> float?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator int(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> int
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator int?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> int?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator long(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> long
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator long?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> long?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator sbyte(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> sbyte
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator sbyte?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> sbyte?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator short(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> short
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator short?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> short?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator uint(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> uint
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator uint?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> uint?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator ulong(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> ulong
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator ulong?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> ulong?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator ushort(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> ushort
+static JsonExpressions.NET.CSharp.JsonExpressionValue.explicit operator ushort?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> ushort?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(bool value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(byte value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(char value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(decimal value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(double value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(float value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(int value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(long value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(uint value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(ulong value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue!(ushort value) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator JsonExpressions.NET.CSharp.JsonExpressionValue?(string? value) -> JsonExpressions.NET.CSharp.JsonExpressionValue?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator bool(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> bool
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator decimal(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> decimal
+static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator string?(JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> string?
+static JsonExpressions.NET.CSharp.JsonExpressionValue.operator !=(JsonExpressions.NET.CSharp.JsonExpressionValue? left, JsonExpressions.NET.CSharp.JsonExpressionValue? right) -> bool
+static JsonExpressions.NET.CSharp.JsonExpressionValue.operator +(JsonExpressions.NET.CSharp.JsonExpressionValue? left, JsonExpressions.NET.CSharp.JsonExpressionValue? right) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
+static JsonExpressions.NET.CSharp.JsonExpressionValue.operator ==(JsonExpressions.NET.CSharp.JsonExpressionValue? left, JsonExpressions.NET.CSharp.JsonExpressionValue? right) -> bool
+static JsonExpressions.NET.CSharp.JsonExpressionValueExtensions.Properties(this JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, JsonExpressions.NET.CSharp.JsonExpressionValue?>>!
+static JsonExpressions.NET.CSharp.JsonExpressionValueExtensions.To<T>(this JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> T
+JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions
+static JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions.AddCSharpExpressions(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions.AddCSharpExpressions(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<System.IServiceProvider!, JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!>! configureBuilder) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions.AddCSharpExpressions(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions!>! configureOptions) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions.AddCSharpExpressions(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<JsonExpressions.NET.CSharp.CSharpExpressionLanguageOptions!>! configureOptions, System.Action<System.IServiceProvider!, JsonExpressions.NET.CSharp.CSharpExpressionLanguageBuilder!>! configureBuilder) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

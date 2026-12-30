@@ -14,6 +14,9 @@ updates:
       - dependency-name: Jint
         update-types:
           - version-update:semver-major
+      # The C# package's Roslyn version is the oldest one an app can use. A newer minimum stops apps from restoring
+      # when another of their packages needs an older Roslyn.
+      - dependency-name: Microsoft.CodeAnalysis.CSharp
 
   - package-ecosystem: github-actions
     directory: /
