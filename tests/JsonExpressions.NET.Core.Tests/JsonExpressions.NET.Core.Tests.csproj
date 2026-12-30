@@ -1,6 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <Compile Include="..\Shared\NameMessages.cs" Link="NameMessages.cs" />
+    <Compile Include="..\Shared\OtherLanguage.cs" Link="OtherLanguage.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.Analyzers\JsonExpressions.NET.Analyzers.csproj" />
     <ProjectReference Include="..\..\src\JsonExpressions.NET.Core\JsonExpressions.NET.Core.csproj" />
   </ItemGroup>
 

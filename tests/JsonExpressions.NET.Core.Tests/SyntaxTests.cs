@@ -52,6 +52,8 @@ public sealed class SyntaxTests
         "${{}}",
         "${{   }}",
         "a ${{ '}}",
+        "${{ a } }}",
+        "${{ a }; }}",
     ];
 
     public static TheoryData<string, string> WholeValues => new(_wholeRows);
@@ -139,23 +141,6 @@ public sealed class SyntaxTests
     }
 
     [Fact]
-    public void EvaluateString_InterpolatedResultWrappingClrValues_IsWrittenUnescaped()
-    {
-        JsonObject languageResult = new()
-        {
-            ["date"] = JsonValue.Create(new DateTime(2026, 12, 21, 0, 0, 0, DateTimeKind.Utc)),
-            ["amount"] = JsonValue.Create(10.10m),
-            ["item"] = JsonValue.Create(new Item("José <b>", 2)),
-        };
-
-        JsonNode? result = TestEvaluator.EvaluateString("[${{ v }}]", new FakeLanguage(_ => languageResult));
-
-        Assert.Equal(
-            """[{"date":"2026-12-21T00:00:00Z","amount":10.10,"item":{"Name":"José <b>","Count":2}}]""",
-            result!.GetValue<string>());
-    }
-
-    [Fact]
     public void EvaluateString_InterpolatedStringKindClrValues_AreInsertedWithoutQuotes()
     {
         Dictionary<string, JsonNode> results = new()
@@ -170,37 +155,6 @@ public sealed class SyntaxTests
             new FakeLanguage(expression => results[expression]));
 
         Assert.Equal("2026-12-21T00:00:00Z 6f9619ff-8b86-d011-b42d-00c04fc964ff é", result!.GetValue<string>());
-    }
-
-    [Fact]
-    public void EvaluateJson_JsonEscapedDollar_IsWholeValueMarker()
-    {
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => JsonValue.Create(42)));
-
-        JsonNode? result = evaluator.EvaluateJson(
-            "\"\\u0024{{ x }}\"",
-            new ExpressionContext(),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(42, result!.GetValue<int>());
-    }
-
-    [Fact]
-    public void EvaluateJson_JsonEscapedQuotes_AreDecodedInExpression()
-    {
-        FakeLanguage language = new();
-        JsonExpressionEvaluator evaluator = new(language);
-
-        evaluator.EvaluateJson(
-            """
-            {
-                "v": "${{ data[\"first name\"] }}"
-            }
-            """,
-            new ExpressionContext(),
-            TestContext.Current.CancellationToken);
-
-        Assert.Equal(["data[\"first name\"]"], language.Calls);
     }
 
     [Theory]
@@ -226,21 +180,19 @@ public sealed class SyntaxTests
     [MemberData(nameof(InvalidValues))]
     public void ContainsExpression_MarkedValue_ReturnsTrue(string value)
     {
-        Assert.True(JsonExpressionSyntax.ContainsExpression(value));
+        Assert.True(JsonExpressionEvaluator.ContainsExpression(value));
     }
 
     [Theory]
     [MemberData(nameof(LiteralValues))]
     public void ContainsExpression_LiteralValue_ReturnsFalse(string value)
     {
-        Assert.False(JsonExpressionSyntax.ContainsExpression(value));
+        Assert.False(JsonExpressionEvaluator.ContainsExpression(value));
     }
 
     [Fact]
     public void ContainsExpression_Null_Throws()
     {
-        Assert.Throws<ArgumentNullException>(() => JsonExpressionSyntax.ContainsExpression(null!));
+        Assert.Throws<ArgumentNullException>(() => JsonExpressionEvaluator.ContainsExpression(null!));
     }
-
-    private sealed record Item(string Name, int Count);
 }

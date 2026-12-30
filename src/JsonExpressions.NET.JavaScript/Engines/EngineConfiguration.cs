@@ -1,0 +1,78 @@
+using System.Globalization;
+using Jint;
+using Jint.Constraints;
+
+namespace JsonExpressions.NET.JavaScript.Engines;
+
+/// <summary>
+/// The options of a language, copied when it is created.
+/// </summary>
+internal sealed class EngineConfiguration
+{
+    // The longest match timeout Regex accepts. The expression timeout is also the regex timeout.
+    private const long MaxExpressionTimeoutMilliseconds = int.MaxValue - 1;
+
+    private readonly int _maxStatements;
+
+    private readonly long _maxMemoryBytes;
+
+    private readonly int _maxRecursionDepth;
+
+    private readonly Action<Options>? _configureEngine;
+
+    /// <param name="options">The options of the language.</param>
+    /// <param name="shortestCodeCheckTimeout">
+    /// The least time for checking new functions and libraries: the first load of a large library is slow.
+    /// </param>
+    public EngineConfiguration(JavaScriptExpressionLanguageOptions options, TimeSpan shortestCodeCheckTimeout)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(options.ExpressionTimeout, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(
+            options.ExpressionTimeout,
+            TimeSpan.FromMilliseconds(MaxExpressionTimeoutMilliseconds));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxStatements);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxRecursionDepth);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxMemoryBytes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxResultLength);
+
+        ExpressionTimeout = options.ExpressionTimeout;
+        CodeCheckTimeout = ExpressionTimeout > shortestCodeCheckTimeout ? ExpressionTimeout : shortestCodeCheckTimeout;
+        MaxResultLength = options.MaxResultLength;
+        _maxStatements = options.MaxStatements;
+        _maxMemoryBytes = options.MaxMemoryBytes;
+        _maxRecursionDepth = options.MaxRecursionDepth;
+        _configureEngine = options.ConfigureEngine;
+    }
+
+    public TimeSpan ExpressionTimeout { get; }
+
+    public TimeSpan CodeCheckTimeout { get; }
+
+    public int MaxResultLength { get; }
+
+    public void Apply(Options engineOptions, OperationDeadlineConstraint deadline)
+    {
+        engineOptions
+            .MaxStatements(_maxStatements)
+            .LimitMemory(_maxMemoryBytes)
+            .LimitRecursion(_maxRecursionDepth);
+
+        // A .NET stack overflow ends the process. Setting MaxExecutionStackCount would switch the guard off.
+        engineOptions.Constraints.StackOverflowGuard = true;
+
+        // The cancellation token does not interrupt a regex match, and Jint's own default is 10 seconds.
+        engineOptions.Constraints.RegexTimeout = ExpressionTimeout;
+
+        // Otherwise Atomics.wait blocks the thread past every limit.
+        engineOptions.AgentCanSuspend = false;
+
+        engineOptions.TimeZone = TimeZoneInfo.Utc;
+        engineOptions.Culture = CultureInfo.InvariantCulture;
+
+        _configureEngine?.Invoke(engineOptions);
+
+        // After the callback, so that it cannot remove the time limit or the cancellation.
+        engineOptions.Constraint(deadline);
+        engineOptions.Constraint(new EveryStatementDeadline(deadline));
+    }
+}

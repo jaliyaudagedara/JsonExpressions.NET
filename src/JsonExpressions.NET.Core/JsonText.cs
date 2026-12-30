@@ -6,24 +6,62 @@ using System.Text.Json.Nodes;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// The JSON text of a value, as interpolation inserts it.
+/// Reads and writes JSON text, and holds the depth limit of a document.
 /// </summary>
 internal static class JsonText
 {
-    // The depth System.Text.Json parses to by default, so EvaluateJson and EvaluateNode accept the same
-    // documents. The document they return is held to it too.
+    // The default depth of System.Text.Json, so EvaluateJson and EvaluateNode accept and return the same documents.
     public const int MaxDepth = 64;
 
-    // Interpolated text is a string value, so it is escaped once when the result is written. Escaping it here as
-    // well would put \u00E9 for é, or \u003C for <, into the text itself.
+    // The text goes into a string value, which is escaped when it is written: a second escape here would stay in it.
     private static readonly JsonWriterOptions _writerOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    // Writes as ToJsonString() does, but with relaxed escaping. JsonSerializerOptions would need a type resolver
-    // for values that wrap CLR objects, and the default one is not AOT-safe. The depth is the number of objects and
-    // arrays the node will be inside, which count towards MaxDepth.
+    private static readonly JsonDocumentOptions _documentOptions = new()
+    {
+        AllowDuplicateProperties = false,
+    };
+
+    /// <summary>
+    /// Reads JSON text, and refuses an object that has the same property name twice.
+    /// </summary>
+    /// <exception cref="JsonException">The text is not valid JSON, or is nested too deep.</exception>
+    public static JsonNode? Parse(string json)
+    {
+        try
+        {
+            return JsonNode.Parse(json, documentOptions: _documentOptions);
+        }
+        catch (InvalidOperationException exception)
+        {
+            // The duplicate-name check decodes every property name, and gives no location for one that fails.
+            throw CreateNotDecodableException("A property name in the JSON", path: null, exception);
+        }
+    }
+
+    public static JsonException CreateNotDecodableException(
+        string subject,
+        string? path,
+        InvalidOperationException exception)
+    {
+        string location = path is null ? string.Empty : $" at '{path}'";
+
+        return new JsonException(
+            $"{subject}{location} cannot be decoded, for example because it holds an unpaired surrogate.",
+            path,
+            lineNumber: null,
+            bytePositionInLine: null,
+            exception);
+    }
+
+    /// <summary>
+    /// Writes a node as <c>ToJsonString()</c> does, but with relaxed escaping and without a type resolver, which is not
+    /// AOT-safe.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <param name="depth">The number of objects and arrays that the node will be inside.</param>
     public static ReadOnlySpan<byte> Write(JsonNode node, int depth = 0)
     {
         int remainingDepth = MaxDepth - depth;

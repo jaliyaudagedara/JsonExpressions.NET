@@ -28,7 +28,7 @@ public sealed class IsolationTests
     }
 
     [Fact]
-    public void Evaluate_ExpressionAssignsData_HostNodeAndNextExpressionAreUnchanged()
+    public void Evaluate_ExpressionAssignsToAVariable_HostNodeAndNextExpressionAreUnchanged()
     {
         JsonNode data = JsonNode.Parse(DataJson)!;
         string json =
@@ -39,7 +39,7 @@ public sealed class IsolationTests
             ]
             """;
 
-        JsonNode? result = TestEvaluator.EvaluateJson(json, new ExpressionContext().WithData("data", data));
+        JsonNode? result = TestEvaluator.EvaluateJson(json, new ExpressionContext().WithNode("data", data));
 
         Assert.Equal("""[5,1]""", result?.ToJsonString());
         Assert.Equal(JsonNode.Parse(DataJson)!.ToJsonString(), data.ToJsonString());

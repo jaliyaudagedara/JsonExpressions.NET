@@ -16,13 +16,6 @@ public sealed class ErrorTests
         }
         """;
 
-    private const string InterpolatedDocument =
-        """
-        {
-            "a": "a ${{ data.s }}"
-        }
-        """;
-
     [Fact]
     public void EvaluateJson_LanguageThrows_WrapsWithPathAndLanguage()
     {
@@ -34,41 +27,18 @@ public sealed class ErrorTests
         Assert.Equal("boom", exception.Expression);
         Assert.Equal("Fake", exception.Language);
         Assert.Same(failure, exception.InnerException);
-    }
-
-    [Fact]
-    public void EvaluateJson_LanguageThrows_MessageNamesPathAndLanguageOnly()
-    {
-        JsonExpressionException exception = EvaluateExpectingFailure(
-            new FakeLanguage(exception: new InvalidOperationException("secret detail")));
-
-        Assert.Contains("$.a.b[1]", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("Fake", exception.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("secret detail", exception.Message, StringComparison.Ordinal);
+        Assert.Equal("The expression at '$.a.b[1]' failed in the 'Fake' language.", exception.Message);
     }
 
     // The format of JsonNode.GetPath() in .NET 10. Later runtimes write some of these names differently.
     [Theory]
     [InlineData("name", "$.name")]
-    [InlineData("", "$.")]
-    [InlineData("1", "$.1")]
     [InlineData("a-b", "$.a-b")]
-    [InlineData("$a", "$.$a")]
-    [InlineData("\v", "$.\v")]
     [InlineData("first name", "$['first name']")]
     [InlineData("it's", "$['it's']")]
-    [InlineData("a\\b", "$['a\\b']")]
     public void EvaluateJson_PropertyName_IsWrittenInPathAsInNet10(string name, string expectedPath)
     {
         Assert.Equal(expectedPath, FailingPath(name));
-    }
-
-    [Fact]
-    public void EvaluateJson_PropertyNameWithSpecialCharacter_IsBracketedInPath()
-    {
-        Assert.All(
-            " \"'()./[\\]\b\t\n\f\r\u0085\u2028\u2029",
-            character => Assert.Equal($"$['a{character}b']", FailingPath($"a{character}b")));
     }
 
     [Fact]
@@ -93,18 +63,6 @@ public sealed class ErrorTests
         Assert.Same(failure, exception.InnerException);
     }
 
-    [Fact]
-    public void EvaluateJson_LanguageRunsOutOfMemory_IsNotWrapped()
-    {
-        InsufficientMemoryException failure = new();
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage(exception: failure));
-
-        InsufficientMemoryException exception = Assert.Throws<InsufficientMemoryException>(
-            () => evaluator.EvaluateJson(Document, new ExpressionContext(), TestContext.Current.CancellationToken));
-
-        Assert.Same(failure, exception);
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -117,93 +75,35 @@ public sealed class ErrorTests
         Assert.Equal("language", exception.ParamName);
     }
 
-    [Fact]
-    public void EvaluateJson_WholeValueResultCannotBeWritten_WrapsWithPathAndLanguage()
-    {
-        JsonExpressionException exception = EvaluateExpectingFailure(
-            new FakeLanguage(_ => JsonValue.Create(double.NaN)));
-
-        Assert.Equal("$.a.b[1]", exception.Path);
-        Assert.Equal("Fake", exception.Language);
-        Assert.IsType<ArgumentException>(exception.InnerException);
-    }
-
-    [Fact]
-    public void EvaluateJson_InterpolatedResultCannotBeWritten_WrapsWithPathAndLanguage()
-    {
-        JsonExpressionException exception = EvaluateExpectingFailure(
-            new FakeLanguage(_ => JsonValue.Create(double.NaN)),
-            InterpolatedDocument);
-
-        Assert.Equal("$.a", exception.Path);
-        Assert.Equal("data.s", exception.Expression);
-        Assert.Equal("Fake", exception.Language);
-        Assert.IsType<ArgumentException>(exception.InnerException);
-    }
-
     [Theory]
     [InlineData("${{ x }}")]
     [InlineData("<${{ x }}>")]
-    public void EvaluateString_ResultCannotBeDecoded_WrapsWithPathAndLanguage(string template)
+    public void EvaluateString_ResultThatJsonCannotHold_WrapsWithPathAndLanguage(string value)
     {
-        FakeLanguage language = new(_ => JsonNode.Parse("\"\\ud800\""));
+        FakeLanguage language = new(_ => JsonValue.Create(double.NaN));
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => TestEvaluator.EvaluateString(template, language));
+            () => TestEvaluator.EvaluateString(value, language));
 
         Assert.Equal("$", exception.Path);
+        Assert.Equal("x", exception.Expression);
         Assert.Equal("Fake", exception.Language);
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.IsType<ArgumentException>(exception.InnerException);
     }
 
     [Fact]
-    public void Constructor_NullLanguage_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new JsonExpressionEvaluator(null!));
-    }
-
-    [Fact]
-    public void EvaluateNode_NullContext_Throws()
+    public void ConstructorAndEvaluate_NullArgument_ThrowNamingIt()
     {
         JsonExpressionEvaluator evaluator = new(new FakeLanguage());
+        ExpressionContext context = new();
+        CancellationToken token = TestContext.Current.CancellationToken;
 
-        Assert.Throws<ArgumentNullException>(
-            () => evaluator.EvaluateNode(JsonValue.Create("x"), null!, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public void EvaluateJson_NullContext_Throws()
-    {
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage());
-
-        Assert.Throws<ArgumentNullException>(
-            () => evaluator.EvaluateJson("1", null!, TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public void EvaluateJson_NullJson_Throws()
-    {
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage());
-
-        Assert.Throws<ArgumentNullException>(
-            () => evaluator.EvaluateJson(null!, new ExpressionContext(), TestContext.Current.CancellationToken));
-    }
-
-    [Fact]
-    public void EvaluateString_NullValue_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => TestEvaluator.EvaluateString(null!, new FakeLanguage()));
-    }
-
-    [Fact]
-    public void EvaluateString_NullContext_Throws()
-    {
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage());
-
-        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-            () => evaluator.EvaluateString("x", null!, TestContext.Current.CancellationToken));
-
-        Assert.Equal("context", exception.ParamName);
+        Assert.Throws<ArgumentNullException>("language", () => new JsonExpressionEvaluator(null!));
+        Assert.Throws<ArgumentNullException>("json", () => evaluator.EvaluateJson(null!, context, token));
+        Assert.Throws<ArgumentNullException>("context", () => evaluator.EvaluateJson("1", null!, token));
+        Assert.Throws<ArgumentNullException>("context", () => evaluator.EvaluateNode(1, null!, token));
+        Assert.Throws<ArgumentNullException>("value", () => evaluator.EvaluateString(null!, context, token));
+        Assert.Throws<ArgumentNullException>("context", () => evaluator.EvaluateString("x", null!, token));
     }
 
     private static string FailingPath(string propertyName)

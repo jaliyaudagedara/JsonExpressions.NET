@@ -19,4 +19,29 @@
     </ItemGroup>
   </Target>
 
+  <PropertyGroup Condition="'$(PackageReadmeFile)' != ''">
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackReadme</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <!-- Relative links work on every branch on GitHub, but not on nuget.org. So the README in a package links to the
+       files of the commit that the package was built from, which are the docs of its version. -->
+  <Target Name="PackReadme" DependsOnTargets="InitializeSourceControlInformation">
+    <PropertyGroup>
+      <_ReadmeCommit>$(SourceRevisionId)</_ReadmeCommit>
+      <!-- The default branch, for a copy of the code without git. -->
+      <_ReadmeCommit Condition="'$(_ReadmeCommit)' == ''">HEAD</_ReadmeCommit>
+      <_PackedReadme>$(IntermediateOutputPath)$(PackageReadmeFile)</_PackedReadme>
+      <_ReadmeText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)README.md'))</_ReadmeText>
+      <_ReadmeText>$([System.Text.RegularExpressions.Regex]::Replace($(_ReadmeText), '(?m)^(\[[^\]]+\]: )(?!https:)', '$1$(RepositoryUrl)/blob/$(_ReadmeCommit)/'))</_ReadmeText>
+      <_ReadmeHasRelativeLink>$([System.Text.RegularExpressions.Regex]::IsMatch($(_ReadmeText), '\]\((?!https:|#)'))</_ReadmeHasRelativeLink>
+    </PropertyGroup>
+    <Error
+      Condition="'$(_ReadmeHasRelativeLink)' == 'True'"
+      Text="README.md has a relative link in its text. Write it as [text][name], with the address at the end of the file, where packing makes it absolute." />
+    <WriteLinesToFile File="$(_PackedReadme)" Lines="$([MSBuild]::Escape($(_ReadmeText)))" Overwrite="true" />
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(_PackedReadme)" PackagePath="$(PackageReadmeFile)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

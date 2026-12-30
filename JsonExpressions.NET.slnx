@@ -44,16 +44,49 @@
     <File Path="docs/javascript/options.md" />
   </Folder>
   <Folder Name="/samples/">
+    <File Path="samples/Directory.Build.props" />
     <File Path="samples/README.md" />
-    <Project Path="samples/JsonExpressions.NET.Samples/JsonExpressions.NET.Samples.csproj" />
+    <Project Path="samples/JsonExpressions.NET.Samples.JavaScript/JsonExpressions.NET.Samples.JavaScript.csproj" />
+    <Project Path="samples/JsonExpressions.NET.Samples.Shared/JsonExpressions.NET.Samples.Shared.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/JsonExpressions.NET.Analyzers/JsonExpressions.NET.Analyzers.csproj" />
     <Project Path="src/JsonExpressions.NET.Core/JsonExpressions.NET.Core.csproj" />
     <Project Path="src/JsonExpressions.NET.JavaScript/JsonExpressions.NET.JavaScript.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <File Path="src/Shared/BuilderNames.cs" />
+    <File Path="src/Shared/LanguageMessages.cs" />
+    <File Path="src/Shared/LanguageServices.cs" />
   </Folder>
   <Folder Name="/tests/">
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/JsonExpressions.NET.Core.Tests/JsonExpressions.NET.Core.Tests.csproj" />
     <Project Path="tests/JsonExpressions.NET.JavaScript.Tests/JsonExpressions.NET.JavaScript.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Shared/">
+    <File Path="tests/Shared/GarbageCollection.cs" />
+    <File Path="tests/Shared/NameMessages.cs" />
+    <File Path="tests/Shared/OtherLanguage.cs" />
+    <File Path="tests/Shared/TestShop.cs" />
+    <File Path="tests/Shared/Workers.cs" />
+  </Folder>
+  <Folder Name="/tests/Shared/LanguageFacts/">
+    <File Path="tests/Shared/LanguageFacts/LanguageBuilderExtensions.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageBuilderFacts.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageCode.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Variables.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Documents.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Errors.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Functions.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Libraries.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.SeveralLines.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Threads.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageServicesFacts.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageTexts.cs" />
+    <File Path="tests/Shared/LanguageFacts/PublicMembers.cs" />
+    <File Path="tests/Shared/LanguageFacts/SeveralLinesData.cs" />
+    <File Path="tests/Shared/LanguageFacts/SharedFacts.cs" />
   </Folder>
 </Solution>
