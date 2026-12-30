@@ -1,29 +1,34 @@
 # Documentation
 
-Start with the [quick start](../README.md#quick-start). These pages have the details.
+For a first example, see the [quick start](../README.md#quick-start).
 
-## Features
+| Page | What it is about |
+|---|---|
+| [Syntax](syntax.md) | Writing `${{ }}` |
+| [Context](context.md) | Passing variables to expressions |
+| [Evaluating](evaluating.md) | Evaluating a document or a string, time limit, cancellation |
+| [Functions and libraries](functions-and-libraries.md) | Adding your own functions and libraries |
+| [Customizing a language](customizing-a-language.md) | Adding more to a language you already have |
+| [Errors](errors.md) | Finding out why an expression failed |
+| [Security](security.md) | Who may write expressions |
+| [ASP.NET Core](aspnet-core.md) | Getting the evaluator from the services of your app |
+| [Writing a language](languages.md) | Adding another expression language |
 
-These work the same way for every language:
-
-| To | Use | Page |
+| | JavaScript | C# |
 |---|---|---|
-| Give expressions data | `WithData` | [Context](context.md#data) |
-| Add your own functions | `WithFunction` | [Context](context.md#functions) |
-| Add a library, such as Moment or Lodash | `WithLibrary` | [Context](context.md#libraries) |
-| Evaluate a document or one string | `EvaluateJson`, `EvaluateNode`, `EvaluateString` | [Evaluating](evaluating.md#the-three-methods) |
-| Limit the time and the output size | `JsonExpressionEvaluatorOptions` | [Evaluating](evaluating.md#options) |
-| Stop an evaluation | A `CancellationToken` | [Evaluating](evaluating.md#cancellation) |
-| Use one evaluator from several threads | `JsonExpressionEvaluator` | [Evaluating](evaluating.md#using-one-evaluator-from-several-threads) |
-| Find out what went wrong | `JsonExpressionException` | [Errors](errors.md) |
-| Check a text for markers | `JsonExpressionSyntax.ContainsExpression` | [Syntax](syntax.md#syntax-errors) |
-| Add another expression language | `IExpressionLanguage` | [Writing a language](languages.md) |
+| Writing expressions | [Expressions](javascript/README.md) | [Expressions](csharp/README.md), [The `JsonExpressionValue` type](csharp/json-expression-value.md) |
+| Functions | [Functions](javascript/functions.md) | [Functions](csharp/functions.md) |
+| Libraries | [Libraries](javascript/libraries.md) | [Libraries](csharp/libraries.md), [References and usings](csharp/references-and-usings.md) |
+| Options | [Options](javascript/options.md) | [Options](csharp/options.md) |
 
-## Writing expressions
+The examples use the [example data](example-data.md).
 
-- [Syntax](syntax.md): how to write `${{ }}`, and what it gives.
-- [JavaScript](javascript/README.md): what is specific to JavaScript, with its [functions](javascript/functions.md), [libraries](javascript/libraries.md) and [options](javascript/options.md).
+## Choosing a language
 
-## Before you accept expressions from other people
-
-Read [Security](security.md).
+| | JavaScript | C# |
+|---|---|---|
+| Who may write expressions | Also people you don't trust, with the steps in [Security](security.md#if-you-dont-trust-the-authors) | Only people you trust |
+| A running expression | Has limits on time and memory | Can't be stopped |
+| `order.items[0].price * 2` | `20.2` | `20.20` |
+| The classes of your app | [Not available by default](javascript/options.md#jints-own-options) | [Available](csharp/README.md#your-own-code) |
+| Speed | Starts fast | The first use of an expression is slow, because it is compiled. After that it is fast |

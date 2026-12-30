@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- The pages have ASP.NET Core code, which is compiled against this framework. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The package that the pages use as an example. -->
+    <PackageReference Include="Humanizer.Core" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <!-- The framework above has this package, and NuGet refuses it a second time (NU1510). -->
+    <PackageReference Remove="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.CSharp\JsonExpressions.NET.CSharp.csproj" />
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.JavaScript\JsonExpressions.NET.JavaScript.csproj" />
+  </ItemGroup>
+
+</Project>
