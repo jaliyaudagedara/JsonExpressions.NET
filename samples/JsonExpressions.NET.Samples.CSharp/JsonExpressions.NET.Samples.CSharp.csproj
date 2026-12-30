@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Leave out the translations of the compiler's messages. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Expressions can only use public classes, and CA1515 wants every class of an app to be internal. -->
+    <NoWarn>$(NoWarn);CA1515</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Humanizer.Core" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.CSharp\JsonExpressions.NET.CSharp.csproj" />
+    <ProjectReference Include="..\JsonExpressions.NET.Samples.Shared\JsonExpressions.NET.Samples.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

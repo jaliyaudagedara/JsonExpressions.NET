@@ -46,6 +46,7 @@
   <Folder Name="/samples/">
     <File Path="samples/Directory.Build.props" />
     <File Path="samples/README.md" />
+    <Project Path="samples/JsonExpressions.NET.Samples.CSharp/JsonExpressions.NET.Samples.CSharp.csproj" />
     <Project Path="samples/JsonExpressions.NET.Samples.JavaScript/JsonExpressions.NET.Samples.JavaScript.csproj" />
     <Project Path="samples/JsonExpressions.NET.Samples.Shared/JsonExpressions.NET.Samples.Shared.csproj" />
   </Folder>
