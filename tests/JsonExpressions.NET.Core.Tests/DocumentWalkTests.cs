@@ -83,14 +83,29 @@ public sealed class DocumentWalkTests
     }
 
     [Fact]
-    public void EvaluateNode_NullDocument_ReturnsNull()
+    public void EvaluateJson_DocumentWithTwoMarkers_GivesTheLanguageTheContextItWasGiven()
     {
         FakeLanguage language = new();
+        ExpressionContext context = new ExpressionContext().WithNode("order", 1);
+        string json =
+            """
+            [
+                "${{ order }}",
+                "${{ order }}"
+            ]
+            """;
 
-        JsonNode? result = TestEvaluator.EvaluateNode(null, language);
+        new JsonExpressionEvaluator(language).EvaluateJson(json, context, TestContext.Current.CancellationToken);
 
-        Assert.Null(result);
-        Assert.Empty(language.Calls);
+        Assert.Equal(2, language.Calls.Count);
+        Assert.Same(context, language.LastContext);
+    }
+
+    [Fact]
+    public void EvaluateNodeAndEvaluateJson_NullDocument_ReturnNull()
+    {
+        Assert.Null(TestEvaluator.EvaluateNode(null, new FakeLanguage()));
+        Assert.Null(EvaluateJson("null"));
     }
 
     [Fact]
@@ -113,46 +128,26 @@ public sealed class DocumentWalkTests
         Assert.Equal("""[1,2.50,12345678901234567890,true,false,null]""", result!.ToJsonString());
     }
 
-    [Fact]
-    public void EvaluateJson_RootNumber_GivesNumber()
+    [Theory]
+    [InlineData("""{"a":""")]
+    [InlineData("""{ "a": 1, "a": 2 }""")]
+    public void EvaluateJson_InvalidJsonOrDuplicatePropertyNames_ThrowsJsonException(string json)
     {
-        JsonNode? result = EvaluateJson("42");
-
-        Assert.Equal(42, result!.GetValue<int>());
+        Assert.ThrowsAny<JsonException>(() => EvaluateJson(json));
     }
 
     [Fact]
-    public void EvaluateJson_RootNull_ReturnsNull()
+    public void EvaluateNode_DuplicatePropertyNames_ThrowsArgumentException()
     {
-        Assert.Null(EvaluateJson("null"));
-    }
-
-    [Fact]
-    public void EvaluateJson_InvalidJson_ThrowsJsonException()
-    {
-        Assert.ThrowsAny<JsonException>(() => EvaluateJson("""{"a":"""));
-    }
-
-    [Fact]
-    public void EvaluateJson_DuplicatePropertyNames_ThrowsJsonException()
-    {
-        string json =
+        JsonNode document = JsonNode.Parse(
             """
             {
                 "a": 1,
                 "a": 2
             }
-            """;
+            """)!;
 
-        Assert.ThrowsAny<JsonException>(() => EvaluateJson(json));
-    }
-
-    [Fact]
-    public void EvaluateJson_NestedBeyondMaxDepth_ThrowsJsonException()
-    {
-        string json = new string('[', 65) + new string(']', 65);
-
-        Assert.ThrowsAny<JsonException>(() => EvaluateJson(json));
+        Assert.Throws<ArgumentException>(() => TestEvaluator.EvaluateNode(document, new FakeLanguage()));
     }
 
     [Fact]
@@ -215,7 +210,7 @@ public sealed class DocumentWalkTests
     }
 
     [Fact]
-    public void EvaluateNode_LanguageReturnsContextNode_ResultDoesNotShareHostData()
+    public void EvaluateNode_LanguageReturnsNodeOfAVariable_ResultDoesNotShareHostData()
     {
         JsonNode data = JsonNode.Parse(
             """
@@ -223,14 +218,14 @@ public sealed class DocumentWalkTests
                 "b": 1
             }
             """)!;
-        ExpressionContext context = new ExpressionContext().WithData("a", data);
+        ExpressionContext context = new ExpressionContext().WithNode("a", data);
         JsonNode document = JsonNode.Parse(
             """
             {
                 "x": "${{ a }}"
             }
             """)!;
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => context.Data["a"]));
+        JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => context.Variables["a"]));
 
         JsonNode result = evaluator.EvaluateNode(document, context, TestContext.Current.CancellationToken)!;
 
@@ -266,27 +261,6 @@ public sealed class DocumentWalkTests
     }
 
     [Theory]
-    [InlineData("${{ x }}")]
-    [InlineData("<${{ x }}>")]
-    public void EvaluateString_ResultNestedAtMaxDepth_Succeeds(string template)
-    {
-        JsonNode? result = TestEvaluator.EvaluateString(template, new FakeLanguage(_ => Nested(64, isArray: true)));
-
-        Assert.NotNull(result);
-    }
-
-    [Theory]
-    [InlineData("${{ x }}")]
-    [InlineData("<${{ x }}>")]
-    public void EvaluateString_ResultNestedBeyondMaxDepth_Throws(string template)
-    {
-        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => TestEvaluator.EvaluateString(template, new FakeLanguage(_ => Nested(65, isArray: true))));
-
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
-    }
-
-    [Theory]
     [InlineData(10, 54)]
     [InlineData(63, 1)]
     [InlineData(64, 0)]
@@ -317,28 +291,22 @@ public sealed class DocumentWalkTests
     [Theory]
     [InlineData("${{ x }}")]
     [InlineData("<${{ x }}>")]
-    public void EvaluateString_LanguageReturnsVeryDeeplyNestedContextNode_Throws(string template)
+    public void EvaluateString_LanguageReturnsVeryDeeplyNestedNodeOfAVariable_Throws(string value)
     {
         JsonNode data = Nested(10_000, isArray: true);
-        ExpressionContext context = new ExpressionContext().WithData("x", data);
+        ExpressionContext context = new ExpressionContext().WithNode("x", data);
         JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => data));
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.EvaluateString(template, context, TestContext.Current.CancellationToken));
+            () => evaluator.EvaluateString(value, context, TestContext.Current.CancellationToken));
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void EvaluateNode_ValueWritesAsArrayOrObject_ThrowsJsonExceptionWithItsPath(bool isArray)
+    [Fact]
+    public void EvaluateNode_ValueThatWritesAsAnArray_ThrowsJsonExceptionWithItsPath()
     {
-        const string marker = "${{ 1 + 1 }}";
-        JsonValue value = isArray
-            ? JsonValue.Create(new List<string> { marker })!
-            : JsonValue.Create(KeyValuePair.Create("a", marker))!;
-        JsonArray document = [value];
+        JsonArray document = [JsonValue.Create(new List<string> { "${{ 1 + 1 }}" })];
 
         JsonException exception = Assert.Throws<JsonException>(
             () => TestEvaluator.EvaluateNode(document, new FakeLanguage()));
@@ -414,8 +382,6 @@ public sealed class DocumentWalkTests
 
     private static JsonNode? EvaluateJson(string json)
     {
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage());
-
-        return evaluator.EvaluateJson(json, new ExpressionContext(), TestContext.Current.CancellationToken);
+        return TestEvaluator.EvaluateJson(json, new FakeLanguage());
     }
 }

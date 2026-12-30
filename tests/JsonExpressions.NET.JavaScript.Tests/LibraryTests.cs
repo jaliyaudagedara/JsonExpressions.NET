@@ -1,8 +1,11 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Acornima;
 using Jint;
 using Jint.Runtime;
+using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
 
@@ -10,16 +13,14 @@ public sealed class LibraryTests
 {
     private const string CountsLoads = "globalThis.loads = (globalThis.loads ?? 0) + 1; exports.value = 1;";
 
+    // The language loads each library once when it is created, where there are no variables. A library that must fail
+    // only in an expression stops there, and goes on in an expression whose context has this variable.
+    private const string OnlyInExpression = "if (typeof inExpression === 'undefined') { exports.loaded = 1; return; } ";
+
     private const string FailsAfterExporting = "exports.value = 1; throw new TypeError('Not ready.');";
 
-    // The parser needs more stack than there is.
-    private const string RunsOutOfStackAfterExporting = "exports.a = 1; eval('['.repeat(200_000)); exports.b = 2;";
-
-    // Jint has no module loader by default, and throws a .NET exception.
-    private const string ImportsAfterExporting = "exports.a = 1; import('x'); exports.b = 2;";
-
-    // Long enough that parsing it allocates far more than anything else in an evaluation.
-    private const int LongTextLength = 1_000_000;
+    private static readonly ExpressionContext _inExpression =
+        new ExpressionContext().WithNode("inExpression", true);
 
     private static readonly string[] _catchingExpressions =
     [
@@ -39,15 +40,15 @@ public sealed class LibraryTests
     [InlineData("exports.double = value => value * 2; // the end", "shop.double(21)")]
     [InlineData("exports.double = value => value * 2;\n//# sourceMappingURL=shop.js.map", "shop.double(21)")]
     [InlineData("\uFEFFexports.double = value => value * 2;", "shop.double(21)")]
-    public void Evaluate_LibraryText_IsUsableByItsContextName(string source, string expression)
+    public void Evaluate_LibraryText_IsUsableByItsName(string text, string expression)
     {
-        Assert.Equal("42", Evaluate(expression, WithLibrary(source)));
+        Assert.Equal("42", Evaluate(expression, BuildLanguage(text)));
     }
 
     [Fact]
     public void Evaluate_UmdLibrary_UsesModuleExports()
     {
-        const string source =
+        const string text =
             """
             (function (root, factory) {
                 typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory() :
@@ -63,43 +64,34 @@ public sealed class LibraryTests
 
         Assert.Equal(
             """[42,"1.2.3","undefined"]""",
-            Evaluate("[shop(21), shop.version, typeof internalName]", WithLibrary(source)));
-    }
-
-    [Theory]
-    [InlineData("null", "null")]
-    [InlineData("0", "0")]
-    [InlineData("undefined", "null")]
-    [InlineData("{}", "{}")]
-    public void Evaluate_ModuleExportsReplaced_GivesThatValue(string exported, string expectedJson)
-    {
-        Assert.Equal(expectedJson, Evaluate("shop", WithLibrary($"module.exports = {exported};")));
+            Evaluate("[shop(21), shop.version, typeof internalName]", BuildLanguage(text)));
     }
 
     [Theory]
     [InlineData("var shop = 1;")]
     [InlineData("var shop = (function () { return { a: 1 }; })();")]
     [InlineData("// Nothing")]
-    public void Evaluate_LibraryWithoutExports_ThrowsNamingTheLibrary(string source)
+    public void Build_LibraryWithoutExports_ThrowsNamingTheLibrary(string text)
     {
-        ArgumentException failure = EvaluateExpectingArgumentException("shop", WithLibrary(source));
+        Exception cause = BuildExpectingRefusedLibrary(text);
 
         Assert.Equal(
-            "The context library 'shop' does not export anything. It must set module.exports or add to exports, as a "
-            + "UMD or CommonJS file does.",
-            failure.Message);
-        Assert.Null(failure.InnerException);
+            "The library does not export anything. It must set module.exports or add to exports, as a UMD or CommonJS "
+            + "file does.",
+            Assert.IsType<InvalidOperationException>(cause).Message);
     }
 
     [Fact]
     public void Evaluate_LibraryNotRead_NeverRuns()
     {
-        ExpressionContext context = WithLibrary("while (true) {}")
-            .WithLibrary("broken", ExpressionLibrary.FromText("throw new Error();"))
-            .WithData("order", 1);
+        TestCode code = new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText(OnlyInExpression + "while (true) {}"))
+            .WithLibraries("broken", JavaScriptLibrary.FromText(OnlyInExpression + "throw new Error();"));
 
-        Assert.Equal("""["order"]""", Evaluate("Object.keys({ ...globalThis })", context));
-        Assert.Equal("true", Evaluate("'shop' in globalThis", context));
+        JavaScriptExpressionLanguage language = code.BuildLanguage();
+
+        Assert.Equal("""["inExpression"]""", Evaluate("Object.keys({ ...globalThis })", language, _inExpression));
+        Assert.Equal("true", Evaluate("'shop' in globalThis", language, _inExpression));
     }
 
     [Fact]
@@ -114,7 +106,7 @@ public sealed class LibraryTests
             ]
             """;
 
-        JsonNode? result = TestEvaluator.EvaluateJson(json, WithLibrary(CountsLoads));
+        JsonNode? result = TestEvaluator.EvaluateJson(json, new ExpressionContext(), BuildLanguage(CountsLoads));
 
         Assert.Equal("""[3,"object1","undefined"]""", result?.ToJsonString());
     }
@@ -130,7 +122,10 @@ public sealed class LibraryTests
             ]
             """;
 
-        JsonNode? result = TestEvaluator.EvaluateJson(json, WithLibrary("exports.value = 1;"));
+        JsonNode? result = TestEvaluator.EvaluateJson(
+            json,
+            new ExpressionContext(),
+            BuildLanguage("exports.value = 1;"));
 
         Assert.Equal("[2,1]", result?.ToJsonString());
     }
@@ -138,40 +133,35 @@ public sealed class LibraryTests
     [Fact]
     public void Evaluate_LibraryReadsItsOwnNameWhileLoading_GetsWhatItHasExported()
     {
-        const string source = "exports.first = 1; exports.second = shop.first + 1;";
+        const string text = "exports.first = 1; exports.second = shop.first + 1;";
 
-        Assert.Equal("2", Evaluate("shop.second", WithLibrary(source)));
+        Assert.Equal("2", Evaluate("shop.second", BuildLanguage(text)));
     }
 
     [Fact]
-    public void Evaluate_LibraryReadsAnotherLibraryAndData_Works()
+    public void Evaluate_LibraryReadsAnotherLibraryAndAVariable_Works()
     {
-        ExpressionContext context = WithLibrary("exports.total = () => tax.rate * order;")
-            .WithLibrary("tax", ExpressionLibrary.FromText("exports.rate = 2;"))
-            .WithData("order", 21);
+        TestCode code = new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText("exports.total = () => tax.rate * order;"))
+            .WithLibraries("tax", JavaScriptLibrary.FromText("exports.rate = 2;"));
 
-        Assert.Equal("42", Evaluate("shop.total()", context));
+        Assert.Equal(
+            "42",
+            Evaluate("shop.total()", code.BuildLanguage(), new ExpressionContext().WithNode("order", 21)));
     }
 
-    [Fact]
-    public void Evaluate_FunctionCallsLibrary_Works()
+    // The language loads them in the order of their names, so each of the two is once the one that is read first.
+    [Theory]
+    [InlineData("a")]
+    [InlineData("z")]
+    public void Evaluate_LibraryReadsAnotherLibraryAndAFunctionWhileLoading_Works(string otherName)
     {
-        ExpressionContext context = WithLibrary("exports.double = value => value * 2;")
-            .WithFunction("quadruple", "value => shop.double(shop.double(value))");
+        TestCode code = new TestCode()
+            .WithFunctions("twice", "value => value * 2")
+            .WithLibraries("shop", JavaScriptLibrary.FromText($"exports.value = twice({otherName}.rate);"))
+            .WithLibraries(otherName, JavaScriptLibrary.FromText("exports.rate = 21;"));
 
-        Assert.Equal("8", Evaluate("quadruple(2)", context));
-    }
-
-    [Fact]
-    public void Evaluate_FunctionSourceReadsLibraryWhileCreated_Fails()
-    {
-        ExpressionContext context = WithLibrary("exports.double = value => value * 2;")
-            .WithFunction("double", "shop.double");
-
-        ArgumentException failure = EvaluateExpectingArgumentException("1", context);
-
-        Assert.Equal("The context function 'double' cannot be given to JavaScript.", failure.Message);
-        AssertJavaScriptError("ReferenceError", failure);
+        Assert.Equal("42", Evaluate("shop.value", code.BuildLanguage()));
     }
 
     [Theory]
@@ -191,7 +181,10 @@ public sealed class LibraryTests
             "${{ shop.value }}",
         ];
 
-        JsonNode? result = TestEvaluator.EvaluateJson(document.ToJsonString(), WithLibrary("exports.value = 1;"));
+        JsonNode? result = TestEvaluator.EvaluateJson(
+            document.ToJsonString(),
+            new ExpressionContext(),
+            BuildLanguage("exports.value = 1;"));
 
         Assert.Equal("[5,1]", result?.ToJsonString());
     }
@@ -202,47 +195,14 @@ public sealed class LibraryTests
     [InlineData("delete globalThis.shop; typeof loads")]
     public void Evaluate_NameReplacedBeforeItIsRead_LibraryNeverRuns(string expression)
     {
-        Assert.Equal("\"undefined\"", Evaluate(expression, WithLibrary(CountsLoads)));
+        Assert.Equal("\"undefined\"", Evaluate(expression, BuildLanguage(CountsLoads)));
     }
 
-    [Fact]
-    public void Evaluate_OneLibraryUnderTwoNames_BothWork()
-    {
-        ExpressionContext context = WithTwoNames("exports.value = 21;");
-
-        Assert.Equal("42", Evaluate("first.value + second.value", context));
-    }
-
-    [Theory]
-    [InlineData("first")]
-    [InlineData("second")]
-    public void Evaluate_OneFailingLibraryUnderTwoNames_ErrorUsesTheNameThatWasRead(string name)
-    {
-        ArgumentException failure = EvaluateExpectingArgumentException(name, WithTwoNames(FailsAfterExporting));
-
-        Assert.Equal($"The context library '{name}' cannot be given to JavaScript.", failure.Message);
-    }
-
-    [Fact]
-    public void Evaluate_OneInvalidLibraryInTwoContexts_ErrorUsesTheNameInTheContext()
-    {
-        ExpressionLibrary library = ExpressionLibrary.FromText("var = ;");
-
-        Assert.All(["first", "second"], name =>
-        {
-            ArgumentException failure = EvaluateExpectingArgumentException(
-                "1",
-                new ExpressionContext().WithLibrary(name, library));
-
-            Assert.Equal($"The context library '{name}' cannot be given to JavaScript.", failure.Message);
-        });
-    }
-
-    // Each language keeps its own regex timeout, also for a script they share.
+    // Each language keeps its own regex timeout, also for a library they share.
     [Fact]
     public void Evaluate_LibrarySharedByTwoLanguages_KeepsEachLanguagesOptions()
     {
-        ExpressionContext context = WithLibrary("exports.isMatch = text => /^(a+)+$/.test(text);");
+        JavaScriptLibrary library = JavaScriptLibrary.FromText("exports.isMatch = text => /^(a+)+$/.test(text);");
 
         Assert.All([100, 300, 100], milliseconds =>
         {
@@ -251,40 +211,71 @@ public sealed class LibraryTests
             {
                 ExpressionTimeout = timeout,
             };
+            TestCode code = new TestCode().WithLibraries("shop", library);
 
             JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
                 "${{ shop.isMatch('a'.repeat(40) + '!') }}",
-                options,
-                context);
+                code.BuildLanguage(options));
 
-            TimeoutException failure = Assert.IsType<TimeoutException>(exception.InnerException);
-            Assert.Contains(timeout.ToString(), failure.Message, StringComparison.Ordinal);
+            RegexMatchTimeoutException failure =
+                Assert.IsType<RegexMatchTimeoutException>(exception.InnerException);
+            Assert.Equal(timeout, failure.MatchTimeout);
+            Assert.Equal("true", Evaluate("shop.isMatch('aaa')", code.BuildLanguage(options)));
         });
-        Assert.Equal("true", Evaluate("shop.isMatch('aaa')", context));
     }
 
-    // The expression does not read the library: text that cannot be parsed fails every expression.
-    [Theory]
-    [InlineData("var = ;")]
-    [InlineData("exports.a = 1; /* open")]
-    [InlineData("exports.a = {")]
-    [InlineData("import.meta")]
-    public void Evaluate_LibrarySyntaxError_ThrowsNamingTheLibrary(string source)
+    // The match runs while the library loads in the expression, and not in the language.
+    [Fact]
+    public void Evaluate_RegularExpressionNeverEndsWhileLibraryLoads_StopsAtExpressionTimeout()
     {
-        ArgumentException failure = EvaluateExpectingArgumentException("1", WithLibrary(source));
+        TimeSpan expressionTimeout = TimeSpan.FromMilliseconds(200);
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ExpressionTimeout = expressionTimeout,
+        };
 
-        Assert.Equal("The context library 'shop' cannot be given to JavaScript.", failure.Message);
-        AssertJavaScriptError("SyntaxError", failure);
+        AssertLoadingFailsWith<RegexMatchTimeoutException>(
+            "exports.isMatch = /(a+)+$/.test('a'.repeat(40) + '!');",
+            options,
+            timeout => Assert.Equal(expressionTimeout, timeout.MatchTimeout));
     }
 
-    [Theory]
-    [InlineData("var = ;", "1:5")]
-    [InlineData("\n var = ;", "2:6")]
-    public void Evaluate_LibrarySyntaxError_GivesThePositionInItsOwnText(string source, string expectedPosition)
+    [Fact]
+    public void Parse_LibraryGivenToTwoLanguages_IsParsedOnce()
     {
-        ArgumentException failure = EvaluateExpectingArgumentException("1", WithLibrary(source));
+        JavaScriptLibrary library = JavaScriptLibrary.FromText(
+            "exports.value = 1;".PadRight(TestEvaluator.LongTextLength));
+        TestCode code = new TestCode().WithLibraries("shop", library);
+        JsonExpressionEvaluator first = new(code.BuildLanguage());
+        JsonExpressionEvaluator? second = null;
 
-        Assert.Equal($"Unexpected token '=' (<anonymous>:{expectedPosition})", failure.InnerException?.Message);
+        long allocated = TestEvaluator.MeasureAllocation(
+            () => second = new JsonExpressionEvaluator(code.BuildLanguage()));
+
+        Assert.True(allocated < TestEvaluator.LongTextLength, $"Allocated {allocated} bytes.");
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Assert.All([first, second!], evaluator => Assert.Equal(
+            "1",
+            evaluator.EvaluateString("${{ shop.value }}", new ExpressionContext(), cancellationToken)?.ToJsonString()));
+    }
+
+    // The language puts a function around the text to parse it. The position is still one in the text as it was
+    // given: the end of the text when a bracket is not closed, and the bracket when there is one too many.
+    [Theory]
+    [InlineData("var = ;", "Unexpected token '=' (1:5)")]
+    [InlineData("\n var = ;", "Unexpected token '=' (2:6)")]
+    [InlineData("exports.a = function () {", "Unexpected end of input (1:26)")]
+    [InlineData("exports.a = 1;\nexports.b = {\n  c: 1", "Unexpected end of input (3:7)")]
+    [InlineData("if (exports.a) return; exports.a = (", "Unexpected end of input (1:37)")]
+    [InlineData("exports.a = 1; }", "Unexpected token '}' (1:16)")]
+    [InlineData("exports.a = 1; } // comment", "Unexpected token '}' (1:16)")]
+    public void Build_LibrarySyntaxError_GivesThePositionInItsOwnText(
+        string text,
+        string expectedMessage)
+    {
+        Exception cause = BuildExpectingRefusedLibrary(text);
+
+        Assert.Equal(expectedMessage, Assert.IsType<SyntaxErrorException>(cause).Message);
     }
 
     [Theory]
@@ -292,144 +283,76 @@ public sealed class LibraryTests
     [InlineData("const a = 1; export { a };")]
     [InlineData("export * from 'other';")]
     [InlineData("import other from 'other'; other();")]
-    public void Evaluate_EsModule_ThrowsWithAdvice(string source)
+    public void Build_EsModule_ThrowsWithAdvice(string text)
     {
-        ArgumentException failure = EvaluateExpectingArgumentException("1", WithLibrary(source));
+        Exception cause = BuildExpectingRefusedLibrary(text);
 
         Assert.Equal(
-            "The context library 'shop' is an ES module, which is not supported. Use the library's UMD or CommonJS "
-            + "file instead.",
-            failure.Message);
+            "The library is an ES module, which is not supported. Use the library's UMD or CommonJS file instead.",
+            Assert.IsType<InvalidOperationException>(cause).Message);
     }
 
-    [Theory]
-    [InlineData("}); globalThis.ran = true; (function () {")]
-    [InlineData("}), globalThis.ran = true, (function () {")]
-    [InlineData("})(globalThis.ran = true), (function () {")]
-    [InlineData("} + function () {")]
-    public void Evaluate_LibraryTextEndsTheFunctionAroundIt_ThrowsNamingTheLibrary(string source)
-    {
-        ArgumentException failure = EvaluateExpectingArgumentException("1", WithLibrary(source));
-
-        Assert.Equal(
-            "The context library 'shop' is not one complete script. It probably has a closing brace without an "
-            + "opening one.",
-            failure.Message);
-    }
-
-    [Theory]
-    [InlineData("var = ;")]
-    [InlineData("export default 1;")]
-    [InlineData("}); (function () {")]
-    public void Parse_InvalidTextAgain_IsNotParsedAgain(string source)
-    {
-        ExpressionLibrary library = ExpressionLibrary.FromText(source.PadRight(LongTextLength));
-        Assert.Throws<ArgumentException>(() => LibraryParser.Parse("shop", library));
-
-        long allocated = MeasureAllocation(
-            () => Assert.Throws<ArgumentException>(() => LibraryParser.Parse("shop", library)));
-
-        Assert.True(allocated < LongTextLength, $"Allocated {allocated} bytes.");
-    }
-
-    // More levels than Jint allows, on a stack that is large enough for them.
+    // The language loads a library without the expression's time limit, so that the slow first load of a large
+    // library does not refuse it.
     [Fact]
-    public void Parse_TextNestedTooDeeplyAgain_IsNotParsedAgain()
+    public void Build_LibraryLoadsLongerThanExpressionTimeout_Succeeds()
     {
-        const int depth = 300;
-        string source = "exports.a = " + new string('[', depth) + new string(']', depth) + ";";
-        ExpressionLibrary library = ExpressionLibrary.FromText(source.PadRight(LongTextLength));
-        long allocated = 0;
-
-        Exception? unexpected = RunWithStack(64 * 1024 * 1024, () =>
-        {
-            Assert.Throws<ArgumentException>(() => LibraryParser.Parse("shop", library));
-            allocated = MeasureAllocation(
-                () => Assert.Throws<ArgumentException>(() => LibraryParser.Parse("shop", library)));
-        });
-
-        Assert.Null(unexpected);
-        Assert.True(allocated < LongTextLength, $"Allocated {allocated} bytes.");
-    }
-
-    [Fact]
-    public void Parse_TooLittleStackTheFirstTime_IsParsedAgain()
-    {
-        const int depth = 200;
-        ExpressionLibrary library = ExpressionLibrary.FromText(
-            "exports.a = " + new string('[', depth) + new string(']', depth) + ";");
-
-        Exception? first = RunWithStack(128 * 1024, () => LibraryParser.Parse("shop", library));
-        Exception? second = RunWithStack(64 * 1024 * 1024, () => LibraryParser.Parse("shop", library));
-
-        Assert.IsType<InsufficientExecutionStackException>(Assert.IsType<ArgumentException>(first).InnerException);
-        Assert.Null(second);
-    }
-
-    [Fact]
-    public void Evaluate_ParsingTakesLongerThanExpressionTimeout_Succeeds()
-    {
-        string source = string.Concat(Enumerable.Repeat("(function (a) { return a + 1; });", 200_000));
         JavaScriptExpressionLanguageOptions options = new()
         {
-            ExpressionTimeout = TimeSpan.FromMilliseconds(200),
+            ExpressionTimeout = TimeSpan.FromMilliseconds(100),
+            MaxStatements = TestEvaluator.ManyStatements,
+            MaxMemoryBytes = TestEvaluator.MuchMemory,
         };
+        TestCode code = new TestCode().WithLibraries(
+            "shop",
+            JavaScriptLibrary.FromText("var start = Date.now(); while (Date.now() - start < 300) {} exports.value = 1;"));
 
-        Assert.Equal("1", Evaluate("1", WithLibrary(source), options));
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ shop.value }}",
+            code.BuildLanguage(options));
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Equal("1", Evaluate("1", code.BuildLanguage(options)));
     }
 
     [Fact]
-    public void Evaluate_LibraryNoLongerUsed_IsReleased()
+    public void Evaluate_LibraryAndLanguageNoLongerUsed_AreReleased()
     {
         WeakReference library = EvaluateWithNewLibrary();
 
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        Assert.False(library.IsAlive);
+        Assert.Equal(0, GarbageCollection.CountAlive(library));
     }
 
+    // The library has the same limit as a function of the language: what is accepted can be called.
     [Fact]
-    public void Evaluate_CancelledToken_LibraryIsNotParsed()
+    public void Evaluate_LibraryFunctionNestedAtTheDeepestLevel_CanBeCalled()
     {
-        IExpressionLanguage language = new JavaScriptExpressionLanguage();
-        ExpressionContext context = WithLibrary("exports.a = 1;".PadRight(LongTextLength));
+        string deepest = "exports.isSet = " + TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting) + ";";
+        string deeper = "exports.isSet = " + TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting + 1) + ";";
+        JsonNode? result = null;
 
-        long allocated = MeasureAllocation(() => Assert.ThrowsAny<OperationCanceledException>(
-            () => language.Evaluate("1", context, new CancellationToken(canceled: true))));
+        Exception? unexpected = Workers.RunWithStack(
+            TestEvaluator.LargeStack,
+            () => result = TestEvaluator.EvaluateString("${{ shop.isSet(true) }}", BuildLanguage(deepest)));
+        Exception? refused = Workers.RunWithStack(TestEvaluator.LargeStack, () => _ = BuildLanguage(deeper));
 
-        Assert.True(allocated < LongTextLength, $"Allocated {allocated} bytes.");
-    }
-
-    [Fact]
-    public void Evaluate_LibraryTextNestedTooDeeply_ThrowsNamingTheLibrary()
-    {
-        const int depth = 200_000;
-        string source = "exports.a = " + new string('[', depth) + new string(']', depth) + ";";
-
-        ArgumentException failure = EvaluateExpectingArgumentException("1", WithLibrary(source));
-
-        Assert.Equal("The context library 'shop' cannot be given to JavaScript.", failure.Message);
-        Assert.NotNull(failure.InnerException);
+        Assert.Null(unexpected);
+        Assert.True(result?.GetValue<bool>());
+        Assert.Equal(
+            TestEvaluator.RefusedLibrary("shop"),
+            Assert.IsType<InvalidOperationException>(refused).Message);
     }
 
     [Theory]
-    [InlineData("throw new TypeError('Not ready.');", "TypeError", "Not ready.")]
-    [InlineData("missing.value;", "ReferenceError", "missing is not defined")]
-    [InlineData("var other = require('other');", "ReferenceError", "require is not defined")]
-    [InlineData("throw 'text';", null, "text")]
-    [InlineData("throw undefined;", null, "undefined")]
-    public void Evaluate_LibraryThrows_ThrowsNamingTheLibrary(
-        string source,
-        string? expectedErrorName,
-        string expectedMessage)
+    [InlineData("throw new TypeError('Not ready.');", "Not ready.")]
+    [InlineData("missing.value;", "missing is not defined")]
+    [InlineData("var other = require('other');", "require is not defined")]
+    [InlineData("throw 'text';", "text")]
+    public void Build_LibraryThrows_ThrowsNamingTheLibrary(string text, string expectedMessage)
     {
-        ArgumentException failure = EvaluateExpectingArgumentException("shop", WithLibrary(source));
+        Exception cause = BuildExpectingRefusedLibrary(text);
 
-        Assert.Equal("The context library 'shop' cannot be given to JavaScript.", failure.Message);
-        AssertJavaScriptError(expectedErrorName, failure);
-        Assert.Equal(expectedMessage, failure.InnerException?.Message);
+        Assert.Equal(expectedMessage, Assert.IsType<JavaScriptException>(cause).Message);
     }
 
     [Theory]
@@ -439,95 +362,29 @@ public sealed class LibraryTests
     [InlineData("Promise.resolve().then(() => shop).catch(() => 'caught')")]
     public void Evaluate_ExpressionTriesToCatchLibraryFailure_StillThrowsNamingTheLibrary(string expression)
     {
-        ArgumentException failure = EvaluateExpectingArgumentException(expression, WithLibrary(FailsAfterExporting));
+        InvalidOperationException failure = EvaluateExpectingRefusedLibrary(
+            expression,
+            BuildLanguage(OnlyInExpression + FailsAfterExporting),
+            _inExpression);
 
-        Assert.Equal("The context library 'shop' cannot be given to JavaScript.", failure.Message);
-        AssertJavaScriptError("TypeError", failure);
+        Assert.Equal(TestEvaluator.RefusedLibrary("shop"), failure.Message);
+        Assert.IsType<JavaScriptException>(failure.InnerException);
     }
 
-    // CatchClrExceptions lets an expression go on after the failure. The first failure for too little stack is .NET's
-    // own exception, which does not name the library.
-    [Theory]
-    [InlineData(FailsAfterExporting, "[true,true,true]")]
-    [InlineData("var shop = 1;", "[true,true,true]")]
-    [InlineData(ImportsAfterExporting, "[true,true,true]")]
-    [InlineData(RunsOutOfStackAfterExporting, "[false,true,true]")]
-    public void Evaluate_ExpressionCaughtLibraryFailure_NextReadFailsAgain(string source, string expectedNamesLibrary)
-    {
-        const string expression =
-            """
-            [1, 2, 3].map(() => {
-                try { return typeof shop; } catch (error) { return error.message.includes('shop'); }
-            })
-            """;
-
-        Assert.Equal(expectedNamesLibrary, Evaluate(expression, WithLibrary(source), WithCatchClrExceptions()));
-    }
-
+    // Jint has no module loader by default, and throws a .NET exception.
     [Fact]
-    public void Evaluate_LibraryImportsModuleWhileLoading_ThrowsNamingTheLibrary()
+    public void Build_LibraryImportsModuleWhileLoading_ThrowsNamingTheLibrary()
     {
-        ArgumentException failure = EvaluateExpectingArgumentException("shop", WithLibrary(ImportsAfterExporting));
+        Exception cause = BuildExpectingRefusedLibrary("exports.a = 1; import('x');");
 
-        Assert.Equal("The context library 'shop' cannot be given to JavaScript.", failure.Message);
-        Assert.IsType<InvalidOperationException>(failure.InnerException, exactMatch: false);
+        Assert.IsType<InvalidOperationException>(cause, exactMatch: false);
     }
 
-    [Fact]
-    public void Evaluate_LibraryRunsOutOfStack_ExceptionKeepsItsType()
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ shop }}",
-            context: WithLibrary(RunsOutOfStackAfterExporting));
-
-        Assert.IsType<InsufficientExecutionStackException>(exception.InnerException);
-    }
-
-    // The first read happens with too little stack left for the parser, which stops the library halfway with .NET's own
-    // exception. The probe makes sure that enough is left to get that far. The stack is small because filling Linux's
-    // default stack takes longer than ExpressionTimeout. With a full stack, the library loads.
-    [Fact]
-    public void Evaluate_LibraryRunsOutOfStack_NextReadFailsAgain()
-    {
-        const string source =
-            "exports.a = 1; eval('['.repeat(200) + ']'.repeat(200)); exports.b = 2;";
-        const string expression =
-            """
-            const probe = depth => depth === 0 ? 0 : probe(depth - 1) + 1;
-            const read = () => {
-                probe(20);
-                try { return typeof shop.b; } catch (error) { return error.message.includes('shop'); }
-            };
-            const reads = [];
-            const a = () => { try { b(); } catch (error) { reads.push(read()); throw error; } };
-            const b = () => c();
-            const c = () => a();
-            try { a(); } catch { }
-            [reads[0], read()]
-            """;
-        JavaScriptExpressionLanguageOptions options = new()
-        {
-            MaxRecursionDepth = 100_000,
-            MemoryLimitBytes = TestEvaluator.MuchMemory,
-            ConfigureEngine = CatchClrExceptions,
-        };
-
-        string? reads = null;
-        Exception? unexpected = RunWithStack(
-            512 * 1024,
-            () => reads = Evaluate(expression, WithLibrary(source), options));
-
-        Assert.Null(unexpected);
-        Assert.Equal("[false,true]", reads);
-        Assert.Equal("\"number\"", Evaluate("typeof shop.b", WithLibrary(source), options));
-    }
-
-    // The last two sources spend the time in one regular expression, and in the getter that gives the error's name.
+    // The second text spends the time in one regular expression.
     [Theory]
     [InlineData("while (true) {}")]
     [InlineData("/(a+)+$/.test('a'.repeat(40) + '!');")]
-    [InlineData("var e = new Error(); Object.defineProperty(e, 'name', { get() { for (;;) {} } }); throw e;")]
-    public void Evaluate_LibraryLoadsPastExpressionTimeout_ThrowsTimeout(string source)
+    public void Evaluate_LibraryLoadsPastExpressionTimeout_ThrowsTimeout(string text)
     {
         JavaScriptExpressionLanguageOptions options = new()
         {
@@ -536,7 +393,7 @@ public sealed class LibraryTests
             ConfigureEngine = CatchClrExceptions,
         };
 
-        AssertLoadingFailsWith<TimeoutException>(source, options);
+        AssertLoadingFailsWith<TimeoutException>(text, options);
     }
 
     [Fact]
@@ -557,7 +414,7 @@ public sealed class LibraryTests
     {
         JavaScriptExpressionLanguageOptions options = new()
         {
-            MemoryLimitBytes = 4L * 1024 * 1024,
+            MaxMemoryBytes = 4L * 1024 * 1024,
             ConfigureEngine = CatchClrExceptions,
         };
 
@@ -567,12 +424,11 @@ public sealed class LibraryTests
     }
 
     [Fact]
-    public void Evaluate_LibraryRecursesTooDeeplyWhileLoading_ThrowsRangeError()
+    public void Evaluate_LibraryRecursesTooDeeplyWhileLoading_Throws()
     {
-        AssertLoadingFailsWith<JavaScriptErrorException>(
+        AssertLoadingFailsWith<RecursionDepthOverflowException>(
             "(function f() { return f() + 1; })();",
-            WithCatchClrExceptions(),
-            error => Assert.Equal("RangeError", error.ErrorName));
+            WithCatchClrExceptions());
     }
 
     // The loop before the read, the library and the loop after it are each within the limit, but not together.
@@ -580,22 +436,21 @@ public sealed class LibraryTests
     [InlineData("LOOP; shop.a; LOOP; 1")]
     [InlineData("Promise.resolve().then(() => { LOOP; shop.a; LOOP; return 1; })")]
     [InlineData("({ toJSON() { LOOP; shop.a; LOOP; return 1; } })")]
-    public void Evaluate_LoadingLibrary_DoesNotStartTheStatementLimitAgain(string template)
+    public void Evaluate_LoadingLibrary_DoesNotStartTheStatementLimitAgain(string expression)
     {
         const string loop = "for (let i = 0; i < 300; i++) { i; }";
-        ExpressionContext context = WithLibrary(loop + " exports.a = 1;");
         JavaScriptExpressionLanguageOptions options = new()
         {
             MaxStatements = 750,
         };
+        TestCode code = new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(loop + " exports.a = 1;"));
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ " + template.Replace("LOOP", loop, StringComparison.Ordinal) + " }}",
-            options,
-            context);
+            "${{ " + expression.Replace("LOOP", loop, StringComparison.Ordinal) + " }}",
+            code.BuildLanguage(options));
 
         Assert.IsType<StatementsCountOverflowException>(exception.InnerException);
-        Assert.Equal("1", Evaluate("shop.a", context, options));
+        Assert.Equal("1", Evaluate("shop.a", code.BuildLanguage(options)));
     }
 
     [Fact]
@@ -607,47 +462,33 @@ public sealed class LibraryTests
             MaxStatements = TestEvaluator.ManyStatements,
             ConfigureEngine = CatchClrExceptions,
         };
-        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(options));
+        TestCode code = new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText(OnlyInExpression + "while (true) {}"));
+        JsonExpressionEvaluator evaluator = new(code.BuildLanguage(options));
         using CancellationTokenSource caller = new(TimeSpan.FromMilliseconds(200));
         Stopwatch stopwatch = Stopwatch.StartNew();
 
         Assert.ThrowsAny<OperationCanceledException>(
             () => evaluator.EvaluateString(
                 "${{ try { shop; } catch { 'caught'; } }}",
-                WithLibrary("while (true) {}"),
+                _inExpression,
                 caller.Token));
 
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"Took {stopwatch.Elapsed}.");
-    }
-
-    [Theory]
-    [InlineData("Object.defineProperty = Reflect.ownKeys = Reflect.apply = null")]
-    [InlineData("Function.prototype.call = Function.prototype.apply = null")]
-    [InlineData("Object.prototype.get = Object.prototype.value = 1")]
-    [InlineData("Object.defineProperty(Object.prototype, 'exports', { set() {}, get() { return 0; } })")]
-    [InlineData("Array.prototype[Symbol.iterator] = null")]
-    [InlineData("Object = Reflect = Function = Error = undefined")]
-    public void Evaluate_ExpressionReplacesBuiltIns_LibraryStillLoadsAndCanBeReplaced(string replacement)
-    {
-        ExpressionContext context = WithLibrary("exports.value = 1;")
-            .WithLibrary("other", ExpressionLibrary.FromText("exports.value = 2;"));
-
-        Assert.Equal("6", Evaluate(replacement + "; shop.value + other.value + (other = 3)", context));
+        Assert.True(stopwatch.Elapsed < TestEvaluator.GenerousBound, $"Took {stopwatch.Elapsed}.");
     }
 
     // Lodash gets the global object this way.
     [Fact]
-    public void Evaluate_LibraryCompilesTextToGetTheGlobalObject_NeedsTheDefaultEngineOptions()
+    public void Build_LibraryCompilesTextToGetTheGlobalObject_NeedsTheDefaultEngineOptions()
     {
-        ExpressionContext context = WithLibrary(
-            "var root = Function('return this')(); exports.hasMath = root.Math === Math;");
+        const string text = "var root = Function('return this')(); exports.hasMath = root.Math === Math;";
         Action<Options>[] changes =
         [
             engineOptions => engineOptions.Host.StringCompilationAllowed = false,
             engineOptions => engineOptions.Strict(),
         ];
 
-        Assert.Equal("true", Evaluate("shop.hasMath", context));
+        Assert.Equal("true", Evaluate("shop.hasMath", BuildLanguage(text)));
         Assert.All(changes, change =>
         {
             JavaScriptExpressionLanguageOptions options = new()
@@ -655,145 +496,93 @@ public sealed class LibraryTests
                 ConfigureEngine = change,
             };
 
-            JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-                "${{ shop.hasMath }}",
-                options,
-                context);
-
-            ArgumentException failure = Assert.IsType<ArgumentException>(exception.InnerException);
-            Assert.Equal("The context library 'shop' cannot be given to JavaScript.", failure.Message);
+            BuildExpectingRefusedLibrary(text, options);
         });
-    }
-
-    [Fact]
-    public void Evaluate_LibraryNamedLikeABuiltIn_OtherLibrariesStillWork()
-    {
-        ExpressionContext context = WithLibrary("exports.value = 1;")
-            .WithLibrary("Object", ExpressionLibrary.FromText("exports.value = 2;"))
-            .WithLibrary("JSON", ExpressionLibrary.FromText("exports.value = 3;"));
-
-        Assert.Equal("[1,2,3]", Evaluate("[shop.value, Object.value, JSON.value]", context));
-    }
-
-    [Fact]
-    public void Evaluate_ExpressionReadsThePropertyDescriptor_FindsOnlyAGetterAndSetter()
-    {
-        const string expression =
-            """
-            const property = Object.getOwnPropertyDescriptor(globalThis, 'shop');
-            property.set();
-            [
-                typeof shop,
-                property.enumerable,
-                property.get.call(null).value,
-                Reflect.ownKeys(property.get).join(),
-                typeof module,
-                typeof exports,
-                typeof require
-            ]
-            """;
-
-        Assert.Equal(
-            """["undefined",false,1,"length,name","undefined","undefined","undefined"]""",
-            Evaluate(expression, WithLibrary("exports.value = 1;")));
     }
 
     [Theory]
     [InlineData("undefined")]
     [InlineData("__proto__")]
     [InlineData("class")]
-    public void Evaluate_LibraryNameReservedInJavaScript_ThrowsNamingTheLibrary(string name)
+    public void Build_LibraryNameReservedInJavaScript_ThrowsNamingTheLibrary(string name)
     {
-        ExpressionContext context = new ExpressionContext()
-            .WithLibrary(name, ExpressionLibrary.FromText("exports.value = 1;"));
+        TestCode code = new TestCode().WithLibraries(name, JavaScriptLibrary.FromText("exports.value = 1;"));
 
+        Exception cause = TestEvaluator.BuildExpectingRefusedLibrary(code, name);
         Assert.Equal(
-            $"The context name '{name}' is reserved in JavaScript. Give the library another name.",
-            EvaluateExpectingArgumentException("1", context).Message);
+            $"The name '{name}' is reserved in JavaScript.",
+            Assert.IsType<ArgumentException>(cause).Message);
     }
 
     // Not inlined, so no local variable of the test keeps the library alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference EvaluateWithNewLibrary()
     {
-        ExpressionLibrary library = ExpressionLibrary.FromText("exports.value = 1;");
-        Evaluate("shop.value", new ExpressionContext().WithLibrary("shop", library));
+        JavaScriptLibrary library = JavaScriptLibrary.FromText("exports.value = 1;");
+        TestCode code = new TestCode().WithLibraries("shop", library);
+        Evaluate("shop.value", code.BuildLanguage());
 
         return new WeakReference(library);
     }
 
-    private static ExpressionContext WithLibrary(string source)
+    // The language has the library 'shop' with the text.
+    private static JavaScriptExpressionLanguage BuildLanguage(
+        string text,
+        JavaScriptExpressionLanguageOptions? options = null)
     {
-        return new ExpressionContext().WithLibrary("shop", ExpressionLibrary.FromText(source));
-    }
-
-    private static ExpressionContext WithTwoNames(string source)
-    {
-        ExpressionLibrary library = ExpressionLibrary.FromText(source);
-
-        return new ExpressionContext()
-            .WithLibrary("first", library)
-            .WithLibrary("second", library);
+        return new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(text)).BuildLanguage(options);
     }
 
     private static string Evaluate(
         string expression,
-        ExpressionContext context,
-        JavaScriptExpressionLanguageOptions? options = null)
+        JavaScriptExpressionLanguage language,
+        ExpressionContext? context = null)
     {
-        return TestEvaluator.EvaluateString("${{ " + expression + " }}", options, context)?.ToJsonString() ?? "null";
+        return TestEvaluator.EvaluateString("${{ " + expression + " }}", language, context)?.ToJsonString() ?? "null";
     }
 
-    private static ArgumentException EvaluateExpectingArgumentException(string expression, ExpressionContext context)
+    private static InvalidOperationException EvaluateExpectingRefusedLibrary(
+        string expression,
+        JavaScriptExpressionLanguage language,
+        ExpressionContext context)
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ " + expression + " }}",
-            context: context);
+            language,
+            context);
 
-        return Assert.IsType<ArgumentException>(exception.InnerException);
+        return Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
 
-    private static void AssertJavaScriptError(string? expectedErrorName, ArgumentException failure)
+    // The library 'shop' has the text.
+    private static Exception BuildExpectingRefusedLibrary(
+        string text,
+        JavaScriptExpressionLanguageOptions? options = null)
     {
-        JavaScriptErrorException javaScriptError = Assert.IsType<JavaScriptErrorException>(failure.InnerException);
-        Assert.Equal(expectedErrorName, javaScriptError.ErrorName);
+        TestCode code = new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(text));
+
+        return TestEvaluator.BuildExpectingRefusedLibrary(code, "shop", options);
     }
 
-    // Also for expressions that try to catch the failure.
+    // The library fails only in an expression. Also for expressions that try to catch the failure.
     private static void AssertLoadingFailsWith<TInnerException>(
-        string source,
+        string text,
         JavaScriptExpressionLanguageOptions options,
         Action<TInnerException>? inspect = null)
         where TInnerException : Exception
     {
+        JavaScriptExpressionLanguage withLibrary = BuildLanguage(OnlyInExpression + text, options);
+
         Assert.All(_catchingExpressions, expression =>
         {
             JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
                 "${{ " + expression + " }}",
-                options,
-                WithLibrary(source));
+                withLibrary,
+                _inExpression);
 
-            TInnerException failure = Assert.IsType<TInnerException>(exception.InnerException);
+            TInnerException failure = Assert.IsType<TInnerException>(exception.InnerException, exactMatch: false);
             inspect?.Invoke(failure);
         });
-    }
-
-    private static long MeasureAllocation(Action action)
-    {
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        action();
-
-        return GC.GetAllocatedBytesForCurrentThread() - before;
-    }
-
-    private static Exception? RunWithStack(int stackSize, Action action)
-    {
-        Exception? exception = null;
-        Thread thread = new(() => exception = Record.Exception(action), stackSize);
-        thread.Start();
-        thread.Join();
-
-        return exception;
     }
 
     private static JavaScriptExpressionLanguageOptions WithCatchClrExceptions()

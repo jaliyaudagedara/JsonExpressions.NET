@@ -4,7 +4,7 @@ using System.Text;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// The position of a walk over a document, starting at the node the walk began with.
+/// The position of a walk over a document.
 /// </summary>
 internal sealed class WalkPath
 {
@@ -13,9 +13,6 @@ internal sealed class WalkPath
 
     private readonly List<(string? Name, int Index)> _steps = [];
 
-    /// <summary>
-    /// Gets the number of objects and arrays that hold the current node.
-    /// </summary>
     public int Depth => _steps.Count;
 
     public void Enter(string name)
@@ -38,8 +35,7 @@ internal sealed class WalkPath
     /// </summary>
     public override string ToString()
     {
-        // GetPath() itself looks a node up in its parent, and fails when threads that share a freshly parsed
-        // document each hold their own copy of the same child.
+        // GetPath() itself fails when threads read one freshly parsed document, because each gets its own child nodes.
         StringBuilder path = new("$");
         foreach ((string? name, int index) in _steps)
         {

@@ -1,1 +1,37 @@
 #nullable enable
+*REMOVED*JsonExpressions.NET.ExpressionContext.Data.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+*REMOVED*JsonExpressions.NET.ExpressionContext.ExpressionContext(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, System.Text.Json.Nodes.JsonNode?>>! data) -> void
+*REMOVED*JsonExpressions.NET.ExpressionContext.Functions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, JsonExpressions.NET.ExpressionFunction!>!
+*REMOVED*JsonExpressions.NET.ExpressionContext.Libraries.get -> System.Collections.Generic.IReadOnlyDictionary<string!, JsonExpressions.NET.ExpressionLibrary!>!
+*REMOVED*JsonExpressions.NET.ExpressionContext.WithData(string! name, System.Text.Json.Nodes.JsonNode? value) -> JsonExpressions.NET.ExpressionContext!
+*REMOVED*JsonExpressions.NET.ExpressionContext.WithFunction(string! name, string! source) -> JsonExpressions.NET.ExpressionContext!
+*REMOVED*JsonExpressions.NET.ExpressionContext.WithLibrary(string! name, JsonExpressions.NET.ExpressionLibrary! library) -> JsonExpressions.NET.ExpressionContext!
+*REMOVED*JsonExpressions.NET.ExpressionFunction
+*REMOVED*JsonExpressions.NET.ExpressionFunction.Source.get -> string?
+*REMOVED*JsonExpressions.NET.ExpressionLibrary
+*REMOVED*JsonExpressions.NET.ExpressionLibrary.Source.get -> string?
+*REMOVED*JsonExpressions.NET.IExpressionLanguage.SupportsFunction(JsonExpressions.NET.ExpressionFunction! contextFunction) -> bool
+*REMOVED*JsonExpressions.NET.IExpressionLanguage.SupportsLibrary(JsonExpressions.NET.ExpressionLibrary! contextLibrary) -> bool
+*REMOVED*JsonExpressions.NET.JsonExpressionEvaluatorOptions.DocumentTimeout.init -> void
+*REMOVED*JsonExpressions.NET.JsonExpressionEvaluatorOptions.MaxOutputLength.init -> void
+*REMOVED*JsonExpressions.NET.JsonExpressionSyntax
+*REMOVED*static JsonExpressions.NET.ExpressionLibrary.FromFile(string! path) -> JsonExpressions.NET.ExpressionLibrary!
+*REMOVED*static JsonExpressions.NET.ExpressionLibrary.FromText(string! source) -> JsonExpressions.NET.ExpressionLibrary!
+*REMOVED*static JsonExpressions.NET.JsonExpressionSyntax.ContainsExpression(string! value) -> bool
+JsonExpressions.NET.ExpressionContext.Variables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
+JsonExpressions.NET.IExpressionLanguage.FindExpressionEnd(string! code) -> int
+JsonExpressions.NET.IExpressionLanguageBuilder
+JsonExpressions.NET.IExpressionLanguageBuilder.AddFunctions(string! name, string! text) -> JsonExpressions.NET.IExpressionLanguageBuilder!
+JsonExpressions.NET.IExpressionLanguageBuilder.AddFunctions(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! functions) -> JsonExpressions.NET.IExpressionLanguageBuilder!
+JsonExpressions.NET.IExpressionLanguageBuilder.Build() -> JsonExpressions.NET.IExpressionLanguage!
+JsonExpressions.NET.JsonExpressionEvaluatorOptions.DocumentTimeout.set -> void
+JsonExpressions.NET.JsonExpressionEvaluatorOptions.MaxOutputLength.set -> void
+static JsonExpressions.NET.ExpressionContext.IsValidName(string! name) -> bool
+static JsonExpressions.NET.JsonExpressionEvaluator.ContainsExpression(string! value) -> bool
+JsonExpressions.NET.JsonExpressionEvaluator<TLanguage>
+JsonExpressions.NET.JsonExpressionEvaluator<TLanguage>.JsonExpressionEvaluator(TLanguage language, JsonExpressions.NET.JsonExpressionEvaluatorOptions? options = null) -> void
+JsonExpressions.NET.JsonExpressionServiceCollectionExtensions
+static JsonExpressions.NET.JsonExpressionServiceCollectionExtensions.AddJsonExpressions<TLanguage>(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Func<System.IServiceProvider!, TLanguage!>! createLanguage) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+JsonExpressions.NET.ExpressionContext.WithJson(string! name, string! json) -> JsonExpressions.NET.ExpressionContext!
+JsonExpressions.NET.ExpressionContext.WithString(string! name, string? value) -> JsonExpressions.NET.ExpressionContext!
+JsonExpressions.NET.ExpressionContext.WithNode(string! name, System.Text.Json.Nodes.JsonNode? node) -> JsonExpressions.NET.ExpressionContext!

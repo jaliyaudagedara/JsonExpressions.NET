@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Shared is a Visual Basic keyword (CA1716), and no Visual Basic project uses this one. -->
+    <NoWarn>$(NoWarn);CA1716</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\JsonExpressions.NET.Core\JsonExpressions.NET.Core.csproj" />
+  </ItemGroup>
+
+</Project>

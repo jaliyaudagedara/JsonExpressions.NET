@@ -32,32 +32,26 @@ public sealed class TimeoutTests
         Assert.Equal(["a", "b"], language.Calls);
     }
 
-    [Fact]
-    public void EvaluateJson_LanguageIgnoresTimeout_ThrowsAtNextExpression()
-    {
-        FakeLanguage language = new(blockOnCall: 1, ignoresCancellation: true);
-        JsonExpressionEvaluator evaluator = new(language, WithDocumentTimeout(TimeSpan.FromSeconds(1)));
-
-        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.EvaluateJson(
-                ThreeExpressions,
-                new ExpressionContext(),
-                TestContext.Current.CancellationToken));
-
-        Assert.IsType<TimeoutException>(exception.InnerException);
-        Assert.Equal("$[1]", exception.Path);
-        Assert.Equal("b", exception.Expression);
-        Assert.Equal(["a"], language.Calls);
-    }
-
     // The token's timer is 30 real seconds away, so only the elapsed time can end the document.
-    [Fact]
-    public void EvaluateJson_DeadlinePassedBeforeTimerFires_ThrowsDocumentTimeout()
+    [Theory]
+    [InlineData(1, "$[0]", "a")]
+    [InlineData(2, "$[1]", "b")]
+    [InlineData(3, "$[2]", "c")]
+    public void EvaluateJson_DeadlinePassedDuringAnExpressionBeforeTimerFires_ThrowsDocumentTimeoutThere(
+        int slowCall,
+        string expectedPath,
+        string expectedExpression)
     {
         ManualTimeProvider timeProvider = new();
+        int calls = 0;
         FakeLanguage language = new(expression =>
         {
-            timeProvider.Advance(TimeSpan.FromSeconds(30));
+            calls++;
+
+            if (calls == slowCall)
+            {
+                timeProvider.Advance(TimeSpan.FromSeconds(30));
+            }
 
             return JsonValue.Create(expression);
         });
@@ -71,8 +65,56 @@ public sealed class TimeoutTests
 
         TimeoutException inner = Assert.IsType<TimeoutException>(exception.InnerException);
         Assert.Equal("The document did not finish evaluating within 00:00:30.", inner.Message);
+        Assert.Equal(
+            $"The document did not finish evaluating within 00:00:30. It stopped at the 'Fake' expression at "
+            + $"'{expectedPath}'.",
+            exception.Message);
+        Assert.Equal(expectedPath, exception.Path);
+        Assert.Equal(expectedExpression, exception.Expression);
+        Assert.Equal(slowCall, language.Calls.Count);
+    }
+
+    // Time passes each time the clock is read: at the start, and before and after each expression. So the deadline
+    // passes between the first expression and the second.
+    [Fact]
+    public void EvaluateJson_DeadlinePassedBetweenExpressions_DoesNotStartTheNextExpression()
+    {
+        ManualTimeProvider timeProvider = new(advanceOnRead: TimeSpan.FromSeconds(10));
+        FakeLanguage language = new();
+        JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
+
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => evaluator.EvaluateJson(
+                ThreeExpressions,
+                new ExpressionContext(),
+                TestContext.Current.CancellationToken));
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
         Assert.Equal("$[1]", exception.Path);
         Assert.Equal("b", exception.Expression);
+        Assert.Equal(["a"], language.Calls);
+    }
+
+    [Theory]
+    [InlineData("${{ a }}")]
+    [InlineData("<${{ a }}>")]
+    [InlineData("${{ a }} and ${{ b }}")]
+    public void EvaluateString_CallerCancelsDuringAnExpressionOfALanguageThatIgnoresIt_ThrowsOperationCanceled(
+        string value)
+    {
+        using CancellationTokenSource caller = new();
+        FakeLanguage language = new(expression =>
+        {
+            caller.Cancel();
+
+            return JsonValue.Create(expression);
+        });
+        JsonExpressionEvaluator evaluator = new(language);
+
+        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
+            () => evaluator.EvaluateString(value, new ExpressionContext(), caller.Token));
+
+        Assert.Equal(caller.Token, exception.CancellationToken);
         Assert.Equal(["a"], language.Calls);
     }
 
@@ -117,19 +159,19 @@ public sealed class TimeoutTests
     [Theory]
     [InlineData(0)]
     [InlineData(-2)]
-    public void Constructor_NonPositiveDocumentTimeout_Throws(int milliseconds)
+    [InlineData(uint.MaxValue)]
+    public void Constructor_DocumentTimeoutThatIsNotAllowed_ThrowsNamingTheOption(long milliseconds)
     {
         JsonExpressionEvaluatorOptions options = WithDocumentTimeout(TimeSpan.FromMilliseconds(milliseconds));
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JsonExpressionEvaluator(new FakeLanguage(), options));
-    }
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => new JsonExpressionEvaluator(new FakeLanguage(), options));
 
-    [Fact]
-    public void Constructor_DocumentTimeoutBeyondTimerLimit_Throws()
-    {
-        JsonExpressionEvaluatorOptions options = WithDocumentTimeout(TimeSpan.MaxValue);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => new JsonExpressionEvaluator(new FakeLanguage(), options));
+        Assert.Equal("options.DocumentTimeout", exception.ParamName);
+        Assert.StartsWith(
+            "The option 'DocumentTimeout' must be positive and at most about 49 days, or Timeout.InfiniteTimeSpan.",
+            exception.Message,
+            StringComparison.Ordinal);
     }
 
     private static JsonExpressionEvaluatorOptions WithDocumentTimeout(TimeSpan documentTimeout)
@@ -138,22 +180,5 @@ public sealed class TimeoutTests
         {
             DocumentTimeout = documentTimeout,
         };
-    }
-
-    private sealed class ManualTimeProvider : TimeProvider
-    {
-        private long _timestamp;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp()
-        {
-            return _timestamp;
-        }
-
-        public void Advance(TimeSpan elapsed)
-        {
-            _timestamp += elapsed.Ticks;
-        }
     }
 }

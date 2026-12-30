@@ -1,389 +1,212 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.Core.Tests;
 
 public sealed class ExpressionContextTests
 {
-    private static readonly ExpressionLibrary _library = ExpressionLibrary.FromText("library text");
-
     public static TheoryData<string> InvalidNames =>
     [
         "first name",
         "1a",
         "",
-        "data\n",
+        "order\n",
         "a-b",
         "caf\u00E9",
     ];
 
-    [Fact]
-    public void Constructor_Dictionary_AddsEachEntry()
+    private static readonly Dictionary<string, Func<ExpressionContext, string, ExpressionContext>> _methods = new()
     {
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = 1,
-            ["customer"] = null,
-        };
+        [nameof(ExpressionContext.WithJson)] = (context, name) => context.WithJson(name, "{}"),
+        [nameof(ExpressionContext.WithNode)] = (context, name) => context.WithNode(name, new JsonObject()),
+        [nameof(ExpressionContext.WithString)] = (context, name) => context.WithString(name, "Ana"),
+    };
 
-        ExpressionContext context = new(data);
+    public static TheoryData<string> Methods => [.. _methods.Keys];
 
-        Assert.Equal(2, context.Data.Count);
-        Assert.Equal(1, context.Data["order"]!.GetValue<int>());
-        Assert.Null(context.Data["customer"]);
-    }
-
-    [Fact]
-    public void Constructor_JsonObject_AddsEachPropertyAsName()
-    {
-        JsonObject order = JsonNode.Parse(
-            """
-            {
-                "id": 1,
-                "note": null
-            }
-            """)!.AsObject();
-
-        ExpressionContext context = new(order);
-
-        Assert.Equal(["id", "note"], context.Data.Keys.Order(StringComparer.Ordinal));
-        Assert.Same(order["id"], context.Data["id"]);
-    }
-
-    [Fact]
-    public void Constructor_NullData_Throws()
-    {
-        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(() => new ExpressionContext(null!));
-
-        Assert.Equal("data", exception.ParamName);
-    }
+    public static MatrixTheoryData<string, string> MethodsAndInvalidNames =>
+        new(_methods.Keys, InvalidNames.Select(row => row.Data));
 
     [Theory]
-    [MemberData(nameof(InvalidNames))]
-    public void Constructor_InvalidName_Throws(string name)
-    {
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = 1,
-            [name] = 2,
-        };
-
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => new ExpressionContext(data));
-
-        Assert.Equal("data", exception.ParamName);
-        Assert.StartsWith($"'{name}' is not a valid context name.", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Constructor_NullName_Throws()
-    {
-        KeyValuePair<string, JsonNode?>[] data = [new(null!, 1)];
-
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => new ExpressionContext(data));
-
-        Assert.Equal("data", exception.ParamName);
-        Assert.StartsWith("A context name cannot be null.", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Constructor_DuplicateName_Throws(bool sameNode)
-    {
-        JsonNode first = 1;
-        JsonNode second = sameNode ? first : 2;
-        KeyValuePair<string, JsonNode?>[] data = [new("order", first), new("order", second)];
-
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => new ExpressionContext(data));
-
-        Assert.Equal("data", exception.ParamName);
-        Assert.Contains("'order'", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Constructor_JsonObjectWithRepeatedProperty_Throws()
-    {
-        JsonObject order = JsonNode.Parse(
-            """
-            {
-                "id": 1,
-                "id": 2
-            }
-            """)!.AsObject();
-
-        Assert.Throws<ArgumentException>(() => new ExpressionContext(order));
-    }
-
-    [Fact]
-    public void Constructor_NamesDifferingOnlyByCase_KeepsBoth()
-    {
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = 1,
-            ["Order"] = 2,
-        };
-
-        ExpressionContext context = new(data);
-
-        Assert.Equal(1, context.Data["order"]!.GetValue<int>());
-        Assert.Equal(2, context.Data["Order"]!.GetValue<int>());
-    }
-
-    [Fact]
-    public void Constructor_SourceChangedLater_KeepsOriginalEntries()
-    {
-        Dictionary<string, JsonNode?> data = new()
-        {
-            ["order"] = 1,
-        };
-        ExpressionContext context = new(data);
-
-        data["order"] = 2;
-        data["customer"] = 3;
-
-        Assert.Single(context.Data);
-        Assert.Equal(1, context.Data["order"]!.GetValue<int>());
-    }
-
-    [Theory]
-    [InlineData("data")]
-    [InlineData("_")]
-    [InlineData("Order2")]
-    [InlineData("class")]
-    public void WithData_ValidName_AddsData(string name)
-    {
-        ExpressionContext context = new ExpressionContext().WithData(name, 1);
-
-        Assert.True(context.Data.ContainsKey(name));
-    }
-
-    [Theory]
-    [MemberData(nameof(InvalidNames))]
-    public void WithData_InvalidName_Throws(string name)
+    [MemberData(nameof(MethodsAndInvalidNames))]
+    public void WithOneVariable_InvalidName_Throws(string method, string name)
     {
         ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => new ExpressionContext().WithData(name, 1));
+            () => _methods[method](new ExpressionContext(), name));
 
         Assert.Equal("name", exception.ParamName);
-        Assert.StartsWith($"'{name}' is not a valid context name.", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void WithData_NullName_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ExpressionContext().WithData(null!, 1));
-    }
-
-    [Fact]
-    public void WithData_NullValue_IsStored()
-    {
-        ExpressionContext context = new ExpressionContext().WithData("data", null);
-
-        Assert.Null(context.Data["data"]);
-    }
-
-    [Fact]
-    public void WithData_ReplacedNameOnPopulatedContext_LeavesOriginalUnchanged()
-    {
-        ExpressionContext original = new ExpressionContext()
-            .WithData("order", 1)
-            .WithData("customer", 2);
-
-        ExpressionContext updated = original.WithData("order", 3);
-
-        Assert.Equal(1, original.Data["order"]!.GetValue<int>());
-        Assert.Equal(3, updated.Data["order"]!.GetValue<int>());
-        Assert.Same(original.Data["customer"], updated.Data["customer"]);
+        Assert.Equal($"{NameMessages.NotValid(name)} (Parameter 'name')", exception.Message);
     }
 
     [Theory]
-    [InlineData("today")]
-    [InlineData("_")]
-    [InlineData("Round2")]
-    [InlineData("class")]
-    public void WithFunction_ValidName_AddsSource(string name)
+    [MemberData(nameof(Methods))]
+    public void WithOneVariable_NullName_Throws(string method)
     {
-        ExpressionContext context = new ExpressionContext().WithFunction(name, "() => 1");
+        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
+            () => _methods[method](new ExpressionContext(), null!));
 
-        Assert.Single(context.Functions);
-        Assert.Equal("() => 1", context.Functions[name].Source);
-        Assert.Empty(context.Data);
+        Assert.Equal("name", exception.ParamName);
     }
 
     [Theory]
-    [MemberData(nameof(InvalidNames))]
-    public void WithFunction_InvalidName_Throws(string name)
+    [MemberData(nameof(Methods))]
+    public void WithOneVariable_NameThatExists_ReplacesItInANewContext(string method)
     {
-        ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => new ExpressionContext().WithFunction(name, "() => 1"));
+        ExpressionContext original = new ExpressionContext().WithString("order", "first");
 
-        Assert.Equal("name", exception.ParamName);
-        Assert.StartsWith($"'{name}' is not a valid context name.", exception.Message, StringComparison.Ordinal);
+        ExpressionContext updated = _methods[method](original, "order");
+
+        Assert.Equal("first", original.Variables["order"]!.GetValue<string>());
+        Assert.Equal(
+            _methods[method](new ExpressionContext(), "order").Variables["order"]!.ToJsonString(),
+            Assert.Single(updated.Variables).Value!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("""{"firstName":"John"}""")]
+    [InlineData("[1,2]")]
+    [InlineData("\"Ana\"")]
+    [InlineData("10.10")]
+    [InlineData("1e999")]
+    [InlineData("true")]
+    public void WithJson_JsonText_AddsItsValue(string json)
+    {
+        ExpressionContext context = new ExpressionContext().WithJson("value", json);
+
+        Assert.Equal(json, context.Variables["value"]!.ToJsonString());
     }
 
     [Fact]
-    public void WithFunction_NullName_Throws()
+    public void With_Null_AddsANull()
     {
-        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-            () => new ExpressionContext().WithFunction(null!, "() => 1"));
+        ExpressionContext context = new ExpressionContext()
+            .WithJson("json", "null")
+            .WithNode("node", null)
+            .WithString("string", null);
 
-        Assert.Equal("name", exception.ParamName);
+        Assert.Equal(["json", "node", "string"], context.Variables.Keys.Order());
+        Assert.All(context.Variables.Values, Assert.Null);
     }
 
     [Fact]
-    public void WithFunction_NullSource_Throws()
+    public void WithJson_NullText_Throws()
     {
         ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-            () => new ExpressionContext().WithFunction("today", (string)null!));
+            () => new ExpressionContext().WithJson("value", null!));
 
-        Assert.Equal("source", exception.ParamName);
+        Assert.Equal("json", exception.ParamName);
     }
 
     [Theory]
     [InlineData("")]
-    [InlineData(" \n")]
-    public void WithFunction_SourceWithoutText_Throws(string source)
+    [InlineData("Ana")]
+    [InlineData("""{ "a": 1, }""")]
+    [InlineData("""{ "a": 1, "a": 2 }""")]
+    [InlineData("""{ "\ud800": 1 }""")]
+    [InlineData("{} // comment")]
+    public void WithJson_TextThatIsNotStrictJson_Throws(string json)
     {
-        ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => new ExpressionContext().WithFunction("today", source));
-
-        Assert.Equal("source", exception.ParamName);
+        Assert.ThrowsAny<JsonException>(() => new ExpressionContext().WithJson("value", json));
     }
 
     [Fact]
-    public void WithFunction_RepeatedName_ReplacesEarlierSourceInTheNewContextOnly()
+    public void WithNode_Node_IsNotCopied()
     {
-        ExpressionContext original = new ExpressionContext().WithFunction("today", "() => 1");
+        JsonObject order = new()
+        {
+            ["id"] = 1,
+        };
 
-        ExpressionContext updated = original.WithFunction("today", "() => 2");
+        ExpressionContext context = new ExpressionContext().WithNode("order", order);
 
-        Assert.Equal("() => 1", original.Functions["today"].Source);
-        Assert.Equal("() => 2", Assert.Single(updated.Functions).Value.Source);
+        Assert.Same(order, context.Variables["order"]);
     }
 
     [Theory]
-    [InlineData("data", "function", "data")]
-    [InlineData("data", "library", "data")]
-    [InlineData("function", "data", "a function")]
-    [InlineData("function", "library", "a function")]
-    [InlineData("library", "data", "a library")]
-    [InlineData("library", "function", "a library")]
-    public void With_NameUsedByAnotherKind_Throws(string currentKind, string newKind, string expectedCurrent)
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void Variable_NumberThatJsonDoesNotHave_Throws(double number)
     {
-        ExpressionContext context = Add(new ExpressionContext(), currentKind);
+        ArgumentException fromDouble = Assert.Throws<ArgumentException>(
+            () => new ExpressionContext().WithNode("number", number));
+        ArgumentException fromFloat = Assert.Throws<ArgumentException>(
+            () => new ExpressionContext().WithNode("number", (float)number));
 
-        ArgumentException exception = Assert.Throws<ArgumentException>(() => Add(context, newKind));
-
-        Assert.Equal("name", exception.ParamName);
-        Assert.StartsWith(
-            $"The context already has {expectedCurrent} named 'order'. Give the {newKind} another name.",
-            exception.Message,
-            StringComparison.Ordinal);
+        Assert.Equal("node", fromDouble.ParamName);
+        Assert.Equal("node", fromFloat.ParamName);
+        Assert.StartsWith("The variable 'number' is ", fromDouble.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Functions_AddedInAnyOrder_AreSortedByName()
+    public void WithNode_NamesDifferingOnlyByCase_KeepsBoth()
     {
         ExpressionContext context = new ExpressionContext()
-            .WithFunction("b", "() => 1")
-            .WithFunction("a", "() => 1")
-            .WithFunction("_a", "() => 1")
-            .WithFunction("B", "() => 1")
-            .WithFunction("c", "() => 1");
+            .WithNode("order", 1)
+            .WithNode("Order", 2);
 
-        Assert.Equal(["B", "_a", "a", "b", "c"], context.Functions.Keys);
+        Assert.Equal(1, context.Variables["order"]!.GetValue<int>());
+        Assert.Equal(2, context.Variables["Order"]!.GetValue<int>());
     }
 
     [Theory]
-    [InlineData("lodash")]
-    [InlineData("_")]
-    [InlineData("Moment2")]
-    [InlineData("class")]
-    public void WithLibrary_ValidName_AddsTheInstance(string name)
+    [InlineData("Ana")]
+    [InlineData("")]
+    [InlineData("true")]
+    [InlineData("""{ "a": 1 }""")]
+    public void WithString_AnyText_StaysText(string value)
     {
-        ExpressionContext context = new ExpressionContext().WithLibrary(name, _library);
+        ExpressionContext context = new ExpressionContext().WithString("value", value);
 
-        Assert.Same(_library, Assert.Single(context.Libraries).Value);
-        Assert.Same(_library, context.Libraries[name]);
-        Assert.Empty(context.Data);
-        Assert.Empty(context.Functions);
+        Assert.Equal(value, context.Variables["value"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void WithNode_NumberBooleanOrDate_BecomesTheRightNode()
+    {
+        ExpressionContext context = new ExpressionContext()
+            .WithNode("integer", long.MaxValue)
+            .WithNode("decimal", 10.10m)
+            .WithNode("double", 0.15)
+            .WithNode("float", 0.1f)
+            .WithNode("boolean", true)
+            .WithNode("noNumber", (int?)null)
+            .WithNode("date", new DateTimeOffset(2026, 12, 22, 9, 30, 0, TimeSpan.Zero));
+
+        Assert.Equal("9223372036854775807", context.Variables["integer"]!.ToJsonString());
+        Assert.Equal("10.10", context.Variables["decimal"]!.ToJsonString());
+        Assert.Equal("0.15", context.Variables["double"]!.ToJsonString());
+        Assert.Equal("0.1", context.Variables["float"]!.ToJsonString());
+        Assert.Equal("true", context.Variables["boolean"]!.ToJsonString());
+        Assert.Null(context.Variables["noNumber"]);
+        Assert.Equal("\"2026-12-22T09:30:00+00:00\"", context.Variables["date"]!.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("order")]
+    [InlineData("_")]
+    [InlineData("_1")]
+    [InlineData("Order2")]
+    [InlineData("order_id")]
+    [InlineData("class")]
+    public void IsValidName_LetterOrUnderscoreThenLettersDigitsOrUnderscores_IsTrue(string name)
+    {
+        Assert.True(ExpressionContext.IsValidName(name));
     }
 
     [Theory]
     [MemberData(nameof(InvalidNames))]
-    public void WithLibrary_InvalidName_Throws(string name)
+    public void IsValidName_AnyOtherName_IsFalse(string name)
     {
-        ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => new ExpressionContext().WithLibrary(name, _library));
-
-        Assert.Equal("name", exception.ParamName);
-        Assert.StartsWith($"'{name}' is not a valid context name.", exception.Message, StringComparison.Ordinal);
+        Assert.False(ExpressionContext.IsValidName(name));
     }
 
     [Fact]
-    public void WithLibrary_NullName_Throws()
+    public void IsValidName_NullName_Throws()
     {
         ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-            () => new ExpressionContext().WithLibrary(null!, _library));
+            () => ExpressionContext.IsValidName(null!));
 
         Assert.Equal("name", exception.ParamName);
-    }
-
-    [Fact]
-    public void WithLibrary_NullLibrary_Throws()
-    {
-        ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-            () => new ExpressionContext().WithLibrary("lodash", null!));
-
-        Assert.Equal("library", exception.ParamName);
-    }
-
-    [Fact]
-    public void WithLibrary_RepeatedName_ReplacesTheLibraryInTheNewContextOnly()
-    {
-        ExpressionContext original = new ExpressionContext().WithLibrary("lodash", _library);
-        ExpressionLibrary replacement = ExpressionLibrary.FromText("replacement");
-
-        ExpressionContext updated = original.WithLibrary("lodash", replacement);
-
-        Assert.Same(_library, original.Libraries["lodash"]);
-        Assert.Same(replacement, Assert.Single(updated.Libraries).Value);
-    }
-
-    [Fact]
-    public void With_EachKind_KeepsTheOthers()
-    {
-        ExpressionContext context = new ExpressionContext()
-            .WithLibrary("lodash", _library)
-            .WithData("customer", 1)
-            .WithFunction("today", "() => 1")
-            .WithLibrary("moment", _library)
-            .WithData("order", 2);
-
-        Assert.Equal(["customer", "order"], context.Data.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(["today"], context.Functions.Keys);
-        Assert.Equal(["lodash", "moment"], context.Libraries.Keys);
-    }
-
-    [Fact]
-    public void Libraries_AddedInAnyOrder_AreSortedByName()
-    {
-        ExpressionContext context = new ExpressionContext()
-            .WithLibrary("b", _library)
-            .WithLibrary("a", _library)
-            .WithLibrary("_a", _library)
-            .WithLibrary("B", _library);
-
-        Assert.Equal(["B", "_a", "a", "b"], context.Libraries.Keys);
-    }
-
-    private static ExpressionContext Add(ExpressionContext context, string kind)
-    {
-        return kind switch
-        {
-            "data" => context.WithData("order", null),
-            "function" => context.WithFunction("order", "() => 1"),
-            "library" => context.WithLibrary("order", _library),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, message: null),
-        };
     }
 }

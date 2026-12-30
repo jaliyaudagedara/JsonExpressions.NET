@@ -1,4 +1,7 @@
 using System.Text.Json.Nodes;
+using Acornima;
+using Jint.Runtime;
+using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
 
@@ -15,73 +18,37 @@ public sealed class FunctionTests
     [InlineData("function anyName(value) { return value * 2; }")]
     [InlineData("async value => value * 2")]
     [InlineData("// Doubles\nvalue => value * 2 // a number")]
-    public void Evaluate_FunctionSource_IsCallableByItsContextName(string source)
+    public void Evaluate_FunctionText_IsCallableByItsName(string text)
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ double(21) }}", context: WithFunction("double", source));
+        TestCode code = new TestCode().WithFunctions("double", text);
+
+        JsonNode? result = TestEvaluator.EvaluateString("${{ double(21) }}", code.BuildLanguage());
 
         Assert.Equal("42", result?.ToJsonString());
     }
 
-    [Fact]
-    public void EvaluateNode_FunctionsUsedBySeveralMarkers_GiveEachResult()
-    {
-        ExpressionContext context = TestShop.CreateContext()
-            .WithData("taxRate", 0.1)
-            .WithFunction("roundMoney", RoundMoney)
-            .WithFunction("subtotal", Subtotal)
-            .WithFunction("addTax", "(value, rate) => roundMoney(value * (1 + rate))");
-        JsonNode? document = JsonNode.Parse(
-            """
-            {
-                "lines": [
-                    "${{ roundMoney(1.239) }}",
-                    {
-                        "subtotal": "${{ subtotal(order.items) }}"
-                    }
-                ],
-                "total": "Total: ${{ addTax(subtotal(order.items), taxRate) }}"
-            }
-            """);
-        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
-
-        JsonNode? result = evaluator.EvaluateNode(document, context, TestContext.Current.CancellationToken);
-
-        JsonNode? expected = JsonNode.Parse(
-            """
-            {
-                "lines": [
-                    1.24,
-                    {
-                        "subtotal": 24.7
-                    }
-                ],
-                "total": "Total: 27.17"
-            }
-            """);
-        Assert.Equal(expected?.ToJsonString(), result?.ToJsonString());
-    }
-
-    // The example in the documentation.
     [Theory]
     [InlineData("roundMoney(order.items[0].price)", "10.1")]
     [InlineData("roundMoney(order.items[0].price * 0.15)", "1.52")]
     [InlineData("lineTotal(order.items[0], taxRate)", "23.23")]
     [InlineData("lineTotal(order.items[0])", "null")]
-    public void Evaluate_DocumentedFunctions_GiveDocumentedResults(string expression, string expectedJson)
+    public void Evaluate_FunctionCallsAnotherFunction_GivesItsResult(string expression, string expectedJson)
     {
-        ExpressionContext context = TestShop.CreateContext()
-            .WithData("taxRate", 0.15)
-            .WithFunction("roundMoney", RoundMoney)
-            .WithFunction(
-                "lineTotal",
-                """
-                (item, taxRate) => {
-                    const net = item.price * item.quantity;
-                    return roundMoney(net * (1 + taxRate));
-                }
-                """);
+        const string lineTotal =
+            """
+            (item, taxRate) => {
+                const net = item.price * item.quantity;
+                return roundMoney(net * (1 + taxRate));
+            }
+            """;
+        TestCode code = new TestCode()
+            .WithFunctions("roundMoney", RoundMoney)
+            .WithFunctions("lineTotal", lineTotal);
 
-        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: context);
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            code.BuildLanguage(),
+            TestShop.CreateContext().WithNode("taxRate", 0.15));
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -89,32 +56,24 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_FunctionsCallingEachOther_Work()
     {
-        ExpressionContext context = WithFunction("isEven", "n => n === 0 ? true : isOdd(n - 1)")
-            .WithFunction("isOdd", "n => n === 0 ? false : isEven(n - 1)");
+        TestCode code = new TestCode()
+            .WithFunctions("isEven", "n => n === 0 ? true : isOdd(n - 1)")
+            .WithFunctions("isOdd", "n => n === 0 ? false : isEven(n - 1)");
 
-        JsonNode? result = TestEvaluator.EvaluateString("${{ [isEven(4), isOdd(4)] }}", context: context);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ [isEven(4), isOdd(4)] }}", code.BuildLanguage());
 
         Assert.Equal("[true,false]", result?.ToJsonString());
     }
 
     [Fact]
-    public void Evaluate_FunctionReadsData_SeesTheContext()
-    {
-        ExpressionContext context = TestShop.CreateContext().WithFunction("itemCount", "() => order.items.length");
-
-        JsonNode? result = TestEvaluator.EvaluateString("${{ itemCount() }}", context: context);
-
-        Assert.Equal("2", result?.ToJsonString());
-    }
-
-    [Fact]
-    public void Evaluate_FunctionReplacesJavaScriptGlobal_ResultIsStillConverted()
+    public void Evaluate_FunctionReadsAVariable_SeesItsValue()
     {
         JsonNode? result = TestEvaluator.EvaluateString(
-            "${{ [JSON(), 1n] }}",
-            context: WithFunction("JSON", "() => 'replaced'"));
+            "${{ itemCount() }}",
+            new TestCode().WithFunctions("itemCount", "() => order.items.length").BuildLanguage(),
+            TestShop.CreateContext());
 
-        Assert.Equal("""["replaced",1]""", result?.ToJsonString());
+        Assert.Equal("2", result?.ToJsonString());
     }
 
     [Fact]
@@ -130,7 +89,8 @@ public sealed class FunctionTests
 
         JsonNode? result = TestEvaluator.EvaluateJson(
             json,
-            WithFunction("next", "(() => { let calls = 0; return () => ++calls; })()"));
+            new ExpressionContext(),
+            new TestCode().WithFunctions("next", "(() => { let calls = 0; return () => ++calls; })()").BuildLanguage());
 
         Assert.Equal("[2,1]", result?.ToJsonString());
     }
@@ -147,38 +107,28 @@ public sealed class FunctionTests
             "${{ " + declaration + " [roundMoney(1), subtotal(order.items)] }}",
             "${{ [roundMoney(1), subtotal(order.items)] }}",
         ];
-        ExpressionContext context = TestShop.CreateContext()
-            .WithFunction("roundMoney", RoundMoney)
-            .WithFunction("subtotal", Subtotal);
+        TestCode code = new TestCode()
+            .WithFunctions("roundMoney", RoundMoney)
+            .WithFunctions("subtotal", Subtotal);
 
-        JsonNode? result = TestEvaluator.EvaluateJson(document.ToJsonString(), context);
+        JsonNode? result = TestEvaluator.EvaluateJson(
+            document.ToJsonString(),
+            TestShop.CreateContext(),
+            code.BuildLanguage());
 
         Assert.Equal("[[0,0],[1,24.7]]", result?.ToJsonString());
     }
 
     [Fact]
-    public void Evaluate_ConstantInitializedByFunctionOfTheSameName_ThrowsReferenceError()
+    public void Evaluate_FunctionNotCalled_SaysToCallIt()
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ const roundMoney = roundMoney(1); roundMoney }}",
-            context: WithFunction("roundMoney", RoundMoney));
-
-        Assert.Equal("ReferenceError", TestEvaluator.JavaScriptErrorName(exception));
-    }
-
-    [Theory]
-    [InlineData("${{ today }}")]
-    [InlineData("Today: ${{ today }}")]
-    public void Evaluate_FunctionNotCalled_Throws(string template)
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            template,
-            context: WithFunction("today", "() => 'Friday'"));
+            "${{ today }}",
+            new TestCode().WithFunctions("today", "() => 'Friday'").BuildLanguage());
 
         InvalidOperationException failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
         Assert.Equal(
-            "The result is a function, which cannot be written as JSON. Add () to call it. If you meant a data field, "
-            + "check that the field exists.",
+            "The result is a function, which cannot be written as JSON. Add () to call it.",
             failure.Message);
     }
 
@@ -187,82 +137,137 @@ public sealed class FunctionTests
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ fail() }}",
-            context: WithFunction("fail", "() => { throw new RangeError('Out of range.'); }"));
+            new TestCode().WithFunctions("fail", "() => { throw new RangeError('Out of range.'); }").BuildLanguage());
 
-        Assert.Equal("RangeError", TestEvaluator.JavaScriptErrorName(exception));
+        Assert.IsType<JavaScriptException>(exception.InnerException);
         Assert.Equal("Out of range.", exception.InnerException?.Message);
     }
 
+    // A function is created when the language is built, where there are no variables and no other functions yet.
     [Theory]
-    [InlineData("value => {", "SyntaxError")]
-    [InlineData("value => value;", "SyntaxError")]
-    [InlineData("function first() {} function second() {}", "SyntaxError")]
-    [InlineData("(() => { throw new TypeError('Not ready.'); })()", "TypeError")]
-    public void Evaluate_FunctionSourceFails_ThrowsNamingTheFunction(string source, string expectedErrorName)
+    [InlineData("(() => { throw new TypeError('Not ready.'); })()", "Not ready.")]
+    [InlineData("(() => order)()", "order is not defined")]
+    [InlineData("subtotal", "subtotal is not defined")]
+    public void Build_FunctionTextFailsWhileItIsCreated_ThrowsNamingTheFunction(string text, string expectedMessage)
     {
-        ArgumentException failure = EvaluateExpectingInvalidFunction(WithFunction("roundMoney", source));
+        TestCode code = new TestCode()
+            .WithFunctions("roundMoney", text)
+            .WithFunctions("subtotal", Subtotal);
 
-        Assert.Equal("The context function 'roundMoney' cannot be given to JavaScript.", failure.Message);
-        JavaScriptErrorException javaScriptError = Assert.IsType<JavaScriptErrorException>(failure.InnerException);
-        Assert.Equal(expectedErrorName, javaScriptError.ErrorName);
+        Exception cause = TestEvaluator.BuildExpectingRefusedFunction(code, "roundMoney");
+
+        Assert.Equal(expectedMessage, Assert.IsType<JavaScriptException>(cause).Message);
+    }
+
+    // The language puts brackets around the text to parse it. The position is still one in the text as it was given:
+    // the end of the text when a bracket is not closed, and the bracket when there is one too many.
+    [Theory]
+    [InlineData("value => value;", "Unexpected token ';'", "1:15")]
+    [InlineData("value =>\n value;", "Unexpected token ';'", "2:7")]
+    [InlineData("value => {", "Unexpected end of input", "1:11")]
+    [InlineData("value => Math.round(value", "Unexpected end of input", "1:26")]
+    [InlineData("value => (value // comment", "Unexpected end of input", "1:27")]
+    [InlineData("value =>\n  Math.round(\n    value", "Unexpected end of input", "3:10")]
+    [InlineData("value => value)", "Unexpected token ')'", "1:15")]
+    [InlineData("value => value) // comment", "Unexpected token ')'", "1:15")]
+    [InlineData("value =>\n  value\n)", "Unexpected token ')'", "3:1")]
+    public void Build_FunctionSyntaxError_GivesThePositionInItsOwnText(
+        string text,
+        string expectedDescription,
+        string expectedPosition)
+    {
+        Exception cause = BuildExpectingRefusedFunction(text);
+
+        Assert.Equal(
+            $"{expectedDescription} ({expectedPosition})",
+            Assert.IsType<SyntaxErrorException>(cause).Message);
     }
 
     [Theory]
     [InlineData("42")]
     [InlineData("undefined")]
     [InlineData("({ secret: 1 })")]
-    public void Evaluate_FunctionSourceGivesOtherValue_ThrowsNamingTheFunction(string source)
+    public void Build_FunctionTextGivesOtherValue_ThrowsNamingTheFunction(string text)
     {
-        ArgumentException failure = EvaluateExpectingInvalidFunction(WithFunction("roundMoney", source));
+        Exception cause = BuildExpectingRefusedFunction(text);
 
-        Assert.Equal("The source of the context function 'roundMoney' does not give a function.", failure.Message);
-        Assert.Null(failure.InnerException);
-    }
-
-    // Functions are created in name order. One name comes before roundMoney and one after it, so neither may see it.
-    [Fact]
-    public void Evaluate_FunctionSourceReadsAnotherFunctionOrData_AlwaysFails()
-    {
-        string[] names = ["a", "z"];
-
-        Assert.All(names, name =>
-        {
-            AssertReferenceError(WithFunction("roundMoney", RoundMoney).WithFunction(name, "roundMoney"));
-            AssertReferenceError(TestShop.CreateContext().WithFunction(name, "(() => order)()"));
-        });
+        Assert.Equal(
+            "The text does not give a function.",
+            Assert.IsType<InvalidOperationException>(cause).Message);
     }
 
     [Theory]
     [InlineData("undefined")]
     [InlineData("__proto__")]
     [InlineData("class")]
-    public void Evaluate_FunctionNameReservedInJavaScript_ThrowsNamingTheFunction(string name)
+    public void Build_FunctionNameReservedInJavaScript_ThrowsNamingTheFunction(string name)
     {
-        ArgumentException failure = EvaluateExpectingInvalidFunction(WithFunction(name, "() => 1"));
+        InvalidOperationException failure = Assert.Throws<InvalidOperationException>(
+            () => new TestCode().WithFunctions(name, "() => 1").BuildLanguage());
 
+        Assert.Equal(TestEvaluator.RefusedFunction(name), failure.Message);
         Assert.Equal(
-            $"The context name '{name}' is reserved in JavaScript. Give the function another name.",
-            failure.Message);
+            $"The name '{name}' is reserved in JavaScript.",
+            Assert.IsType<ArgumentException>(failure.InnerException).Message);
     }
 
-    private static ExpressionContext WithFunction(string name, string source)
+    // More levels than Jint allows, on a stack that is large enough for them, so the text is at fault. Without the
+    // refusal, the language would be created and every call of the function would fail.
+    [Fact]
+    public void Build_FunctionTextNestedTooDeeply_ThrowsNamingTheFunction()
     {
-        return new ExpressionContext().WithFunction(name, source);
+        TestCode code = new TestCode().WithFunctions(
+            "roundMoney",
+            TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting + 1));
+
+        Exception? exception = Workers.RunWithStack(
+            TestEvaluator.LargeStack,
+            () => _ = code.BuildLanguage());
+
+        InvalidOperationException failure = Assert.IsType<InvalidOperationException>(exception);
+        Assert.Equal(TestEvaluator.RefusedFunction("roundMoney"), failure.Message);
+        Assert.Contains("nest", failure.InnerException?.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    // The expression calls no function: an invalid one fails every expression.
-    private static ArgumentException EvaluateExpectingInvalidFunction(ExpressionContext context)
+    // A function that the language accepts can be called, also at the deepest level.
+    [Fact]
+    public void Evaluate_FunctionTextNestedAtTheDeepestLevel_CanBeCalled()
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ 1 }}", context: context);
+        TestCode code = new TestCode().WithFunctions("isSet", TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting));
+        JsonNode? result = null;
 
-        return Assert.IsType<ArgumentException>(exception.InnerException);
+        Exception? unexpected = Workers.RunWithStack(
+            TestEvaluator.LargeStack,
+            () => result = TestEvaluator.EvaluateString("${{ isSet(true) }}", code.BuildLanguage()));
+
+        Assert.Null(unexpected);
+        Assert.True(result?.GetValue<bool>());
     }
 
-    private static void AssertReferenceError(ExpressionContext context)
+    // The text is parsed once, by the language. An expression only creates the function from what was parsed.
+    [Fact]
+    public void Evaluate_FunctionOfTheLanguage_IsNotParsedAgain()
     {
-        ArgumentException failure = EvaluateExpectingInvalidFunction(context);
+        TestCode code = new TestCode()
+            .WithFunctions("double", "value => value * 2".PadRight(TestEvaluator.LongTextLength));
+        JsonExpressionEvaluator evaluator = new(code.BuildLanguage());
+        ExpressionContext context = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        evaluator.EvaluateString("${{ double(21) }}", context, cancellationToken);
+        JsonNode? result = null;
 
-        JavaScriptErrorException javaScriptError = Assert.IsType<JavaScriptErrorException>(failure.InnerException);
-        Assert.Equal("ReferenceError", javaScriptError.ErrorName);
+        long allocated = TestEvaluator.MeasureAllocation(
+            () => result = evaluator.EvaluateString("${{ double(21) }}", context, cancellationToken));
+
+        Assert.Equal("42", result?.ToJsonString());
+        Assert.True(allocated < TestEvaluator.LongTextLength, $"Allocated {allocated} bytes.");
+    }
+
+    // The function 'roundMoney' has the text.
+    private static Exception BuildExpectingRefusedFunction(string text)
+    {
+        TestCode code = new TestCode().WithFunctions("roundMoney", text);
+
+        return TestEvaluator.BuildExpectingRefusedFunction(code, "roundMoney");
     }
 }

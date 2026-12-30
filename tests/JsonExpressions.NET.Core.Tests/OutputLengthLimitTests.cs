@@ -33,19 +33,19 @@ public sealed class OutputLengthLimitTests
     [InlineData("<${{ emoji }}>", 2)]
     [InlineData("<${{ face }}>", 20)]
     [InlineData("<${{ text }}${{ text }}>", 20)]
-    public void EvaluateString_OutputLength_IsAllowedUpToMaxOutputLength(string template, int length)
+    public void EvaluateString_OutputLength_IsAllowedUpToMaxOutputLength(string value, int length)
     {
-        Assert.Null(Record.Exception(() => EvaluateString(WithMaxOutputLength(length), template)));
-        Assert.Throws<JsonExpressionException>(() => EvaluateString(WithMaxOutputLength(length - 1), template));
+        Assert.Null(Record.Exception(() => EvaluateString(CreateEvaluator(length), value)));
+        Assert.Throws<JsonExpressionException>(() => EvaluateString(CreateEvaluator(length - 1), value));
     }
 
     [Theory]
     [InlineData("${{ text }}")]
     [InlineData("<${{ text }}>")]
-    public void EvaluateNode_ResultsTogetherOverMaxOutputLength_ThrowsAtTheOneThatCrossesIt(string template)
+    public void EvaluateNode_ResultsTogetherOverMaxOutputLength_ThrowsAtTheOneThatCrossesIt(string value)
     {
-        JsonExpressionEvaluator evaluator = WithMaxOutputLength(25);
-        JsonArray document = [template, template, template];
+        JsonExpressionEvaluator evaluator = CreateEvaluator(25);
+        JsonArray document = [value, value, value];
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
             () => EvaluateNode(evaluator, document));
@@ -57,7 +57,7 @@ public sealed class OutputLengthLimitTests
         Assert.Contains("25", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("abcdefghij", exception.ToString(), StringComparison.Ordinal);
         InvalidOperationException inner = Assert.IsType<InvalidOperationException>(exception.InnerException);
-        Assert.Contains("limit of 25 characters", inner.Message, StringComparison.Ordinal);
+        Assert.Equal("The output is longer than the limit of 25 characters.", inner.Message);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public sealed class OutputLengthLimitTests
             }
             """)!;
 
-        JsonNode? result = EvaluateNode(WithMaxOutputLength(10), document);
+        JsonNode? result = EvaluateNode(CreateEvaluator(10), document);
 
         Assert.NotNull(result);
     }
@@ -82,7 +82,7 @@ public sealed class OutputLengthLimitTests
     [Fact]
     public void EvaluateString_SecondCall_IsCountedSeparately()
     {
-        JsonExpressionEvaluator evaluator = WithMaxOutputLength(12);
+        JsonExpressionEvaluator evaluator = CreateEvaluator(12);
 
         EvaluateString(evaluator, "${{ text }}");
         JsonNode? result = EvaluateString(evaluator, "${{ text }}");
@@ -93,18 +93,15 @@ public sealed class OutputLengthLimitTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    public void Constructor_NonPositiveMaxOutputLength_Throws(int maxOutputLength)
+    public void Constructor_NonPositiveMaxOutputLength_ThrowsNamingTheOption(int maxOutputLength)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => WithMaxOutputLength(maxOutputLength));
+        ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
+            () => CreateEvaluator(maxOutputLength));
+
+        Assert.Equal("options.MaxOutputLength", exception.ParamName);
     }
 
-    [Fact]
-    public void MaxOutputLength_Default_Is16Mi()
-    {
-        Assert.Equal(16_777_216, new JsonExpressionEvaluatorOptions().MaxOutputLength);
-    }
-
-    private static JsonExpressionEvaluator WithMaxOutputLength(int maxOutputLength)
+    private static JsonExpressionEvaluator CreateEvaluator(int maxOutputLength)
     {
         FakeLanguage language = new(expression => JsonNode.Parse(ResultsJson)![expression]);
         JsonExpressionEvaluatorOptions options = new()

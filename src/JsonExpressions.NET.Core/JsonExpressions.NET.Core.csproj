@@ -11,8 +11,34 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\LanguageMessages.cs" LinkBase="Shared" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
     <PackageReference Include="MinVer" PrivateAssets="all" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\JsonExpressions.NET.Analyzers\JsonExpressions.NET.Analyzers.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackAnalyzers</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <Target Name="PackAnalyzers">
+    <!-- The analyzer has a target framework of its own, and pack would hand it the one of this project. -->
+    <MSBuild
+      Projects="..\JsonExpressions.NET.Analyzers\JsonExpressions.NET.Analyzers.csproj"
+      Targets="GetTargetPath"
+      RemoveProperties="TargetFramework">
+      <Output TaskParameter="TargetOutputs" ItemName="_AnalyzerAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_AnalyzerAssembly)" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
 
 </Project>

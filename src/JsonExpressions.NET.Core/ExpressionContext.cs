@@ -1,236 +1,112 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// The named data that expressions can read, and the named functions and libraries they can use. The context is
-/// immutable: <see cref="WithData"/>, <see cref="WithFunction"/> and <see cref="WithLibrary"/> return a new one. A name
-/// stands for one of the three only. The nodes are not copied, so do not change them while an evaluation is running.
+/// The variables that expressions can read. A context never changes.
 /// </summary>
+/// <remarks>
+/// The values are not copied. Do not change a node after you give it to a context.
+/// </remarks>
 public sealed class ExpressionContext
 {
-    private const string DataKind = "data";
-
-    private const string FunctionKind = "function";
-
-    private const string LibraryKind = "library";
-
-    private static readonly ImmutableDictionary<string, JsonNode?> _emptyData =
+    private static readonly ImmutableDictionary<string, JsonNode?> _noVariables =
         ImmutableDictionary.Create<string, JsonNode?>(StringComparer.Ordinal);
 
-    // Sorted, so that a language creates the functions in the same order in every process.
-    private static readonly ImmutableSortedDictionary<string, ExpressionFunction> _emptyFunctions =
-        ImmutableSortedDictionary.Create<string, ExpressionFunction>(StringComparer.Ordinal);
-
-    private static readonly ImmutableSortedDictionary<string, ExpressionLibrary> _emptyLibraries =
-        ImmutableSortedDictionary.Create<string, ExpressionLibrary>(StringComparer.Ordinal);
-
-    private readonly ImmutableDictionary<string, JsonNode?> _data;
-
-    private readonly ImmutableSortedDictionary<string, ExpressionFunction> _functions;
-
-    private readonly ImmutableSortedDictionary<string, ExpressionLibrary> _libraries;
+    private readonly ImmutableDictionary<string, JsonNode?> _variables;
 
     /// <summary>
-    /// Initializes an empty context.
+    /// Creates a context without variables.
     /// </summary>
     public ExpressionContext()
-        : this(_emptyData, _emptyFunctions, _emptyLibraries)
+        : this(_noVariables)
     {
     }
 
-    /// <summary>
-    /// Initializes a context from existing data. Each entry becomes a name, so a <see cref="JsonObject"/> gives
-    /// one name per property.
-    /// </summary>
-    /// <param name="data">
-    /// The names and their data. Names follow the same rule as in <see cref="WithData"/>. The entries are copied,
-    /// so later changes to the collection are not seen. The nodes are kept by reference, not copied, and evaluation
-    /// never changes them.
-    /// </param>
-    /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">
-    /// A name in <paramref name="data"/> is <see langword="null"/>, is not valid or appears more than once.
-    /// </exception>
-    public ExpressionContext(IEnumerable<KeyValuePair<string, JsonNode?>> data)
-        : this(CopyData(data), _emptyFunctions, _emptyLibraries)
+    private ExpressionContext(ImmutableDictionary<string, JsonNode?> variables)
     {
-    }
-
-    private ExpressionContext(
-        ImmutableDictionary<string, JsonNode?> data,
-        ImmutableSortedDictionary<string, ExpressionFunction> functions,
-        ImmutableSortedDictionary<string, ExpressionLibrary> libraries)
-    {
-        _data = data;
-        _functions = functions;
-        _libraries = libraries;
+        _variables = variables;
     }
 
     /// <summary>
-    /// Gets the data by name. Names are case-sensitive.
+    /// Gets the value of each variable by its name. Names are case-sensitive.
     /// </summary>
-    public IReadOnlyDictionary<string, JsonNode?> Data => _data;
+    public IReadOnlyDictionary<string, JsonNode?> Variables => _variables;
 
     /// <summary>
-    /// Gets the functions by name, for languages. Names are case-sensitive, and the functions are in ordinal name order.
-    /// </summary>
-    public IReadOnlyDictionary<string, ExpressionFunction> Functions => _functions;
-
-    /// <summary>
-    /// Gets the libraries by name, for languages. Names are case-sensitive, and the libraries are in ordinal name
-    /// order.
-    /// </summary>
-    public IReadOnlyDictionary<string, ExpressionLibrary> Libraries => _libraries;
-
-    /// <summary>
-    /// Returns a new context with <paramref name="value"/> stored under <paramref name="name"/>, replacing any
-    /// earlier value with that name.
+    /// Returns a new context with this variable added from JSON text, or replaced if the name exists already.
     /// </summary>
     /// <param name="name">
-    /// The name expressions use to read the value: an ASCII letter or <c>_</c>, followed by ASCII letters,
-    /// digits or <c>_</c>. A language can refuse a name it cannot use, when it evaluates an expression.
+    /// The letters A to Z and a to z, digits and <c>_</c>. It can't start with a digit.
     /// </param>
-    /// <param name="value">The data. It is kept by reference, not copied, and evaluation never changes it.</param>
-    /// <returns>A new context; this one is unchanged.</returns>
+    /// <param name="json">The value as JSON text. For other text, use <see cref="WithString"/>.</param>
+    /// <returns>A new context.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="name"/> or <paramref name="json"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not valid.</exception>
+    /// <exception cref="JsonException">
+    /// The text is not valid JSON, has the same property name twice in an object, or is nested more than 64 levels deep.
+    /// </exception>
+    public ExpressionContext WithJson(string name, [StringSyntax(StringSyntaxAttribute.Json)] string json)
+    {
+        ThrowIfInvalidName(name);
+        ArgumentNullException.ThrowIfNull(json);
+
+        return WithNode(name, JsonText.Parse(json));
+    }
+
+    /// <summary>
+    /// Returns a new context with this node added, or replaced if the name exists already.
+    /// </summary>
+    /// <param name="name">
+    /// The letters A to Z and a to z, digits and <c>_</c>. It can't start with a digit.
+    /// </param>
+    /// <param name="node">The node. A number or a boolean works too. For JSON text, use <see cref="WithJson"/>.</param>
+    /// <returns>A new context.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    /// <paramref name="name"/> is not a valid name, or this context has a function or a library with that name.
+    /// <paramref name="name"/> is not valid, or <paramref name="node"/> is <c>NaN</c> or infinite.
     /// </exception>
-    public ExpressionContext WithData(string name, JsonNode? value)
+    public ExpressionContext WithNode(string name, JsonNode? node)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ThrowIfInvalidName(name, nameof(name));
-        ThrowIfUsedByAnotherKind(name, DataKind);
+        ThrowIfInvalidName(name);
+        ThrowIfNotAJsonNumber(name, node);
 
-        return new ExpressionContext(_data.SetItem(name, value), _functions, _libraries);
+        return new ExpressionContext(_variables.SetItem(name, node));
     }
 
     /// <summary>
-    /// Returns a new context with a function that expressions can call as <paramref name="name"/>, replacing any
-    /// earlier function with that name.
+    /// Returns a new context with this text added, or replaced if the name exists already.
     /// </summary>
     /// <param name="name">
-    /// The name expressions use to call the function. It follows the same rule as in <see cref="WithData"/>.
+    /// The letters A to Z and a to z, digits and <c>_</c>. It can't start with a digit.
     /// </param>
-    /// <param name="source">
-    /// The function, written in the evaluator's expression language, such as <c>value => value * 2</c> in JavaScript.
-    /// The language checks it when it evaluates an expression. It is trusted code, so never build it from user input.
-    /// </param>
-    /// <returns>A new context; this one is unchanged.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="name"/> or <paramref name="source"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="name"/> is not a valid name, this context has data or a library with that name, or
-    /// <paramref name="source"/> is empty or white space.
-    /// </exception>
-    public ExpressionContext WithFunction(string name, string source)
+    /// <param name="value">The text. It is not read as JSON: for JSON text, use <see cref="WithJson"/>.</param>
+    /// <returns>A new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not valid.</exception>
+    public ExpressionContext WithString(string name, string? value)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ThrowIfInvalidName(name, nameof(name));
-        ArgumentException.ThrowIfNullOrWhiteSpace(source);
-        ThrowIfUsedByAnotherKind(name, FunctionKind);
-
-        return new ExpressionContext(_data, _functions.SetItem(name, new ExpressionFunction(source)), _libraries);
+        return WithNode(name, JsonValue.Create(value));
     }
 
     /// <summary>
-    /// Returns a new context with a library that expressions can use as <paramref name="name"/>, replacing any earlier
-    /// library with that name.
+    /// Returns whether a variable, a function or a library can have this name. A language can still refuse it, for
+    /// example because the name is a keyword.
     /// </summary>
-    /// <param name="name">
-    /// The name expressions use to read the library. It follows the same rule as in <see cref="WithData"/>.
-    /// </param>
-    /// <param name="library">
-    /// The library. Create it once, for example in a static field, and pass the same instance to every context:
-    /// a language can then prepare it once. It is trusted code, so never build it from user input.
-    /// </param>
-    /// <returns>A new context; this one is unchanged.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="name"/> or <paramref name="library"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentException">
-    /// <paramref name="name"/> is not a valid name, or this context has data or a function with that name.
-    /// </exception>
-    public ExpressionContext WithLibrary(string name, ExpressionLibrary library)
+    /// <param name="name">The name.</param>
+    /// <returns><see langword="true"/> if the name is valid.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    public static bool IsValidName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        ThrowIfInvalidName(name, nameof(name));
-        ArgumentNullException.ThrowIfNull(library);
-        ThrowIfUsedByAnotherKind(name, LibraryKind);
 
-        return new ExpressionContext(_data, _functions, _libraries.SetItem(name, library));
-    }
-
-    private static ImmutableDictionary<string, JsonNode?> CopyData(IEnumerable<KeyValuePair<string, JsonNode?>> data)
-    {
-        ArgumentNullException.ThrowIfNull(data);
-
-        ImmutableDictionary<string, JsonNode?>.Builder entries = _emptyData.ToBuilder();
-
-        foreach ((string name, JsonNode? value) in data)
-        {
-            if (name is null)
-            {
-                throw new ArgumentException("A context name cannot be null.", nameof(data));
-            }
-
-            ThrowIfInvalidName(name, nameof(data));
-
-            if (!entries.TryAdd(name, value))
-            {
-                throw new ArgumentException($"The context name '{name}' appears more than once.", nameof(data));
-            }
-        }
-
-        return entries.ToImmutable();
-    }
-
-    // One name means one thing to an expression, so data, functions and libraries share one set of names.
-    private void ThrowIfUsedByAnotherKind(string name, string kind)
-    {
-        string? currentKind = FindKind(name);
-
-        if (currentKind is not null && currentKind != kind)
-        {
-            string current = currentKind == DataKind ? currentKind : $"a {currentKind}";
-
-            throw new ArgumentException(
-                $"The context already has {current} named '{name}'. Give the {kind} another name.",
-                nameof(name));
-        }
-    }
-
-    private string? FindKind(string name)
-    {
-        if (_data.ContainsKey(name))
-        {
-            return DataKind;
-        }
-
-        if (_functions.ContainsKey(name))
-        {
-            return FunctionKind;
-        }
-
-        return _libraries.ContainsKey(name) ? LibraryKind : null;
-    }
-
-    private static void ThrowIfInvalidName(string name, string parameterName)
-    {
-        if (!IsValidName(name))
-        {
-            throw new ArgumentException(
-                $"'{name}' is not a valid context name. Use an ASCII letter or '_', followed by ASCII letters, digits "
-                + "or '_'.",
-                parameterName);
-        }
-    }
-
-    private static bool IsValidName(string name)
-    {
         if (name.Length == 0 || char.IsAsciiDigit(name[0]))
         {
             return false;
@@ -245,5 +121,35 @@ public sealed class ExpressionContext
         }
 
         return true;
+    }
+
+    private static void ThrowIfInvalidName(string name)
+    {
+        if (!IsValidName(name))
+        {
+            throw new ArgumentException(LanguageMessages.NameNotValid(name), nameof(name));
+        }
+    }
+
+    private static void ThrowIfNotAJsonNumber(string name, JsonNode? node)
+    {
+        // A number that was read from JSON is valid, also when a double can't hold it, as in 1e999.
+        if (node is not JsonValue value || value.TryGetValue(out JsonElement _))
+        {
+            return;
+        }
+
+        double number = value.TryGetValue(out float single)
+            ? single
+            : value.TryGetValue(out double full) ? full : 0;
+
+        if (!double.IsFinite(number))
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"The variable '{name}' is {number}, and JSON has no such number."),
+                nameof(node));
+        }
     }
 }

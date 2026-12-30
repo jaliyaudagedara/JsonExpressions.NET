@@ -1,0 +1,20 @@
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- A sample prints English text and has no resources to localise (CA1303).
+         A console app has no synchronization context, so ConfigureAwait (CA2007) only adds noise to the examples. -->
+    <NoWarn>$(NoWarn);CA1303;CA2007</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- An app gets these checks with the package. A project reference has to name them. -->
+    <ProjectReference
+      Include="$(MSBuildThisFileDirectory)../src/JsonExpressions.NET.Analyzers/JsonExpressions.NET.Analyzers.csproj"
+      OutputItemType="Analyzer"
+      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+</Project>
