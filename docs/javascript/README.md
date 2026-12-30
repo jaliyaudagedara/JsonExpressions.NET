@@ -1,190 +1,100 @@
 # JavaScript expressions
 
-`JsonExpressions.NET.JavaScript` runs expressions with [Jint](https://github.com/sebastienros/jint#readme). Expressions can use everything Jint supports, within the [limits](options.md#limits).
+`JsonExpressions.NET.JavaScript` runs expressions with Jint, a JavaScript engine for .NET. There is no browser and no Node.js, so `console`, `fetch` and `require` don't exist.
 
-There are no host APIs: no `console`, `setTimeout`, `fetch`, `require`, file system or .NET access. You can add your own [functions](functions.md) and [libraries](libraries.md).
+```csharp
+using System.Text.Json.Nodes;
+using JsonExpressions.NET;
+using JsonExpressions.NET.JavaScript;
 
-How to write a marker is in [Syntax](../syntax.md). The examples here use its [example data](../syntax.md#example-data).
+ExpressionContext expressionContext = new ExpressionContext()
+    .WithJson("customer", """
+    {
+        "name": "John Doe"
+    }
+    """);
+JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 
-| Page | What it covers |
-|---|---|
-| This page | Writing expressions, and what they give |
-| [Functions](functions.md) | Adding your own JavaScript functions |
-| [Libraries](libraries.md) | Using a library such as Moment or Lodash |
-| [Options](options.md) | Limits, other defaults and Jint's own options |
+JsonNode? result = evaluator.EvaluateString("Hi ${{ customer.name.toUpperCase() }}", expressionContext);
 
-## Objects and statements
+Console.WriteLine(result);
+```
 
-- **Put parentheses around an object.** `"${{ ({a: 1}) }}"` gives `{"a":1}`. Without them, JavaScript reads `{` as the start of a block, and `"${{ {a: 1} }}"` gives `1`.
-- **An expression can hold several statements.** End with the value you want: `"${{ var a = 1; a }}"` gives `1`. A declaration has no value of its own, so `"${{ var a = 1; }}"` gives `null`, not an error.
+This prints:
 
-## Choosing the type
+```text
+Hi JOHN DOE
+```
 
-A marker on its own [keeps the type](../syntax.md#the-type-of-a-result) the expression returns. To get another type, convert it:
+You can use all the JavaScript that [Jint supports](https://github.com/sebastienros/jint#features), such as `Map`, `Date`, regular expressions, destructuring, classes and `try`/`catch`. `import` doesn't work.
 
-| To get | Write | Result |
-|---|---|---|
-| The type the value has | `"${{ order.items[0].price }}"` | `10.10` |
-| A string | `"${{ String(order.items.length) }}"` | `"2"` |
-| A string with two decimals | `"${{ order.items[0].price.toFixed(2) }}"` | `"10.10"` |
-| A number from text | `"${{ Number('42') }}"` | `42` |
-| A boolean | `"${{ order.items.length > 1 }}"` | `true` |
+The examples below are common cases, not a full list. They use the [example data](../example-data.md).
 
-Two rules to know:
+## Reading data
 
-- `String(order.items[0].price)` gives `"10.1"`, because JavaScript drops the last zero. Use `toFixed(2)` to keep it.
-- `Boolean('false')` gives `true`, because the text isn't empty. Compare it instead: `value === 'true'`, where `value` is your text.
-
-## Numbers
-
-**A number you only read keeps its exact text. A number you compute follows JavaScript's rules.**
-
-| Expression | Result | Why |
-|---|---|---|
-| `${{ order.items[0].price }}` | `10.10` | Only read |
-| `${{ order.items[0].price * 2 }}` | `20.2` | Computed |
-| `${{ 'Price: ' + order.items[0].price }}` | `"Price: 10.1"` | Turning a number into text is computing |
-
-Passing a number on, for example with `find`, `map` or a new object, is still only reading it.
-
-### Large integers
-
-JavaScript numbers are exact only up to 9007199254740991. A larger integer, positive or negative, is given to the expression as a `BigInt`, so it stays exact:
+Every value is a plain JavaScript value:
 
 | Expression | Result |
 |---|---|
-| `${{ order.id }}` | `12345678901234567890` |
-| `${{ order.id + 1n }}` | `12345678901234567891` |
-| `${{ order.id + 1 }}` | `TypeError`: JavaScript cannot mix a `BigInt` and a number |
-| `${{ Number(order.id) }}` | `12345678901234567000`: digits are lost |
-| `${{ JSON.stringify(order.id) }}` | `TypeError`: JavaScript cannot stringify a `BigInt` |
+| `${{ order.items[0].name }}` | `"pen"` |
+| `${{ order.items.length }}` | `2` |
+| `${{ order.items.filter(item => item.price > 5).map(item => item.name) }}` | `["pen"]` |
+| `${{ customer.name.toUpperCase() }}` | `"JOHN DOE"` |
+| `${{ customer['first name'] }}` | `"John"` |
 
-Two kinds of number are not given as a `BigInt`: an integer of more than 1,000 digits, and a large value written with a decimal point or an exponent. They are still exact when only read, but computing with them can lose digits or give `null`.
+An expression gets a copy of the variables. If it changes them, your data stays the same.
 
-## Building text
+## Null and missing properties
 
-`${{ }}` and `${ }` look alike, but they are different things:
-
-| | Who reads it | Where it works |
-|---|---|---|
-| `${{ expr }}` | JsonExpressions.NET | In a JSON string value |
-| `${ expr }` | JavaScript, in a [template literal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals) | Only between backticks, inside a marker |
-
-So `"${customer.name}"` on its own is plain text, and stays unchanged.
-
-These two give the same result, `"2 items for Ana"`:
-
-```text
-"${{ order.items.length }} items for ${{ customer.name }}"
-"${{ `${order.items.length} items for ${customer.name}` }}"
-```
-
-Use the first for plain text. Use the second when you are already inside a larger expression.
-
-They differ for numbers such as prices, because a template literal turns the number into text in JavaScript:
-
-| String value | Result |
+| Expression | Result |
 |---|---|
-| `"Price: ${{ order.items[0].price }}"` | `"Price: 10.10"` |
-| ``"${{ `Price: ${order.items[0].price}` }}"`` | `"Price: 10.1"` |
+| `${{ customer.phone }}` | `null` |
+| `${{ customer.phone ?? 'none' }}` | `"none"` |
+| `${{ customer.phone?.number }}` | `null` |
+| `${{ customer.phone.number }}` | Error: `Cannot read properties of undefined (reading 'number')` |
+| `${{ custmer.name }}` | Error: `custmer is not defined` |
 
-A template literal inside another one works, unless the inner one has an unmatched quote or brace: see [Quotes and braces](#quotes-and-braces).
+A misspelt property gives `null`, not an error.
 
-## Quotes and braces
+## Numbers
 
-JsonExpressions.NET [finds the end of a marker](../syntax.md#finding-the-end-of-a-marker) by counting quotes and braces, before JavaScript reads the text. So these forms go wrong:
-
-| Form | Example | What happens |
-|---|---|---|
-| A quote in a regular expression | `${{ /'/.test(order.giftMessage) }}` | Syntax error |
-| A brace in a regular expression | `${{ /}/.test(order.giftMessage) }}` | Syntax error |
-| `}}` in a regular expression | `${{ /a}}/.test(order.giftMessage) }}` | The marker ends too early: JavaScript `SyntaxError` |
-| A quote or a brace in a comment | `${{ 1 // it's }}`, `${{ 1 /* { */ }}` | Syntax error |
-| An unmatched quote or brace in a template literal inside another | ``${{ `${ `it's` }` }}`` | Syntax error |
-| An extra `}` | `${{ 1 } }}` | Syntax error |
-
-To avoid them:
-
-- **In a regular expression,** write the character as an escape: `\x27` for `'`, `\x22` for `"`, `\x60` for a backtick, `\x7b` for `{` and `\x7d` for `}`.
-- **In a comment,** leave out quotes and braces.
-- **Instead of a nested template literal with an unmatched quote or brace,** use a `var` or join strings with `+`.
-
-In JSON text, a backslash must be doubled:
-
-| Where | How to write it |
+| Expression | Result |
 |---|---|
-| JSON text, for `EvaluateJson` | `"${{ /\\x27/.test(order.giftMessage) }}"` |
-| A C# verbatim string, for `EvaluateString` or a string you put in a `JsonNode` | `@"${{ /\x27/.test(order.giftMessage) }}"` |
+| `${{ order.items[0].price }}` | `10.10`. A number you only read stays as it is |
+| `${{ order.items[0].price * 2 }}` | `20.2`. JavaScript drops the last zero |
+| `${{ (order.items[0].price * 2).toFixed(2) }}` | `"20.20"`, as text |
+| `${{ order.discount * 2 }}` | `null`, because there is no `discount` |
 
-With a single backslash, `\x` is not valid JSON, and `EvaluateJson` throws `JsonException`.
+An integer in your data that is larger than 9007199254740991 is a `BigInt`. Calculate with `1n`, not `1`: `${{ order.id + 1n }}` gives `12345678901234567891`.
 
-## Context data
+## Several statements
 
-Each expression gets its own copy of the context, as plain JavaScript values. Changes it makes are not seen by your code or by the next expression.
+With several statements, `return` the value. For an example, see [An expression over several lines](../syntax.md#an-expression-over-several-lines). You can also leave out `return`. The result is then the value of the last statement.
 
-- A missing property is `undefined`, so `customer.phone` gives `null` and `customer.phone.number` is a `TypeError`. Use `?.` and `??` as usual.
-- A missing property with the name of a built-in member, such as `constructor`, or `values` on an array, reads as that function, and `??` does not catch it. If your data may lack such a field, check first: `${{ Object.hasOwn(order, 'constructor') ? order.constructor : null }}`.
-- An unknown name is a `ReferenceError`.
-- If an object has the same key twice, the last value wins.
+To give an object, write parentheses around it, because JavaScript reads a `{` at the start as a block: `${{ ({ name: customer.name }) }}` gives `{"name":"John Doe"}`.
 
-These problems in the context fail every expression, even one that does not read the value:
+## Backslashes
 
-- a value nested more than 64 levels deep (change this with `Json.MaxParseDepth` in [`ConfigureEngine`](options.md#jint-engine-options-configureengine), where 0 means 64);
-- a value that cannot be written as JSON, such as `NaN`;
-- a [reserved name](#reserved-names);
-- a [function](functions.md) or [library](libraries.md) whose text is not valid.
+On one line, in code without a `"`, a backslash can be read as one of JSON: `'a\\b'` becomes `'a\b'`. Write such code with double quotes or over several lines. For example, `"${{ "a\\b" }}"` gives `"a\\b"`.
 
-**Pass only the data the document needs.** Every expression converts the whole context to JavaScript values, even the parts it does not read. This counts against `ExpressionTimeout`, but not against `MemoryLimitBytes`.
+## Dates
 
-If the context is too large to convert in time, every expression fails.
-
-### Reserved names
-
-JavaScript already uses these names, so they cannot be context names:
-
-- `this`, `true`, `false`, `null`, `undefined`, `NaN`, `Infinity` and `__proto__`;
-- `break`, `case`, `catch`, `class`, `const`, `continue`, `debugger`, `default`, `delete`, `do`, `else`, `enum`, `export`, `extends`, `finally`, `for`, `function`, `if`, `import`, `in`, `instanceof`, `new`, `return`, `super`, `switch`, `throw`, `try`, `typeof`, `var`, `void`, `while` and `with`.
-
-If you turn on `Strict` in [`ConfigureEngine`](options.md#jint-engine-options-configureengine), also avoid `implements`, `interface`, `let`, `package`, `private`, `protected`, `public`, `static` and `yield`. Using data, a function or a library with one of those names is then a `SyntaxError`.
-
-## Result conversion
-
-Results become JSON by the rules of [`JSON.stringify`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify), except that a `BigInt` is allowed and a function as the whole result is an error:
-
-| Result | JSON |
-|---|---|
-| `undefined` | `null` |
-| A function, as the whole result | An error. Add `()` to call it |
-| `undefined`, a function or a symbol inside an object | Left out |
-| `undefined`, a function or a symbol inside an array | `null` |
-| `NaN`, `Infinity` | `null` |
-| A number or a `BigInt` | See [Numbers](#numbers) |
-| A `Date` | Its ISO 8601 text |
-| A `Promise` | The value it resolves to. A rejection is an error |
-
-These results are errors:
-
-- an object that contains itself;
-- a `BigInt` of more than about 10,000 digits;
-- text with an unpaired surrogate;
-- a result longer than `MaxResultLength`;
-- a result that makes the document more than 64 levels deep.
+A `Date` becomes text: `${{ new Date(order.placedAt) }}` gives `"2026-12-22T09:30:00.000Z"`.
 
 ## Errors
 
-A failed expression throws a [`JsonExpressionException`](../errors.md). Its inner exception gives the cause:
+The [exception](../errors.md) has the cause as its inner exception:
 
 | Inner exception | Cause |
 |---|---|
-| `JavaScriptErrorException` | The expression threw an error, its `Promise` was rejected, or it went past `MaxRecursionDepth` (a `RangeError`) |
-| `TimeoutException` | The expression took longer than `ExpressionTimeout`, even if it gave a value |
-| `StatementsCountOverflowException` | It went past `MaxStatements` |
-| `MemoryLimitExceededException` | It went past `MemoryLimitBytes` |
-| `InsufficientExecutionStackException` | The expression's source is nested too deeply |
-| `InvalidOperationException` | The result is too long, makes the document more than 64 levels deep, or holds an unpaired surrogate or a `BigInt` that is too long. Also thrown for `import()`, because modules are off, and when the result is a function |
-| `JsonException` | The result on its own is nested more than 64 levels deep |
-| `ArgumentException` | A context value, function, library or name cannot be used in JavaScript. The message names the context entry. The mistake is in your code, not in the expression, except that an expression can make a [library](libraries.md#when-a-library-fails) fail |
+| `JavaScriptException` of Jint | The expression threw an error, or is not valid JavaScript |
+| `PromiseRejectedException` of Jint | The expression gave a `Promise` that was rejected |
+| `InvalidOperationException` | Its result can't be JSON, such as a function without `()` |
 
-`JavaScriptErrorException.ErrorName` is the error's name, such as `TypeError` or any text the author chose, or `null` if the thrown value was not an `Error`. Its message is cut to 1,024 characters.
+If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The column is counted from 0.
 
-`StatementsCountOverflowException` and `MemoryLimitExceededException` are Jint's own types. Jint's `JavaScriptException`, `PromiseRejectedException` and `RecursionDepthOverflowException` are never passed on, because they hold the whole thrown value or call stack.
+For the exceptions of the limits, see [Options](options.md).
+
+## Names
+
+A variable, a function or a library can't have a name that JavaScript reserves, such as `class`, `new` or `undefined`.

@@ -1,82 +1,82 @@
 # Errors
 
-When an expression fails, the evaluator throws a `JsonExpressionException`:
-
-| Property | What it holds |
-|---|---|
-| `Path` | Where the failing value is in the document, such as `$.items[2].price` |
-| `Expression` | The text of the expression. For a [syntax error](syntax.md#syntax-errors), the whole string value |
-| `Language` | The language that ran the expression, or `null` for a syntax error |
-| `InnerException` | The cause, when there is one |
-
-Core sets these inner exceptions:
-
-- `TimeoutException`: the call took longer than `DocumentTimeout`.
-- `InvalidOperationException`: the results together are longer than `MaxOutputLength`.
-
-For the JavaScript ones, see [JavaScript errors](javascript/README.md#errors).
-
-A result also fails if it cannot be written as JSON, or makes the document more than 64 levels deep.
-
-## Example
-
-This uses the [example data](syntax.md#example-data) and the JavaScript language. The customer has no `phone`, so reading `phone.number` fails:
+If an expression fails, you get a `JsonExpressionException`. It says where the expression is, and its inner exception says why it failed:
 
 ```csharp
 try
 {
-    evaluator.EvaluateJson(
-        """
+    evaluator.EvaluateJson("""
         {
             "phone": "${{ customer.phone.number }}"
         }
-        """,
-        expressionContext);
+        """, expressionContext);
 }
 catch (JsonExpressionException exception)
 {
     Console.WriteLine($"Path: {exception.Path}");
     Console.WriteLine($"Expression: {exception.Expression}");
-    Console.WriteLine($"Inner exception: {exception.InnerException?.GetType().Name}");
+    Console.WriteLine($"Cause: {exception.InnerException?.Message}");
 }
 ```
 
-This prints:
+The [example data](example-data.md) has no `phone`. In JavaScript, this prints:
 
 ```text
 Path: $.phone
 Expression: customer.phone.number
-Inner exception: JavaScriptErrorException
+Cause: Cannot read properties of undefined (reading 'number')
 ```
 
-Before you log an exception, read [what is safe to log](security.md#logging-and-sensitive-data).
+In C#, this prints:
 
-## Other exceptions
+```text
+Path: $.phone
+Expression: customer.phone.number
+Cause: Cannot read 'number': the value before it is null or missing. Use '?.' to get null instead.
+```
 
-Problems outside an expression are ordinary .NET exceptions:
+- If a `${{` is not closed, or has nothing in it, there is no inner exception. The `Message` says what is wrong, and `Expression` is the whole string.
+- `Language` is the name of the language, `JavaScript` or `C#`.
+- After a timeout, the inner exception is a `TimeoutException`. If the whole document took too long, the `Message` starts with `The document did not finish evaluating`.
+- The inner exception can contain [your data](security.md#your-data-in-exceptions).
 
-| Problem | `EvaluateJson` | `EvaluateNode` |
+See also the errors of [JavaScript](javascript/README.md#errors) and [C#](csharp/README.md#errors) expressions.
+
+## When you build a language
+
+`Build()` throws an `InvalidOperationException` for the first function or library that is wrong. Its message says which one, and its inner exception says why:
+
+| | JavaScript | C# |
 |---|---|---|
-| Text that is not valid JSON, such as `Hi ${{ customer.name }}` | `JsonException`. For one string, use `EvaluateString` | Does not apply |
-| Duplicate property names | `JsonException` | `ArgumentException` |
-| A document nested more than 64 levels deep | `JsonException` | `JsonException` |
-| Text that cannot be decoded, such as the unpaired surrogate `\ud800` | `JsonException` | `JsonException`, but only for a node parsed from JSON text. A string set in code does not throw |
-| A .NET object or list added directly as a `JsonValue` | Does not apply | `JsonException`. Use `JsonSerializer.SerializeToNode` to build it |
-| A [function](context.md#functions) or [library](context.md#libraries) in the context, when the language does not support it | `ArgumentException` | `ArgumentException` |
-| Your cancellation token was cancelled | `OperationCanceledException` | `OperationCanceledException` |
+| The function | `value => Math.round(value *) / 100` | `(decimal value) => Math.Round(value *, 2)` |
+| `Message` | `JavaScript cannot use the function 'roundMoney'.` | `C# cannot use the function 'RoundMoney'.` |
+| `InnerException.Message` | `Unexpected token ')' (1:28)` | `CS1525 at 1:38: Invalid expression term ','` |
 
-`EvaluateString` never reads JSON, so of these it throws only the last two.
+`1:28` and `1:38` are the line and the column in the text of the function.
 
-Invalid options throw `ArgumentOutOfRangeException`.
+A name that is used twice is an error too. Its inner exception is an `ArgumentException`.
 
-## The path
+## Text that is not JSON
 
-`Path` starts at the document you passed in, and is always `$` for `EvaluateString`. It has the format of `JsonNode.GetPath()` in .NET 10, on every .NET version. A name with a space, for example, is written as `$['first name'].x`.
+`EvaluateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. For `EvaluateJson`, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines). If a marker in such text is not closed, the exception has the line and the position of its `${{`, counted from 0. The inner exception is the first error in the JSON, which can be the real cause, such as a comma too many.
 
-It is meant for people to read. It is not an [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) Normalized Path, and names are not escaped, so some paths are ambiguous:
+For a single string, use `EvaluateString` or `WithString`.
 
-| Property name | Path |
-|---|---|
-| `it's` | `$['it's']` |
-| The empty name | `$.` |
-| A name with a line break | `$['...']` with a raw line break inside |
+## JSONEXPR001: a string can be JSON or plain text
+
+In C#, a string can be used as a `JsonNode`: `JsonNode name = "John Doe";`. `WithNode` and `EvaluateNode` don't accept one, because it isn't clear whether you mean JSON or plain text:
+
+```text
+expressionContext.WithNode("customer", """{ "name": "John Doe" }""");
+
+error JSONEXPR001: A string can be JSON or plain text. Use WithJson for JSON text, or WithString for plain text.
+```
+
+C# would make this one string, and `customer.name` would find nothing. So say which one you mean:
+
+| You have | Context | Evaluator |
+|---|---|---|
+| JSON text | `WithJson` | `EvaluateJson` |
+| Plain text | `WithString` | `EvaluateString` |
+
+The check is a C# analyzer in the package, so it doesn't run if your app turns analyzers off. It also doesn't see a string that became a `JsonNode` in another method, a property or a dictionary. For JSON text, use `JsonNode.Parse(json)` there.

@@ -1,0 +1,127 @@
+# ASP.NET Core
+
+Add the package of the language:
+
+```shell
+dotnet add package JsonExpressions.NET.JavaScript --prerelease
+```
+
+Then register it in `Program.cs`, and ask for a `JsonExpressionEvaluator` where you need it:
+
+```csharp
+using System.Text.Json.Nodes;
+using JsonExpressions.NET;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.Services.AddJavaScriptExpressions();
+
+WebApplication app = builder.Build();
+app.MapPost(
+    "/orders/preview",
+    (JsonObject order, JsonExpressionEvaluator evaluator) =>
+    {
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", order);
+
+        return evaluator.EvaluateJson("""
+            {
+                "firstPrice": "${{ order.items[0].price }}"
+            }
+            """, expressionContext);
+    });
+app.Run();
+```
+
+For C# expressions, call `AddCSharpExpressions()` instead. The rest of this page works the same, with [functions written in C#](csharp/functions.md).
+
+## Options
+
+To customize the [options of the language](javascript/options.md):
+
+```csharp
+builder.Services.AddJavaScriptExpressions(
+    options => options.ExpressionTimeout = TimeSpan.FromSeconds(1));
+```
+
+These are normal .NET options, so `builder.Services.Configure<JavaScriptExpressionLanguageOptions>(...)` works too, also with a section of your configuration.
+
+To customize the [options of the evaluator](evaluating.md#options):
+
+```csharp
+builder.Services.Configure<JsonExpressionEvaluatorOptions>(
+    options => options.DocumentTimeout = TimeSpan.FromSeconds(10));
+```
+
+## Functions and libraries
+
+`languageBuilder` is the [builder](functions-and-libraries.md) of the language:
+
+```csharp
+JavaScriptLibrary moment = JavaScriptLibrary.FromFile(Path.Combine(AppContext.BaseDirectory, "moment.min.js"));
+builder.Services.AddJavaScriptExpressions((serviceProvider, languageBuilder) => languageBuilder
+    .AddFunctions("roundMoney", "value => Math.round(value * 100) / 100")
+    .AddLibraries("moment", moment));
+```
+
+If you need a service of your app here, get it from `serviceProvider`. Use only singletons, because the language lives as long as the app.
+
+To set options too, pass both:
+
+```csharp
+builder.Services.AddJavaScriptExpressions(
+    options => options.ExpressionTimeout = TimeSpan.FromSeconds(1),
+    (serviceProvider, languageBuilder) => languageBuilder
+        .AddFunctions("roundMoney", "value => Math.round(value * 100) / 100"));
+```
+
+To [customize the language](customizing-a-language.md) while your app runs, you need the language itself. Ask for a `JavaScriptExpressionLanguage` or a `CSharpExpressionLanguage`, as you ask for the evaluator.
+
+## Both languages
+
+Register both, and say which evaluator each endpoint uses:
+
+```csharp
+using System.Text.Json.Nodes;
+using JsonExpressions.NET;
+using JsonExpressions.NET.CSharp;
+using JsonExpressions.NET.JavaScript;
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+builder.Services.AddJavaScriptExpressions();
+builder.Services.AddCSharpExpressions();
+
+WebApplication app = builder.Build();
+app.MapPost(
+    "/javascript",
+    (JsonObject order, JsonExpressionEvaluator<JavaScriptExpressionLanguage> evaluator) =>
+    {
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", order);
+
+        return evaluator.EvaluateString("${{ order.items.map(item => item.name) }}", expressionContext);
+    });
+app.MapPost(
+    "/csharp",
+    (JsonObject order, JsonExpressionEvaluator<CSharpExpressionLanguage> evaluator) =>
+    {
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", order);
+
+        return evaluator.EvaluateString("${{ order.items.Select(item => item.name) }}", expressionContext);
+    });
+app.Run();
+```
+
+With the `order` of the [example data](example-data.md), both give `["pen","notebook"]`.
+
+With both registered, asking for a plain `JsonExpressionEvaluator` throws an exception, because it doesn't say which language you want.
+
+## Finding mistakes at startup
+
+The language is built when your app first asks for the evaluator. To find a broken function when the app starts, ask for the evaluator before `app.Run()`:
+
+```csharp
+app.Services.GetRequiredService<JsonExpressionEvaluator>();
+```
+
+With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.

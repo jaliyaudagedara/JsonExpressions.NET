@@ -30,12 +30,24 @@
   </Folder>
   <Folder Name="/docs/">
     <File Path="docs/README.md" />
+    <File Path="docs/aspnet-core.md" />
     <File Path="docs/context.md" />
+    <File Path="docs/customizing-a-language.md" />
     <File Path="docs/errors.md" />
     <File Path="docs/evaluating.md" />
+    <File Path="docs/example-data.md" />
+    <File Path="docs/functions-and-libraries.md" />
     <File Path="docs/languages.md" />
     <File Path="docs/security.md" />
     <File Path="docs/syntax.md" />
+  </Folder>
+  <Folder Name="/docs/csharp/">
+    <File Path="docs/csharp/README.md" />
+    <File Path="docs/csharp/functions.md" />
+    <File Path="docs/csharp/json-expression-value.md" />
+    <File Path="docs/csharp/libraries.md" />
+    <File Path="docs/csharp/options.md" />
+    <File Path="docs/csharp/references-and-usings.md" />
   </Folder>
   <Folder Name="/docs/javascript/">
     <File Path="docs/javascript/README.md" />
@@ -57,6 +69,7 @@
     <Project Path="src/JsonExpressions.NET.JavaScript/JsonExpressions.NET.JavaScript.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
+    <File Path="src/Shared/BuilderEntries.cs" />
     <File Path="src/Shared/BuilderNames.cs" />
     <File Path="src/Shared/LanguageMessages.cs" />
     <File Path="src/Shared/LanguageServices.cs" />
@@ -65,9 +78,11 @@
     <File Path="tests/Directory.Build.props" />
     <Project Path="tests/JsonExpressions.NET.Core.Tests/JsonExpressions.NET.Core.Tests.csproj" />
     <Project Path="tests/JsonExpressions.NET.CSharp.Tests/JsonExpressions.NET.CSharp.Tests.csproj" />
+    <Project Path="tests/JsonExpressions.NET.Docs.Tests/JsonExpressions.NET.Docs.Tests.csproj" />
     <Project Path="tests/JsonExpressions.NET.JavaScript.Tests/JsonExpressions.NET.JavaScript.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Shared/">
+    <File Path="tests/Shared/Entries.cs" />
     <File Path="tests/Shared/GarbageCollection.cs" />
     <File Path="tests/Shared/NameMessages.cs" />
     <File Path="tests/Shared/OtherLanguage.cs" />
@@ -88,6 +103,7 @@
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.Threads.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageServicesFacts.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageTexts.cs" />
+    <File Path="tests/Shared/LanguageFacts/MiscountedDictionary.cs" />
     <File Path="tests/Shared/LanguageFacts/PublicMembers.cs" />
     <File Path="tests/Shared/LanguageFacts/SeveralLinesData.cs" />
     <File Path="tests/Shared/LanguageFacts/SharedFacts.cs" />

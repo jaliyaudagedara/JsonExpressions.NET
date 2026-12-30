@@ -1,6 +1,6 @@
 # Writing a language
 
-A language is a class that implements `IExpressionLanguage`: a `Name` and one `Evaluate` method. This one reads a context value by name and gives its text in upper case:
+A language is a class that implements `IExpressionLanguage`, from the `JsonExpressions.NET.Core` package. This one reads a variable and gives its text in upper case:
 
 ```csharp
 using System.Text.Json.Nodes;
@@ -14,9 +14,9 @@ public sealed class UpperCaseLanguage : IExpressionLanguage
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!context.Data.TryGetValue(expression, out JsonNode? value))
+        if (!context.Variables.TryGetValue(expression, out JsonNode? value))
         {
-            throw new KeyNotFoundException("The context has no value with this name.");
+            throw new KeyNotFoundException("The context has no variable with this name.");
         }
 
         return JsonValue.Create(value?.ToString().ToUpperInvariant());
@@ -28,16 +28,14 @@ Give it to the evaluator:
 
 ```csharp
 ExpressionContext expressionContext = new ExpressionContext()
-    .WithData("name", "Ana");
+    .WithString("name", "John Doe");
 JsonExpressionEvaluator evaluator = new(new UpperCaseLanguage());
 
-JsonNode? result = evaluator.EvaluateJson(
-    """
+JsonNode? result = evaluator.EvaluateJson("""
     {
         "greeting": "Hi ${{ name }}"
     }
-    """,
-    expressionContext);
+    """, expressionContext);
 
 Console.WriteLine(result);
 ```
@@ -46,50 +44,39 @@ This prints:
 
 ```json
 {
-  "greeting": "Hi ANA"
+  "greeting": "Hi JOHN DOE"
 }
 ```
 
-## Rules for every language
+To register it in the services of your app, call `services.AddJsonExpressions(serviceProvider => new UpperCaseLanguage())`. The lambda must return your class, not an `IExpressionLanguage`.
 
-- **Be thread-safe.** One evaluator can be shared between threads, so `Evaluate` can run several times at once, for the same context or different ones.
-- **Don't change the context,** or any node inside its data. They belong to the host.
-- **Never silently change a number from the context.** If your language can't hold it exactly, such as a large integer where every number is a double, keep it exact another way or throw. What an expression computes follows your language's own arithmetic.
-- **Throw for a name you can't use,** such as one of your reserved words. A name is always an ASCII identifier, and names data, a function or a library, never more than one of them.
-- **Return a new node,** or `null` for a JSON null. Core clones a node that already has a parent or is one of the context's values, and may use any other as it is. It must be writable as JSON, and must not make the document more than 64 levels deep.
-- **Throw when the result is a function.** `null` is for a null or a missing value.
-- **Watch the cancellation token.** It is cancelled when the caller cancels or `DocumentTimeout` passes, and you must then throw an `OperationCanceledException`. If you ignore it, the timeout is noticed only when the next expression starts, and never for the last one.
+## Rules
 
-Two more things to know:
+- Your class must be thread-safe.
+- `expression` is the text between `${{` and `}}`, without the spaces around it.
+- Don't change the context or the variables.
+- Return a new node, or `null` for a JSON null.
+- Throw an exception if the expression fails. The app gets it as the inner exception of a `JsonExpressionException`.
+- Stop when the cancellation token is cancelled, and throw an `OperationCanceledException`. The app gets it as it is.
+- `GetValue<double>()` can lose digits of a number. Its JSON text has all of them: `value.ToJsonString()`.
 
-- **Quotes work the same in every language.** Core [finds the end of a marker](syntax.md#finding-the-end-of-a-marker) before your language runs, so `${{ it's }}` is always a syntax error: its quote never closes.
-- **Core turns results into text.** When a marker has text around it, Core converts your result by [these rules](syntax.md#interpolation-text).
+## The end of a marker
 
-## Exceptions
+A marker ends at the first `}}` that isn't in quotes (`'`, `"` or `` ` ``) or inside `{ }`. If your language has comments or other quotes, find the end yourself. In the example above, a name has no quotes or braces, so the first `}}` is the end:
 
-When `Evaluate` throws, the caller gets:
+```csharp
+public int FindExpressionEnd(string code)
+{
+    return code.IndexOf("}}", StringComparison.Ordinal);
+}
+```
 
-| You throw | The caller gets |
-|---|---|
-| `OperationCanceledException`, after the caller cancelled | `OperationCanceledException` for the caller's token |
-| `OperationCanceledException`, after `DocumentTimeout` passed | `JsonExpressionException` with an inner `TimeoutException` |
-| `OutOfMemoryException` | The same exception, not wrapped |
-| Anything else | `JsonExpressionException` with your exception as its inner exception |
+`code` is the text after the `${{`. It can go on after the `}}`, or stop before it. Return the index of the `}}`, or -1 if there is none or you can't read the code.
 
-Your exception's message may be logged, so keep data values out of it where you can.
+## Functions
 
-## Functions and libraries
+If your language has functions, write a builder that implements `IExpressionLanguageBuilder`:
 
-The language above has no functions or libraries, so the evaluator throws an `ArgumentException` for a context that has any. To support [`WithFunction`](context.md#functions):
-
-- implement `SupportsFunction`, and return `true` for each function you can call. `Source` is `null` for one that was not given as text: return `false`, unless you can call it another way;
-- in `Evaluate`, make every function in `context.Functions` callable by its name;
-- throw for text that is not a function in your language, and name the function in the message. Core does not read the text.
-
-[`WithLibrary`](context.md#libraries) works the same way: implement `SupportsLibrary`, and make every library in `context.Libraries` usable by its name. The host passes one `ExpressionLibrary` to many contexts, so if preparing it is slow, do it once for each instance.
-
-For `SupportsFunction` and `SupportsLibrary`:
-
-- return `true` only for the forms you recognise, never for everything, because a later version can add new ones;
-- return quickly and don't throw: they run for each function and library at the start of every call, outside `DocumentTimeout`, and the caller gets their exceptions unwrapped;
-- if your language wraps another one, forward the call to it.
+- `AddFunctions` keeps the name and the text of a function. One overload takes a single function, and one takes several.
+- `Build()` checks the functions and creates the language. If a function is wrong, throw an `InvalidOperationException` that names it. Return your own class, so that you can register the language.
+- After `Build()`, `AddFunctions` throws an `InvalidOperationException`.

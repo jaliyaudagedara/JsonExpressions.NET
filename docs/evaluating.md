@@ -1,8 +1,13 @@
 # Evaluating
 
-A `JsonExpressionEvaluator` runs the expressions in a document or a string. It works the same way for every language.
+A `JsonExpressionEvaluator` evaluates the expressions in a document or a string:
 
-## The three methods
+```csharp
+JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
+JsonNode? result = evaluator.EvaluateJson(json, expressionContext);
+```
+
+For C# expressions, use a `CSharpExpressionLanguage`. The result is a new `JsonNode`. It is `null` if the result is a JSON null.
 
 | Method | You pass |
 |---|---|
@@ -10,24 +15,11 @@ A `JsonExpressionEvaluator` runs the expressions in a document or a string. It w
 | `EvaluateNode` | A `JsonNode` you already have |
 | `EvaluateString` | One string value, such as `Hi ${{ customer.name }}` |
 
-- **For a whole document as text, use `EvaluateJson`.** The other two never parse JSON: give either one a document as a C# string, and you get one string back, not an object, and no error.
-- **Every method returns a new `JsonNode?`.** Read a single value with `GetValue<T>()`, such as `result?.GetValue<int>()`, or call `ToString()` for its text. When an expression gives `null`, you get a C# `null`.
-- **A failed expression throws a `JsonExpressionException`.** See [Errors](errors.md).
+If an expression fails, they throw a [`JsonExpressionException`](errors.md).
+
+Create one evaluator and reuse it. It is thread-safe. Don't change the document or the variables while it runs.
 
 ## Options
-
-`JsonExpressionEvaluatorOptions` sets two limits for each call, whether you pass a document or one string:
-
-| Option | Default | What it limits |
-|---|---|---|
-| `DocumentTimeout` | 30 seconds | The time for the whole call. At most about 49 days, or `Timeout.InfiniteTimeSpan` for no limit |
-| `MaxOutputLength` | 16,777,216 characters | The text that all expressions produce together. The document's own text does not count |
-
-A language can have limits of its own for each expression: see [JavaScript's limits](javascript/options.md#limits).
-
-## Cancellation
-
-Pass your cancellation token as the last argument:
 
 ```csharp
 JsonExpressionEvaluatorOptions options = new()
@@ -35,14 +27,17 @@ JsonExpressionEvaluatorOptions options = new()
     DocumentTimeout = TimeSpan.FromSeconds(5),
 };
 JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(), options);
-
-JsonNode? result = evaluator.EvaluateJson(json, expressionContext, cancellationToken);
 ```
 
-A cancelled token throws an `OperationCanceledException`.
+| Option | Default | What it limits |
+|---|---|---|
+| `DocumentTimeout` | 30 seconds | The time of one evaluation |
+| `MaxOutputLength` | 16,777,216 characters | The length of all results of one evaluation together |
 
-## Using one evaluator from several threads
+The limits for a single expression are options of the language: [JavaScript](javascript/options.md), [C#](csharp/options.md).
 
-Create one evaluator and reuse it. You can share it, and its language, between threads.
+## Cancellation
 
-The document and the context data are read without being copied, so don't change them while an evaluation is running. Don't cache results by `ExpressionContext` instance either, because the data inside it can change later.
+Each method takes a `CancellationToken` as its last argument.
+
+A C# expression can't be stopped while it runs. The timeout and the token take effect when it ends.
