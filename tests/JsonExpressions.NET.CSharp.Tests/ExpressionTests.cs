@@ -166,6 +166,7 @@ public sealed class ExpressionTests
     [Theory]
     [InlineData("3 / 2", "1")]
     [InlineData("JsonSerializer.Serialize(1)", "\"1\"")]
+    [InlineData("JsonDocument.Parse(\"[1, 2]\").RootElement.GetArrayLength()", "2")]
     [InlineData("Regex.Replace(\"a1b2\", \"[0-9]\", \"\")", "\"ab\"")]
     [InlineData("new StringBuilder(\"a\").Append('b').ToString()", "\"ab\"")]
     [InlineData("new JsonArray(1, \"a\")", "[1,\"a\"]")]
