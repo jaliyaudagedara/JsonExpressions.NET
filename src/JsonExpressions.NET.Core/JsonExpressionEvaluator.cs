@@ -149,7 +149,7 @@ public class JsonExpressionEvaluator
             if (openMarkerStart >= 0)
             {
                 throw asWritten.CreateException(
-                    DescribeMarkerWithoutEnd(json.AsSpan(openMarkerStart), exception),
+                    DescribeMarkerWithoutEnd(json.AsSpan(openMarkerStart)),
                     openMarkerStart,
                     exception);
             }
@@ -201,18 +201,18 @@ public class JsonExpressionEvaluator
         }
     }
 
-    private string DescribeMarkerWithoutEnd(ReadOnlySpan<char> textFromMarker, JsonException notJson)
+    private string DescribeMarkerWithoutEnd(ReadOnlySpan<char> textFromMarker)
     {
         int end = textFromMarker.IndexOf(StringValueParser.MarkerEnd, StringComparison.Ordinal);
         ReadOnlySpan<char> code = end < 0 ? [] : textFromMarker[..end];
         int firstQuote = code.IndexOf('"');
         string hint = firstQuote > 0 && code[firstQuote - 1] == '\\'
-            ? " In that code, write a quote as \", not as \\\"."
+            ? " Write a quote as \", not as \\\"."
             : string.Empty;
 
-        return $"The text cannot be read as JSON: {notJson.Message} So the code in its markers is read as it is written, "
-            + $"and the '{_language.Name}' language finds no '{StringValueParser.MarkerEnd}' that ends this marker, or "
-            + $"cannot read its code.{hint}";
+        return $"The '{_language.Name}' language finds no '{StringValueParser.MarkerEnd}' that ends this marker. Check its "
+            + $"code for a brace or quote that is not closed.{hint} The text is not valid JSON, so its code is read as "
+            + "it is written: see the inner exception.";
     }
 
     private JsonNode? EvaluateDocument(

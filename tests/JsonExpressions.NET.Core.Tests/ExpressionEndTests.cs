@@ -8,8 +8,8 @@ namespace JsonExpressions.NET.Core.Tests;
 public sealed class ExpressionEndTests
 {
     private const string NotClosed =
-        "The value at '$' has invalid expression syntax. The '${{' marker at index 0 is not closed with '}}'. A '}}' "
-        + "in a text or a comment does not count.";
+        "The value at '$' has invalid expression syntax. The '${{' marker at index 0 has no '}}' that ends it. Check its "
+        + "code for a brace or quote that is not closed: a '}}' inside { }, in a text or in a comment does not count.";
 
     [Theory]
     [InlineData("${{ a // note }}", "<a // note>")]

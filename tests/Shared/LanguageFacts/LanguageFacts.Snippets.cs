@@ -35,8 +35,9 @@ public abstract partial class LanguageFacts<TLibrary>
         Assert.Equal(expectedPath, exception.Path);
         Assert.Null(exception.Language);
         Assert.Equal(
-            $"The value at '{expectedPath}' has invalid expression syntax. The '${{{{' marker at index 0 is not closed "
-            + "with '}}'. A '}}' in a text or a comment does not count.",
+            $"The value at '{expectedPath}' has invalid expression syntax. The '${{{{' marker at index 0 has no "
+            + "'}}' that ends it. Check its code for a brace or quote that is not closed: a '}}' inside { }, in a text "
+            + "or in a comment does not count.",
             exception.Message);
     }
 

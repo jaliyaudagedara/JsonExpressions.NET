@@ -10,8 +10,8 @@ namespace JsonExpressions.NET.Core.Tests;
 public sealed class MarkersAsWrittenTests
 {
     private const string NoEnd =
-        " So the code in its markers is read as it is written, and the 'Fake' language finds no '}}' that ends this "
-        + "marker, or cannot read its code.";
+        "The 'Fake' language finds no '}}' that ends this marker. Check its code for a brace or quote that is not "
+        + "closed. The text is not valid JSON, so its code is read as it is written: see the inner exception.";
 
     [Theory]
     [InlineData("\n")]
@@ -253,7 +253,7 @@ public sealed class MarkersAsWrittenTests
         JsonException exception = EvaluateExpectingJsonException(json);
 
         Assert.Equal(
-            $"The text cannot be read as JSON: {notJson.Message}{NoEnd} LineNumber: {expectedLineNumber} | BytePositionInLine: {expectedBytePositionInLine}.",
+            $"{NoEnd} LineNumber: {expectedLineNumber} | BytePositionInLine: {expectedBytePositionInLine}.",
             exception.Message);
         Assert.Equal(expectedLineNumber, exception.LineNumber);
         Assert.Equal(expectedBytePositionInLine, exception.BytePositionInLine);
@@ -275,7 +275,7 @@ public sealed class MarkersAsWrittenTests
         Assert.Equal(
             hasQuoteOfJson,
             exception.Message.Contains(
-                " In that code, write a quote as \", not as \\\". LineNumber: 0 | BytePositionInLine: 2.",
+                " Write a quote as \", not as \\\".",
                 StringComparison.Ordinal));
     }
 
@@ -336,7 +336,6 @@ public sealed class MarkersAsWrittenTests
 
         JsonException exception = Assert.ThrowsAny<JsonException>(() => TestEvaluator.EvaluateJson(json, language));
 
-        Assert.StartsWith("The text cannot be read as JSON: ", exception.Message, StringComparison.Ordinal);
         Assert.Contains(" finds no '}}' that ends this marker", exception.Message, StringComparison.Ordinal);
         Assert.InRange(language.CodeLengths.Sum(length => (long)length), 0, 2L * json.Length);
     }
