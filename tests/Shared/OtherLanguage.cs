@@ -13,4 +13,9 @@ internal sealed class OtherLanguage : IExpressionLanguage
     {
         return JsonValue.Create(expression);
     }
+
+    public void Validate(string expression, IReadOnlySet<string> variableNames, CancellationToken cancellationToken)
+    {
+        // Every text is an expression of this language.
+    }
 }

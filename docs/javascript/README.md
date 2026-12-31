@@ -91,6 +91,7 @@ The [exception](../errors.md) has the cause as its inner exception:
 |---|---|
 | `JavaScriptException` of Jint | The expression threw an error, or is not valid JavaScript |
 | `PromiseRejectedException` of Jint | The expression gave a `Promise` that was rejected |
+| `ParseErrorException` of Acornima, the parser of Jint | The expression is not valid JavaScript, when you [validate](../evaluating.md#validating) it |
 | `InvalidOperationException` | Its result can't be JSON, such as a function without `()` |
 
 If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The line is counted from 1, in the expression, and the column from 0.

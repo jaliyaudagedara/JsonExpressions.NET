@@ -119,6 +119,23 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         }
     }
 
+    /// <inheritdoc/>
+    void IExpressionLanguage.Validate(
+        string expression,
+        IReadOnlySet<string> variableNames,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        ArgumentNullException.ThrowIfNull(variableNames);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Only the options of the engine say whether it is strict.
+        Options engineOptions = new();
+        _configuration.Apply(engineOptions, new OperationDeadlineConstraint());
+        _code.CheckVariableNames(variableNames);
+        ExpressionParser.Parse(expression, engineOptions.Strict);
+    }
+
     // A token ends the wait: with a timeout, Jint reports a promise that never settles as a rejected one.
     private JsValue Settle(JsValue value, long startTimestamp, CancellationToken cancellationToken)
     {

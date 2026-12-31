@@ -1,10 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Evaluates the <c>${{ }}</c> expressions in JSON. It is thread-safe: create one and reuse it.
+/// Evaluates or validates the <c>${{ }}</c> expressions in JSON. It is thread-safe: create one and reuse it.
 /// </summary>
 /// <remarks>
 /// A string that is one marker gets the result of the expression, with its type. With text around a marker, the
@@ -163,6 +164,113 @@ public class JsonExpressionEvaluator
         return EvaluateNode(JsonValue.Create(value), context, cancellationToken);
     }
 
+    /// <summary>
+    /// Finds the mistakes in the expressions of a node, without running them.
+    /// </summary>
+    /// <param name="node">The document. For JSON text, use <see cref="ValidateJson"/>.</param>
+    /// <param name="variableNames">The names of the variables that the expressions can read.</param>
+    /// <param name="cancellationToken">Cancels the validation.</param>
+    /// <returns>
+    /// At most one mistake for each expression, in the order of the document. An empty list means that no mistake was
+    /// found, not that every expression will work.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="variableNames"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// A name in <paramref name="variableNames"/> is not valid, or an object has the same property name twice.
+    /// </exception>
+    /// <exception cref="JsonException">
+    /// The document is nested more than 64 levels deep, or has a value that can't be read as JSON.
+    /// </exception>
+    /// <exception cref="JsonExpressionException">The validation took longer than the time limit.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public IReadOnlyList<JsonExpressionError> ValidateNode(
+        JsonNode? node,
+        IEnumerable<string> variableNames,
+        CancellationToken cancellationToken = default)
+    {
+        return ValidateDocument(node, typedStrings: null, ToSet(variableNames), cancellationToken);
+    }
+
+    /// <summary>
+    /// Finds the mistakes in the expressions of JSON text, without running them.
+    /// </summary>
+    /// <param name="json">
+    /// The document. For one string that is not JSON text, use <see cref="ValidateString"/>.
+    /// </param>
+    /// <param name="variableNames">The names of the variables that the expressions can read.</param>
+    /// <param name="cancellationToken">Cancels the validation.</param>
+    /// <returns>
+    /// At most one mistake for each expression, in the order of the document. An empty list means that no mistake was
+    /// found, not that every expression will work.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="json"/> or <paramref name="variableNames"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">A name in <paramref name="variableNames"/> is not valid.</exception>
+    /// <exception cref="JsonException">
+    /// The text around the code of the markers is not valid JSON, has the same property name twice, or is nested more
+    /// than 64 levels deep.
+    /// </exception>
+    /// <exception cref="JsonExpressionException">The validation took longer than the time limit.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public IReadOnlyList<JsonExpressionError> ValidateJson(
+        string json,
+        IEnumerable<string> variableNames,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        HashSet<string> names = ToSet(variableNames);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        (JsonNode? document, TypedStrings? typedStrings) = ParseDocument(json);
+
+        return ValidateDocument(document, typedStrings, names, cancellationToken);
+    }
+
+    /// <summary>
+    /// Finds the mistakes in the expressions of one string, without running them.
+    /// </summary>
+    /// <param name="value">The string. It is not read as JSON.</param>
+    /// <param name="variableNames">The names of the variables that the expressions can read.</param>
+    /// <param name="cancellationToken">Cancels the validation.</param>
+    /// <returns>
+    /// At most one mistake for each expression, in the order of the document. An empty list means that no mistake was
+    /// found, not that every expression will work.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="value"/> or <paramref name="variableNames"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">A name in <paramref name="variableNames"/> is not valid.</exception>
+    /// <exception cref="JsonExpressionException">The validation took longer than the time limit.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public IReadOnlyList<JsonExpressionError> ValidateString(
+        string value,
+        IEnumerable<string> variableNames,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return ValidateNode(JsonValue.Create(value), variableNames, cancellationToken);
+    }
+
+    private static HashSet<string> ToSet(IEnumerable<string> variableNames)
+    {
+        ArgumentNullException.ThrowIfNull(variableNames);
+
+        HashSet<string> names = new(StringComparer.Ordinal);
+        foreach (string? name in variableNames)
+        {
+            if (name is null || !ExpressionContext.IsValidName(name))
+            {
+                throw new ArgumentException(LanguageMessages.NameNotValid(name), nameof(variableNames));
+            }
+
+            names.Add(name);
+        }
+
+        return names;
+    }
+
     // The strings as typed are only there when the text is valid JSON.
     private (JsonNode? Document, TypedStrings? TypedStrings) ParseDocument(string json)
     {
@@ -231,6 +339,26 @@ public class JsonExpressionEvaluator
             timeoutSource.Token);
 
         return evaluation.Walk(document);
+    }
+
+    private IReadOnlyList<JsonExpressionError> ValidateDocument(
+        JsonNode? document,
+        TypedStrings? typedStrings,
+        IReadOnlySet<string> variableNames,
+        CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource timeoutSource = StartTimeout(cancellationToken);
+        DocumentValidation validation = new(
+            _language,
+            _documentTimeout,
+            _timeProvider,
+            typedStrings,
+            variableNames,
+            cancellationToken,
+            timeoutSource.Token);
+        validation.Walk(document);
+
+        return validation.Errors;
     }
 
     private CancellationTokenSource StartTimeout(CancellationToken cancellationToken)

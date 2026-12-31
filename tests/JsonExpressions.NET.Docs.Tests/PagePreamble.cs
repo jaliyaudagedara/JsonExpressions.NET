@@ -21,9 +21,9 @@ public abstract class PagePreamble
     public ExpressionContext expressionContext = null!;
     public JsonExpressionEvaluator evaluator = null!;
     public JsonNode? result;
+    public string json = "{}";
 
     // The check has no value for these, so a block that uses them is compiled, but can't run.
-    public string json = null!;
     public string documentJson = null!;
     public string[] args = null!;
     public HttpClient httpClient = null!;

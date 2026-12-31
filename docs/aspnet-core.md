@@ -154,4 +154,4 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
 
-The first request with a C# expression also compiles it, so it is slow. To do that at startup, evaluate your document once with example data.
+The first request with a C# expression also compiles it, so it is slow. To do that at startup, [validate](evaluating.md#validating) your document once.

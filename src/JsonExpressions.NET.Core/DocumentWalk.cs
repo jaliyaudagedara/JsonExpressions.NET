@@ -199,7 +199,7 @@ internal abstract class DocumentWalk
     private JsonExpressionException CreateTimeoutException(string expression)
     {
         string path = Path.ToString();
-        string message = $"The document did not finish evaluating within {_timeout}.";
+        string message = $"The document did not finish within {_timeout}.";
 
         return new JsonExpressionException(
             $"{message} It stopped at the '{Language.Name}' expression at '{path}'.",
