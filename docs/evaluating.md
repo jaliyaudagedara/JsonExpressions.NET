@@ -79,4 +79,4 @@ The limits for a single expression are options of the language: [JavaScript](jav
 
 Each method takes a `CancellationToken` as its last argument.
 
-A C# expression can't be stopped while it compiles or runs. The timeout and the token take effect when it ends.
+A C# expression can't be stopped while it runs. The timeout and the token take effect when it ends. Compiling a very complex expression can also take longer than the timeout.

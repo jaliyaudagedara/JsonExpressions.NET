@@ -24,7 +24,11 @@ internal static class ObjectMembers
     /// <summary>
     /// Gives an error when some text uses a method of the generated class, or <see langword="null"/>.
     /// </summary>
-    public static CompileError? FindUse(SemanticModel model, FrozenSet<string> identifiers, SyntaxNode text)
+    public static CompileError? FindUse(
+        SemanticModel model,
+        FrozenSet<string> identifiers,
+        SyntaxNode text,
+        CancellationToken cancellationToken = default)
     {
         IdentifierNameSyntax? use = NameFinder
             .FindMethodUses(
@@ -32,7 +36,8 @@ internal static class ObjectMembers
                 identifiers,
                 text,
                 Names,
-                method => method.ContainingType.SpecialType == SpecialType.System_Object)
+                method => method.ContainingType.SpecialType == SpecialType.System_Object,
+                cancellationToken)
             .FirstOrDefault();
 
         // C# accepts such a call. The message is the one it has for a name that does not exist.

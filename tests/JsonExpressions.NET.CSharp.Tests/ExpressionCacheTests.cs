@@ -259,6 +259,15 @@ public sealed class ExpressionCacheTests
         }
     }
 
+    [Fact]
+    public void Compile_TokenCancelled_StopsRoslyn()
+    {
+        ParsedExpression expression = ParsedExpression.ParseMethodBody("1 + 1");
+
+        Assert.Throws<OperationCanceledException>(
+            () => ExpressionCompiler.Compile(expression, [], CompiledCode.Empty, new CancellationToken(true)));
+    }
+
     // The runtime's own compiler also uses more stack for longer code, and would overflow the caller's.
     [Fact]
     public void Run_FirstTime_CompilesNothingOnTheCallersThread()
@@ -272,7 +281,8 @@ public sealed class ExpressionCacheTests
             CompiledExpression expression = ExpressionCompiler.Compile(
                 ParsedExpression.ParseMethodBody($"new[] {{ {number} }}.Sum(n => n + {number})"),
                 [],
-                CompiledCode.Empty);
+                CompiledCode.Empty,
+                TestToken);
             long count = JitInfo.GetCompiledMethodCount(currentThread: true);
             expression.Run([], []);
 

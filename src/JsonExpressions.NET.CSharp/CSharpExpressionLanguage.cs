@@ -162,7 +162,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
 
         return _compiledExpressions.GetOrAdd(
             new ExpressionKey(text, string.Join(',', variableNames)),
-            _ => Compile(expression, variableNames),
+            _ => Compile(expression, variableNames, cancellationToken),
             cancellationToken);
     }
 
@@ -181,11 +181,14 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         return compiled;
     }
 
-    private CompiledExpression Compile(ParsedExpression expression, List<string> variableNames)
+    private CompiledExpression Compile(
+        ParsedExpression expression,
+        List<string> variableNames,
+        CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _compileCount);
 
-        return ExpressionCompiler.Compile(expression, variableNames, _code);
+        return ExpressionCompiler.Compile(expression, variableNames, _code, cancellationToken);
     }
 
     private JsonNode? Run(CompiledExpression expression, ExpressionContext context, CancellationToken cancellationToken)
