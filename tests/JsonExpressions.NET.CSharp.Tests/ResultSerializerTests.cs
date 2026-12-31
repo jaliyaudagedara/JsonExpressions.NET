@@ -46,6 +46,9 @@ public sealed class ResultSerializerTests
         ["Guid"] = (new Guid("0f8fad5b-d9cb-469f-a165-70867728950e"), "\"0f8fad5b-d9cb-469f-a165-70867728950e\""),
         ["enum"] = (DayOfWeek.Monday, "1"),
         ["bytes"] = (new byte[] { 1, 2, 3 }, "\"AQID\""),
+        ["sbytes"] = (new sbyte[] { -1, 2 }, "[-1,2]"),
+        ["byte enums"] = (new[] { Level.Low, Level.High }, "[0,1]"),
+        ["byte enums with a converter"] = (new[] { Status.Draft, Status.Paid }, "[\"Draft\",\"Paid\"]"),
         ["JsonNode"] = (JsonNode.Parse("[1.0]"), "[1.0]"),
         ["class"] = (
             new Order
@@ -515,6 +518,19 @@ public sealed class ResultSerializerTests
     private static string SerializeExpectingFailure(object? value, int? maxLength = null)
     {
         return Assert.Throws<InvalidOperationException>(() => Serialize(value, maxLength)).Message;
+    }
+
+    public enum Level : byte
+    {
+        Low,
+        High,
+    }
+
+    [JsonConverter(typeof(JsonStringEnumConverter<Status>))]
+    public enum Status : byte
+    {
+        Draft,
+        Paid,
     }
 
     public sealed class Order

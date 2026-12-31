@@ -77,7 +77,8 @@ internal sealed class ResultWriter
                 WriteText(character.ToString());
                 break;
 
-            case byte[] bytes:
+            // For .NET, an sbyte[] and an array of an enum based on byte are also a byte[].
+            case byte[] bytes when value.GetType() == typeof(byte[]):
                 _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
                 _jsonWriter.WriteBase64StringValue(bytes);
                 break;
