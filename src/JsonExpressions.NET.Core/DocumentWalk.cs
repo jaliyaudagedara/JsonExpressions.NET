@@ -98,12 +98,12 @@ internal abstract class DocumentWalk
         {
             output = run(_deadline.Token);
         }
-        catch (OperationCanceledException exception) when (_deadline.CallerToken.IsCancellationRequested)
+        catch (Exception exception) when (_deadline.CallerToken.IsCancellationRequested)
         {
-            // The language saw the linked timeout token, whose source is disposed once the walk ends.
-            throw new OperationCanceledException(exception.Message, exception, _deadline.CallerToken);
+            // With the token of the caller: the language has another one, whose source is disposed once the walk ends.
+            throw new OperationCanceledException("The expression was cancelled.", exception, _deadline.CallerToken);
         }
-        catch (OperationCanceledException) when (_deadline.Token.IsCancellationRequested)
+        catch (Exception) when (_deadline.IsPassed)
         {
             throw CreateTimeoutException(expression);
         }

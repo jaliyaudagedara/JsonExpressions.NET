@@ -38,7 +38,7 @@ internal static class ExpressionEnd
                     case TokenKind.EOF:
                         return -1;
 
-                    // JSON reads \b as a backspace, which nobody types there: the code is then read as it was typed.
+                    // JSON reads \b as a backspace, which nobody types there: the code is then read as it is written.
                     case TokenKind.RegExpLiteral when code.AsSpan(token.Start..token.End).Contains('\b'):
                         return -1;
                     case TokenKind.RegExpLiteral when slashAfterRegex < 0:

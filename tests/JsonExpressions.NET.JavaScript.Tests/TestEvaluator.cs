@@ -88,7 +88,7 @@ internal static class TestEvaluator
     }
 
     /// <summary>
-    /// Builds a language with a function, a library or a using that JavaScript cannot use, and gives the cause.
+    /// Builds a language with a function or a library that JavaScript cannot use, and gives the cause.
     /// </summary>
     public static Exception BuildExpectingRefused(
         TestCode code,

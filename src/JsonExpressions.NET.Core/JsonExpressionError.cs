@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace JsonExpressions.NET;
 
 /// <summary>
@@ -7,7 +9,7 @@ public sealed class JsonExpressionError
 {
     internal JsonExpressionError(JsonExpressionException exception)
     {
-        Message = exception.Message;
+        Message = exception.InnerException?.Message ?? exception.Message;
         Path = exception.Path;
         Expression = exception.Expression;
         Language = exception.Language;
@@ -15,7 +17,7 @@ public sealed class JsonExpressionError
     }
 
     /// <summary>
-    /// Gets the message. <see cref="Exception"/> has the cause.
+    /// Gets what is wrong: the message of the language, or why the marker can't be read.
     /// </summary>
     public string Message { get; }
 
@@ -35,7 +37,9 @@ public sealed class JsonExpressionError
     public string? Language { get; }
 
     /// <summary>
-    /// Gets what the language threw, or <see langword="null"/> if a marker is not closed or is empty.
+    /// Gets what the language threw, or <see langword="null"/> if a marker is not closed or is empty. It is not
+    /// written to JSON.
     /// </summary>
+    [JsonIgnore]
     public Exception? Exception { get; }
 }

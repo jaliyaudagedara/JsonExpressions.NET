@@ -1,5 +1,9 @@
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jint;
+using Jint.Constraints;
+using JsonExpressions.NET.JavaScript.Engines;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
 
@@ -74,11 +78,25 @@ public sealed class LanguageOptionsTests
         JavaScriptExpressionLanguageOptions options = new();
 
         Assert.Equal(TimeSpan.FromSeconds(2), options.ExpressionTimeout);
-        Assert.Equal(100_000, options.MaxStatements);
+        Assert.Equal(1_000_000, options.MaxStatements);
         Assert.Equal(32L * 1024 * 1024, options.MaxMemoryBytes);
         Assert.Equal(256, options.MaxRecursionDepth);
         Assert.Equal(4 * 1024 * 1024, options.MaxResultLength);
         Assert.Null(options.ConfigureEngine);
+    }
+
+    // Each call of the function that compares counts as a statement.
+    [Fact]
+    public void Evaluate_SortOf5000ItemsWithTheDefaults_Succeeds()
+    {
+        Random random = new(1);
+        int[] prices = [.. Enumerable.Range(0, 5_000).Select(_ => random.Next())];
+
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ prices.sort((a, b) => a - b) }}",
+            context: new ExpressionContext().WithNode("prices", JsonSerializer.SerializeToNode(prices)));
+
+        Assert.Equal(prices.Order(), result!.AsArray().Select(price => price!.GetValue<int>()));
     }
 
     // Each new value would fail the expression, or change its result.
@@ -185,12 +203,16 @@ public sealed class LanguageOptionsTests
         Assert.Equal("function", result?.GetValue<string>());
     }
 
+    // Not through an expression, because a machine can have the same time zone and culture.
     [Fact]
-    public void Evaluate_DefaultTimeZone_IsUtc()
+    public void CreateOptions_Defaults_AreUtcAndTheInvariantCulture()
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}");
+        EngineConfiguration configuration = new(new JavaScriptExpressionLanguageOptions(), TimeSpan.FromMinutes(1));
 
-        Assert.Equal("2026-01-02T00:00:00.000Z", result?.GetValue<string>());
+        Options engineOptions = configuration.CreateOptions(new OperationDeadlineConstraint());
+
+        Assert.Same(TimeZoneInfo.Utc, engineOptions.TimeZone);
+        Assert.Same(CultureInfo.InvariantCulture, engineOptions.Culture);
     }
 
     [Fact]
@@ -205,15 +227,6 @@ public sealed class LanguageOptionsTests
         JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(2026, 0, 2).toISOString() }}", options);
 
         Assert.Equal("2026-01-01T19:00:00.000Z", result?.GetValue<string>());
-    }
-
-    [Fact]
-    public void Evaluate_DefaultCulture_IsInvariant()
-    {
-        // Day and month order and the AM/PM casing differ from common host cultures such as en-NZ and en-GB.
-        JsonNode? result = TestEvaluator.EvaluateString("${{ new Date(Date.UTC(2026,0,2,13,4,5)).toLocaleString() }}");
-
-        Assert.Equal("1/2/2026, 1:04:05 PM", result?.GetValue<string>());
     }
 
     private static string FormatSku(string sku)

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace JsonExpressions.NET.Tests;
 
 public abstract partial class LanguageFacts<TLibrary>
@@ -102,9 +105,27 @@ public abstract partial class LanguageFacts<TLibrary>
         Assert.ThrowsAny<OperationCanceledException>(() => evaluator.ValidateString("${{ 1 }}", [], cancelled));
     }
 
+    [Fact]
+    public void ValidateString_ErrorWrittenAsJson_HasTheReasonAndNotTheException()
+    {
+        IReadOnlyList<JsonExpressionError> errors = Validate("(order.id", ShopNames);
+        JsonArray expected =
+        [
+            new JsonObject
+            {
+                ["Message"] = errors[0].Exception?.Message,
+                ["Path"] = "$",
+                ["Expression"] = "(order.id",
+                ["Language"] = DisplayName,
+            },
+        ];
+
+        Assert.Equal(expected.ToJsonString(), JsonSerializer.Serialize(errors));
+    }
+
     private static void AssertSameError(JsonExpressionException expected, JsonExpressionError actual)
     {
-        Assert.Equal(expected.Message, actual.Message);
+        Assert.Equal(expected.InnerException?.Message, actual.Message);
         Assert.Equal(expected.Path, actual.Path);
         Assert.Equal(expected.Expression, actual.Expression);
         Assert.Equal(expected.Language, actual.Language);

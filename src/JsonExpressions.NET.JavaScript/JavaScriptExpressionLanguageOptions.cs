@@ -18,10 +18,11 @@ public sealed class JavaScriptExpressionLanguageOptions
     public TimeSpan ExpressionTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets how many statements an expression may run. The default is 100,000. One that runs more fails with a
+    /// Gets or sets how many statements an expression may run. The default is 1,000,000. Each call of a function counts
+    /// too, also in <c>map</c> and <c>sort</c>. One that runs more fails with a
     /// <see cref="Jint.Runtime.StatementsCountOverflowException"/>.
     /// </summary>
-    public int MaxStatements { get; set; } = 100_000;
+    public int MaxStatements { get; set; } = 1_000_000;
 
     /// <summary>
     /// Gets or sets how many bytes of memory an expression may use, approximately. The default is 32 MiB. One that uses

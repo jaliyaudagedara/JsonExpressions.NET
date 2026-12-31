@@ -296,7 +296,8 @@ public sealed partial class JsonExpressionValue :
         {
             (JsonValueKind.Number, JsonValueKind.Number) =>
                 left.ExactNumber.CompareTo(right.ExactNumber),
-            (JsonValueKind.String, JsonValueKind.String) => string.CompareOrdinal(left.Text, right.Text),
+            (JsonValueKind.String, JsonValueKind.String) =>
+                StringComparer.InvariantCulture.Compare(left.Text, right.Text),
             (JsonValueKind.True or JsonValueKind.False, JsonValueKind.True or JsonValueKind.False) =>
                 left.Boolean.CompareTo(right.Boolean),
             _ => throw new InvalidOperationException(

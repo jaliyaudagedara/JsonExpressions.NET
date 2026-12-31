@@ -6,7 +6,6 @@ using JsonExpressions.NET.CSharp.Expressions;
 using JsonExpressions.NET.CSharp.Functions;
 using JsonExpressions.NET.CSharp.Parsing;
 using JsonExpressions.NET.CSharp.Values;
-using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp;
 
@@ -114,17 +113,10 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(context);
 
-        try
-        {
-            CompiledExpression compiled = GetCompiled(expression, context.Variables.ContainsKey, cancellationToken);
+        CompiledExpression compiled = GetCompiled(expression, context.Variables.ContainsKey, cancellationToken);
 
-            // A running expression cannot be stopped. Writing its result asks the token again.
-            return Run(compiled, context, cancellationToken);
-        }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
-        {
-            throw new OperationCanceledException(LanguageMessages.ExpressionCancelled, cancellationToken);
-        }
+        // A running expression cannot be stopped. Writing its result asks the token again.
+        return Run(compiled, context, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -136,14 +128,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(variableNames);
 
-        try
-        {
-            GetCompiled(expression, variableNames.Contains, cancellationToken);
-        }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
-        {
-            throw new OperationCanceledException(LanguageMessages.ExpressionCancelled, cancellationToken);
-        }
+        GetCompiled(expression, variableNames.Contains, cancellationToken);
     }
 
     /// <exception cref="ArgumentException">A variable has the name of a function or a library.</exception>
