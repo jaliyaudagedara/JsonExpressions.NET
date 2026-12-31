@@ -134,7 +134,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         {
             return value.UnwrapIfPromise(timeoutSource.Token);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (timeoutSource.IsCancellationRequested)
         {
             throw new TimeoutException($"The Promise did not settle within {_configuration.ExpressionTimeout}.");
         }
