@@ -19,7 +19,14 @@ public sealed class UnloadTests
     [InlineData("new {{ order.id, number = {0} }}")]
     [InlineData("order.items.GroupBy(item => item.sku).Select(group => new {{ group.Key, number = {0} }})")]
     [InlineData("KeyValuePair.Create(\"a\", new {{ number = {0} }})")]
+    [InlineData("new[] {{ new {{ number = {0} }} }}.ToList()")]
+    [InlineData("new[] {{ new {{ number = {0} }} }}.ToDictionary(item => item.number)")]
+    [InlineData("new[] {{ new {{ number = {0} }} }}.ToLookup(item => item.number)")]
+    [InlineData("new[] {{ new {{ number = {0} }} }}.GroupBy(item => item.number).First()")]
     [InlineData("new holder {{ Value = new {{ number = {0} }} }}")]
+    [InlineData("new holder {{ Value = new[] {{ new {{ number = {0} }} }}.ToList() }}")]
+    [InlineData("new holder {{ Value = new[] {{ new {{ number = {0} }} }}.ToDictionary(item => item.number) }}")]
+    [InlineData("new holder {{ Value = new[] {{ new[] {{ new {{ number = {0} }} }}.ToList() }} }}")]
     [InlineData("order.items.Select(item => item.price > 5 ? item.price : throw new FormatException(\"{0}\"))")]
     [InlineData("order.items.Select(f).Select(read => read() + {0})")]
     public void Evaluate_ManyOtherExpressionsLater_UnloadsTheFirstOnes(string format)
@@ -82,6 +89,29 @@ public sealed class UnloadTests
                 new WeakReference(owner),
                 TrackContext(language.FunctionsAssembly),
                 TrackContext(Compile(language, expression)),
+            ];
+        }
+    }
+
+    [Fact]
+    public void Evaluate_FunctionThatGivesAnAnonymousType_IsReleasedWithItsLanguage()
+    {
+        List<WeakReference> references = EvaluateFunction();
+
+        Assert.Equal(0, GarbageCollection.CountAlive(references));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static List<WeakReference> EvaluateFunction()
+        {
+            CSharpExpressionLanguage language = new TestCode()
+                .WithFunctions("create", "object () => new { number = 1 }")
+                .BuildLanguage();
+
+            Assert.Equal("{\"number\":1}", Evaluate(language, "create()"));
+
+            return
+            [
+                TrackContext(language.FunctionsAssembly),
             ];
         }
     }

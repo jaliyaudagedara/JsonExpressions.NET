@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using JsonExpressions.NET.CSharp.Compiling;
 
 namespace JsonExpressions.NET.CSharp.Values;
 
@@ -18,8 +19,13 @@ namespace JsonExpressions.NET.CSharp.Values;
 /// writes it, except for values that JSON cannot show, such as a function, which are refused.
 /// </para>
 /// <para>
-/// An anonymous type of an expression is written with reflection and never given to System.Text.Json, which keeps every
-/// type it has seen. The assembly of the expression could then never be unloaded.
+/// An anonymous type of an expression is written with reflection, also in a collection or a
+/// <see cref="KeyValuePair{TKey, TValue}"/>. System.Text.Json keeps every type it has seen, and the assembly of the
+/// expression could then never be unloaded.
+/// </para>
+/// <para>
+/// Any other generic class that holds an anonymous type is given to System.Text.Json, because only that follows the
+/// attributes of the class. The assembly of the expression then stays loaded.
 /// </para>
 /// </remarks>
 internal sealed class ResultWriter
@@ -70,6 +76,7 @@ internal sealed class ResultWriter
             case char character:
                 WriteText(character.ToString());
                 break;
+
             case byte[] bytes:
                 _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
                 _jsonWriter.WriteBase64StringValue(bytes);
@@ -100,7 +107,8 @@ internal sealed class ResultWriter
     /// </summary>
     public void WriteInsideClass(object value)
     {
-        if (value is IEnumerable and not (string or JsonExpressionValue or JsonNode) && !value.GetType().IsCollectible)
+        if (value is IEnumerable and not (string or JsonExpressionValue or JsonNode)
+            && !HoldsTypeMadeByExpression(value.GetType()))
         {
             WriteOther(value);
         }
@@ -215,7 +223,7 @@ internal sealed class ResultWriter
         Type type = value.GetType();
         ThrowIfNotJson(value, type);
 
-        if (type.IsCollectible || IsGeneric(type, typeof(KeyValuePair<,>)))
+        if (IsMadeByExpression(type) || IsGeneric(type, typeof(KeyValuePair<,>)))
         {
             WriteProperties(value, type);
         }
@@ -288,7 +296,7 @@ internal sealed class ResultWriter
             JsonExpressionValue { Node: JsonValue } data => data.ToString(),
             Enum => key.ToString()!,
             JsonExpressionValue or IEnumerable => throw CreateKeyException(),
-            _ when type.IsCollectible => throw CreateKeyException(),
+            _ when IsMadeByExpression(type) => throw CreateKeyException(),
             _ => JsonSerializer.SerializeToNode(key, type, JsonOptions.Write) is JsonValue node
                 ? JsonExpressionValue.FromNode(node)!.ToString()
                 : throw CreateKeyException(),
@@ -299,6 +307,19 @@ internal sealed class ResultWriter
     {
         return new InvalidOperationException(
             "The result holds a dictionary whose keys cannot be property names. Use text or numbers as keys.");
+    }
+
+    // Type.IsCollectible is also true for the types of an app that is a plugin, and for a generic class of the app that
+    // holds an anonymous type.
+    private static bool IsMadeByExpression(Type type)
+    {
+        return AssemblyLoader.HasLoaded(type.Assembly);
+    }
+
+    // For an array, the arguments are those of the type of its items.
+    private static bool HoldsTypeMadeByExpression(Type type)
+    {
+        return IsMadeByExpression(type) || type.GetGenericArguments().Any(HoldsTypeMadeByExpression);
     }
 
     private static bool HasOwnConverter(Type type)

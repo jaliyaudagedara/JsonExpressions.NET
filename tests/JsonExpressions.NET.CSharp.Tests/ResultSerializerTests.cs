@@ -419,6 +419,25 @@ public sealed class ResultSerializerTests
         Assert.Equal("[\"1-2\"]", Serialize(new[] { new Span() }));
     }
 
+    // An expression makes the anonymous types here. Those of this test project are types of the app.
+    [Theory]
+    [InlineData("pages.Create(1)", "{\"items\":[1]}")]
+    [InlineData("pages.Create(new { x = 1 })", "{\"items\":[{\"x\":1}]}")]
+    [InlineData("new { page = pages.Create(new { x = 1 }) }", "{\"page\":{\"items\":[{\"x\":1}]}}")]
+    [InlineData("new holder { Value = pages.Create(new { x = 1 }) }", "{\"Value\":{\"items\":[{\"x\":1}]}}")]
+    [InlineData("pages.CreateLabel(1)", "\"label\"")]
+    [InlineData("pages.CreateLabel(new { x = 1 })", "\"label\"")]
+    [InlineData("new Dictionary<object, int> { [pages.CreateLabel(1)] = 1 }", "{\"label\":1}")]
+    [InlineData("new Dictionary<object, int> { [pages.CreateLabel(new { x = 1 })] = 1 }", "{\"label\":1}")]
+    public void Serialize_GenericAppClassOfAnAnonymousType_FollowsItsAttributes(string expression, string expected)
+    {
+        TestCode code = new TestCode()
+            .WithLibraries("holder", typeof(Holder))
+            .WithLibraries("pages", typeof(Pages));
+
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code));
+    }
+
     [Fact]
     public void Serialize_TokenCancelledDuringSequence_Throws()
     {
@@ -514,6 +533,58 @@ public sealed class ResultSerializerTests
     public sealed class Typed<T>
     {
         public T? Value { get; set; }
+    }
+
+    public static class Pages
+    {
+        public static Page<T> Create<T>(T item)
+        {
+            return new Page<T>
+            {
+                Items = [item],
+            };
+        }
+
+        public static Label<T> CreateLabel<T>(T value)
+        {
+            return new Label<T>
+            {
+                Value = value,
+            };
+        }
+    }
+
+    public sealed class Page<T>
+    {
+        [JsonPropertyName("items")]
+        public List<T> Items { get; init; } = [];
+
+        [JsonIgnore]
+        public string Token => "hidden";
+    }
+
+    [JsonConverter(typeof(LabelConverter))]
+    public sealed class Label<T>
+    {
+        public T? Value { get; init; }
+    }
+
+    public sealed class LabelConverter : JsonConverter<object>
+    {
+        public override bool CanConvert(Type typeToConvert)
+        {
+            return true;
+        }
+
+        public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
+        {
+            writer.WriteStringValue("label");
+        }
     }
 
     public sealed class WithoutTask
