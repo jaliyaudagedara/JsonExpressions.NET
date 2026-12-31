@@ -65,17 +65,19 @@ A misspelt property gives `null`, not an error.
 | `${{ (order.items[0].price * 2).toFixed(2) }}` | `"20.20"`, as text |
 | `${{ order.discount * 2 }}` | `null`, because there is no `discount` |
 
+A rounded price can be a cent off, because JavaScript has no `decimal`: `${{ Math.round(24.70 * 1.15 * 100) / 100 }}` gives `28.4`, not `28.41`. For exact prices, use [C#](../csharp/README.md).
+
 An integer in your data that is larger than 9007199254740991 is a `BigInt`. Calculate with `1n`, not `1`: `${{ order.id + 1n }}` gives `12345678901234567891`.
 
 ## Several statements
 
 With several statements, `return` the value. For an example, see [An expression over several lines](../syntax.md#an-expression-over-several-lines). You can also leave out `return`. The result is then the value of the last statement.
 
-To give an object, write parentheses around it, because JavaScript reads a `{` at the start as a block: `${{ ({ name: customer.name }) }}` gives `{"name":"John Doe"}`.
+To give an object, write parentheses around it, because JavaScript reads a `{` at the start as a block: `${{ ({ name: customer.name }) }}` gives `{"name":"John Doe"}`. The same goes for an arrow function: `item => ({ name: item.name })`.
 
 ## Backslashes
 
-On one line, in code without a `"`, a backslash can be read as one of JSON: `'a\\b'` becomes `'a\b'`. Write such code with double quotes or over several lines. For example, `"${{ "a\\b" }}"` gives `"a\\b"`.
+`/\d+/` and `'\n'` work as you write them. Only `\\` can be read as JSON, on one line without a `"`: `'a\\b'` becomes `'a\b'`. Write such code with double quotes or over several lines. For example, `"${{ "a\\b" }}"` gives `"a\\b"`.
 
 ## Dates
 
@@ -91,7 +93,7 @@ The [exception](../errors.md) has the cause as its inner exception:
 | `PromiseRejectedException` of Jint | The expression gave a `Promise` that was rejected |
 | `InvalidOperationException` | Its result can't be JSON, such as a function without `()` |
 
-If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The column is counted from 0.
+If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The line is counted from 1, in the expression, and the column from 0.
 
 For the exceptions of the limits, see [Options](options.md).
 

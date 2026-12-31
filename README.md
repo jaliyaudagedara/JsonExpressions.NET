@@ -73,6 +73,7 @@ This turns a shop order into an order confirmation.
 ```csharp
 using System.Text.Json.Nodes;
 using JsonExpressions.NET;
+using JsonExpressions.NET.JavaScript; // or JsonExpressions.NET.CSharp
 
 ExpressionContext expressionContext = new ExpressionContext()
     .WithJson("order", """
@@ -99,23 +100,19 @@ ExpressionContext expressionContext = new ExpressionContext()
     })
     .WithNode("isMember", true)
     .WithNode("discountPercentage", 10)
-    .WithString("storeName", "Paper Shop");
+    .WithString("shopName", "Paper Shop");
 ```
 
-`WithJson` takes JSON text, `WithNode` takes a `JsonNode`, number, boolean or date, and `WithString` takes plain text. More in [Context][context].
+`WithJson` takes JSON text, `WithNode` takes a `JsonNode`, number, boolean or `DateTime`, and `WithString` takes plain text. For an object of your app, see [Context][context].
 
 ### JavaScript expressions
 
 ```csharp
-using System.Text.Json.Nodes;
-using JsonExpressions.NET;
-using JsonExpressions.NET.JavaScript;
-
 JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 
 JsonNode? result = evaluator.EvaluateJson("""
     {
-        "greeting": "Hi ${{ customer.name }}, thank you for shopping at ${{ storeName }}",
+        "greeting": "Hi ${{ customer.name }}, thank you for shopping at ${{ shopName }}",
         "freeShipping": "${{ isMember }}",
         "customer": "${{ customer }}",
         "lines": "${{
@@ -166,15 +163,11 @@ This prints:
 ### C# expressions
 
 ```csharp
-using System.Text.Json.Nodes;
-using JsonExpressions.NET;
-using JsonExpressions.NET.CSharp;
-
 JsonExpressionEvaluator evaluator = new(new CSharpExpressionLanguage());
 
 JsonNode? result = evaluator.EvaluateJson("""
     {
-        "greeting": "Hi ${{ customer.name }}, thank you for shopping at ${{ storeName }}",
+        "greeting": "Hi ${{ customer.name }}, thank you for shopping at ${{ shopName }}",
         "freeShipping": "${{ isMember }}",
         "customer": "${{ customer }}",
         "lines": "${{

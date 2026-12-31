@@ -19,6 +19,8 @@ If an expression fails, they throw a [`JsonExpressionException`](errors.md).
 
 Create one evaluator and reuse it. It is thread-safe. Don't change the document or the variables while it runs.
 
+To check a document before you save it, evaluate it with example data.
+
 ## Options
 
 ```csharp
@@ -31,7 +33,7 @@ JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(), opti
 
 | Option | Default | What it limits |
 |---|---|---|
-| `DocumentTimeout` | 30 seconds | The time of one evaluation |
+| `DocumentTimeout` | 30 seconds | The time of one evaluation. In C#, the first one also compiles the expressions |
 | `MaxOutputLength` | 16,777,216 characters | The length of all results of one evaluation together |
 
 The limits for a single expression are options of the language: [JavaScript](javascript/options.md), [C#](csharp/options.md).

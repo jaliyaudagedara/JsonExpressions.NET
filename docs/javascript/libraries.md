@@ -32,7 +32,7 @@ Download the file, such as `moment.min.js`, from the website of the library. Add
 
 ## Which libraries work
 
-The library must be a single UMD or CommonJS file. ES modules, which use `import` and `export`, don't work. A library that needs a browser or Node.js doesn't work either.
+The library must be a single UMD or CommonJS file. ES modules, which use `import` and `export`, don't work. A library that needs a browser or Node.js doesn't work either. End a file of your own with what it gives, such as `module.exports = { net, total };`.
 
 The library runs again in every expression that uses it, also through a function. With Moment, that takes a few milliseconds each time. For one small calculation, write a [function](functions.md) instead.
 

@@ -264,7 +264,7 @@ internal static partial class PageCode
             + error.GetMessage(CultureInfo.InvariantCulture);
     }
 
-    [GeneratedRegex(@"\A(?:[ \t]*(?:using [\w.]+;)?[ \t]*\n)*")]
+    [GeneratedRegex(@"\A(?:[ \t]*(?:using [\w.]+;)?[ \t]*(?://[^\n]*)?\n)*")]
     private static partial Regex LeadingUsingsPattern();
 
     [GeneratedRegex(
