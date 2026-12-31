@@ -63,6 +63,7 @@
     <Project Path="samples/JsonExpressions.NET.Samples.Shared/JsonExpressions.NET.Samples.Shared.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <File Path="src/Directory.Build.props" />
     <Project Path="src/JsonExpressions.NET.Analyzers/JsonExpressions.NET.Analyzers.csproj" />
     <Project Path="src/JsonExpressions.NET.Core/JsonExpressions.NET.Core.csproj" />
     <Project Path="src/JsonExpressions.NET.CSharp/JsonExpressions.NET.CSharp.csproj" />
