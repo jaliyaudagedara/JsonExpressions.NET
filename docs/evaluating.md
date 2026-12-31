@@ -51,7 +51,15 @@ $.email: Unexpected end of input (<anonymous>:1:17)
 
 `1:22` is the line and the column in the expression.
 
-For a `JsonNode`, use `ValidateNode`, and for a single string, `ValidateString`. If you have a context, pass `expressionContext.Variables.Keys` as the names. You get at most one mistake for each expression. Text that is not JSON throws a [`JsonException`](errors.md#text-that-is-not-json).
+| Method | You pass |
+|---|---|
+| `ValidateJson` | JSON text |
+| `ValidateNode` | A `JsonNode` you already have |
+| `ValidateString` | One string value |
+
+- If you already have a context, you don't have to type the names: pass `expressionContext.Variables.Keys`.
+- If an expression has several mistakes, you get only one of them. Fix it and validate again.
+- The list has only mistakes in expressions. If the document is not valid JSON, you get a [`JsonException`](errors.md#text-that-is-not-json) instead.
 
 **An empty list means that no mistake was found. An expression can still fail when it runs.** What is found depends on the language:
 
