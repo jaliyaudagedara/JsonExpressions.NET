@@ -19,7 +19,7 @@ namespace JsonExpressions.NET.CSharp;
 /// </remarks>
 public sealed class CSharpExpressionLanguage : IExpressionLanguage
 {
-    internal const int CacheCapacity = 500;
+    internal const int CacheCapacity = 2_000;
 
     internal const string LanguageName = "C#";
 
