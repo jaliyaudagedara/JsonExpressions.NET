@@ -22,8 +22,9 @@ internal static class StringValueParser
         if (openMarkerStart >= 0)
         {
             throw new InvalidMarkerException(
-                $"The '{MarkerStart}' marker at index {openMarkerStart} is not closed with '{MarkerEnd}'. A "
-                + $"'{MarkerEnd}' in a text or a comment does not count.");
+                $"The '{MarkerStart}' marker at index {openMarkerStart} has no '{MarkerEnd}' that ends it. Check its code "
+                + $"for a brace or quote that is not closed: a '{MarkerEnd}' inside {{ }}, in a text or in a comment does "
+                + "not count.");
         }
 
         return segments;
