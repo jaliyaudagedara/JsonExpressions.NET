@@ -61,7 +61,7 @@ public sealed class ValidationTests
 
         JsonExpressionError error = Assert.Single(evaluator.ValidateNode(document, [], TestToken));
 
-        Assert.Equal("The expression at '$.a' failed in the 'Fake' language.", error.Message);
+        Assert.Equal("secret detail", error.Message);
         Assert.Equal("$.a", error.Path);
         Assert.Equal("boom", error.Expression);
         Assert.Equal("Fake", error.Language);

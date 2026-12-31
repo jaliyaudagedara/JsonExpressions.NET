@@ -46,8 +46,8 @@ internal sealed class PreparedCode
             if (ReservedNames.Contains(name))
             {
                 throw new ArgumentException(
-                    $"The variable name '{name}' is reserved in {JavaScriptExpressionLanguage.LanguageName}. Give the "
-                    + "variable another name.");
+                    LanguageMessages.NameReserved(JavaScriptExpressionLanguage.LanguageName, name)
+                    + " Give the variable another name.");
             }
 
             if (FindKind(name) is string kind)

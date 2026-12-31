@@ -119,6 +119,48 @@ public sealed class TimeoutTests
     }
 
     [Fact]
+    public void EvaluateString_CallerCancelsAndTheLanguageThrowsAnotherException_ThrowsOperationCanceled()
+    {
+        using CancellationTokenSource caller = new();
+        FakeLanguage language = new(_ =>
+        {
+            caller.Cancel();
+
+            throw new FormatException();
+        });
+        JsonExpressionEvaluator evaluator = new(language);
+
+        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
+            () => evaluator.EvaluateString("${{ a }}", new ExpressionContext(), caller.Token));
+
+        Assert.Equal(caller.Token, exception.CancellationToken);
+        Assert.IsType<FormatException>(exception.InnerException);
+    }
+
+    // The token's timer is 30 real seconds away, so only the elapsed time can end the document.
+    [Fact]
+    public void EvaluateString_DeadlinePassedAndTheLanguageThrowsAnotherException_ThrowsDocumentTimeout()
+    {
+        ManualTimeProvider timeProvider = new();
+        FakeLanguage language = new(_ =>
+        {
+            timeProvider.Advance(TimeSpan.FromSeconds(30));
+
+            throw new FormatException();
+        });
+        JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
+
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => evaluator.EvaluateString(
+                "${{ a }}",
+                new ExpressionContext(),
+                TestContext.Current.CancellationToken));
+
+        TimeoutException inner = Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Equal("The document did not finish within 00:00:30.", inner.Message);
+    }
+
+    [Fact]
     public void EvaluateJson_InfiniteTimeoutAfterLongTime_Completes()
     {
         ManualTimeProvider timeProvider = new();

@@ -6,7 +6,6 @@ using Jint.Native;
 using JsonExpressions.NET.JavaScript.Engines;
 using JsonExpressions.NET.JavaScript.Parsing;
 using JsonExpressions.NET.JavaScript.Values;
-using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.JavaScript;
 
@@ -89,33 +88,27 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(context);
 
+        _code.CheckVariableNames(context.Variables.Keys);
+
         OperationDeadlineConstraint deadline = new();
-        try
-        {
-            Options engineOptions = _configuration.CreateOptions(deadline);
-            using Engine engine = new(engineOptions);
-            NumberSources numberSources = new();
-            ResultSerializer serializer = new(engine, _configuration.MaxResultLength, numberSources, deadline);
-            VariableBinder binder = new(engine, engineOptions.Json.MaxParseDepth, numberSources, deadline);
+        Options engineOptions = _configuration.CreateOptions(deadline);
+        using Engine engine = new(engineOptions);
+        NumberSources numberSources = new();
+        ResultSerializer serializer = new(engine, _configuration.MaxResultLength, numberSources, deadline);
+        VariableBinder binder = new(engine, engineOptions.Json.MaxParseDepth, numberSources, deadline);
 
-            // Never ended: the engine is used once.
-            deadline.Begin(_configuration.ExpressionTimeout, cancellationToken);
-            long startTimestamp = Stopwatch.GetTimestamp();
-            new CodeBinder(engine).Bind(_code);
-            _code.CheckVariableNames(context.Variables.Keys);
-            binder.Bind(context.Variables);
-            JsValue value = Settle(engine.Evaluate(expression), startTimestamp, cancellationToken);
-            JsonNode? result = serializer.Serialize(value);
+        // Never ended: the engine is used once.
+        deadline.Begin(_configuration.ExpressionTimeout, cancellationToken);
+        long startTimestamp = Stopwatch.GetTimestamp();
+        new CodeBinder(engine).Bind(_code);
+        binder.Bind(context.Variables);
+        JsValue value = Settle(engine.Evaluate(expression), startTimestamp, cancellationToken);
+        JsonNode? result = serializer.Serialize(value);
 
-            // The last step can have run past the time limit.
-            deadline.Check();
+        // The last step can have run past the time limit.
+        deadline.Check();
 
-            return result;
-        }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
-        {
-            throw new OperationCanceledException(LanguageMessages.ExpressionCancelled, cancellationToken);
-        }
+        return result;
     }
 
     /// <inheritdoc/>
@@ -127,10 +120,10 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(variableNames);
         cancellationToken.ThrowIfCancellationRequested();
+        _code.CheckVariableNames(variableNames);
 
         // Only the options of the engine say whether it is strict.
         Options engineOptions = _configuration.CreateOptions(new OperationDeadlineConstraint());
-        _code.CheckVariableNames(variableNames);
         ExpressionParser.Parse(expression, engineOptions.Strict);
     }
 
@@ -150,7 +143,8 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         {
             return value.UnwrapIfPromise(timeoutSource.Token);
         }
-        catch (OperationCanceledException) when (timeoutSource.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             throw new TimeoutException($"The Promise did not settle within {_configuration.ExpressionTimeout}.");
         }

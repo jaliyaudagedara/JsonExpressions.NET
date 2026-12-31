@@ -436,8 +436,25 @@ public sealed class BindingAndConversionTests
 
         ArgumentException bindingFailure = Assert.IsType<ArgumentException>(exception.InnerException);
         Assert.Equal(
-            $"The variable name '{name}' is reserved in JavaScript. Give the variable another name.",
+            $"The name '{name}' is reserved in JavaScript. Give the variable another name.",
             bindingFailure.Message);
+    }
+
+    [Fact]
+    public void Evaluate_VariableNameReservedInJavaScript_IsFoundBeforeAnEngineIsConfigured()
+    {
+        int calls = 0;
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ConfigureEngine = _ => Interlocked.Increment(ref calls),
+        };
+
+        TestEvaluator.EvaluateExpectingFailure(
+            "${{ 1 }}",
+            options,
+            new ExpressionContext().WithNode("class", 1));
+
+        Assert.Equal(0, calls);
     }
 
     // The words are reserved only in strict mode, in modules or in async functions. JSON replaces the global that the
@@ -465,8 +482,9 @@ public sealed class BindingAndConversionTests
         Assert.Equal("[1]", result?.ToJsonString());
     }
 
+    // The limit is checked before each statement, so after the variable is read.
     [Fact]
-    public void Evaluate_VariableLargerThanMemoryLimit_Succeeds()
+    public void Evaluate_VariableLargerThanMemoryLimit_Throws()
     {
         JavaScriptExpressionLanguageOptions options = new()
         {
@@ -475,9 +493,12 @@ public sealed class BindingAndConversionTests
         };
         ExpressionContext context = new ExpressionContext().WithNode("order", LargeOrder());
 
-        JsonNode? result = TestEvaluator.EvaluateString("${{ order.length }}", options, context);
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ const items = order; items.length }}",
+            options,
+            context);
 
-        Assert.Equal("100000", result?.ToJsonString());
+        Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
     }
 
     // Binding and the script each take 300 ms, less than the limit.

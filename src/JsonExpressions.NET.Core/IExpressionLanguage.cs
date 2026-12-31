@@ -6,7 +6,7 @@ namespace JsonExpressions.NET;
 /// A language for the expressions in <c>${{ }}</c>.
 /// </summary>
 /// <remarks>
-/// It must be thread-safe. It must not round the number of a variable: keep it exact, or throw.
+/// It must be thread-safe. It must not round a variable that an expression only passes on.
 /// </remarks>
 public interface IExpressionLanguage
 {

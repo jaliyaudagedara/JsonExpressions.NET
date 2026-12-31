@@ -365,6 +365,35 @@ public sealed class ExpressionTests
         Assert.Equal("Cannot compare a number with a string.", exception.InnerException?.Message);
     }
 
+    // Whether the author casts a value to a string or not does not change the order.
+    [Theory]
+    [InlineData("data.names.Order()", """["apple","Pen","Zebra"]""")]
+    [InlineData("data.names.Select(name => (string)name).Order()", """["apple","Pen","Zebra"]""")]
+    [InlineData("data.names.OrderByDescending(name => name)", """["Zebra","Pen","apple"]""")]
+    [InlineData("data.names.Min()", "\"apple\"")]
+    [InlineData("data.dates.Max()", "\"2026-10-01T08:00:00Z\"")]
+    public void Evaluate_SortOfTexts_IsTheOrderOfCSharp(string expression, string expected)
+    {
+        ExpressionContext context = TestEvaluator.WithJson(
+            "data",
+            """
+            {
+                "names": [
+                    "Zebra",
+                    "apple",
+                    "Pen"
+                ],
+                "dates": [
+                    "2026-09-30T23:00:00Z",
+                    "2026-10-01T08:00:00Z",
+                    "2025-12-31T23:59:59Z"
+                ]
+            }
+            """);
+
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, context));
+    }
+
     // The casts to a nullable type are more ways from a JsonExpressionValue to a .NET value. None may make C# unsure
     // which to take.
     [Theory]

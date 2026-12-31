@@ -259,13 +259,32 @@ public sealed class ExpressionCacheTests
         }
     }
 
+    // The token is cancelled when the compiler starts. If the compiler did not stop, the cache would have its result.
     [Fact]
-    public void Compile_TokenCancelled_StopsRoslyn()
+    public async Task Validate_CancelledWhileItCompiles_StopsTheCompiler()
     {
-        ParsedExpression expression = ExpressionParser.ParseMethodBody("1 + 1");
+        CSharpExpressionLanguage language = new();
+        IExpressionLanguage validated = language;
+        HashSet<string> variableNames = [];
+        string slowExpression = "new[] { 1 }.Select(a => a).Select(b => b).Sum(c => c"
+            + string.Concat(Enumerable.Repeat(" + new[] { 1, 2 }.Select(d => d + 1).Sum()", 200))
+            + ")";
+        using CancellationTokenSource source = new();
+        Task<bool> cancellation = Workers.StartThread(() =>
+        {
+            bool isCompiling = SpinWait.SpinUntil(() => language.CompileCount == 1, TimeSpan.FromMinutes(1));
+            source.Cancel();
+
+            return isCompiling;
+        });
 
         Assert.Throws<OperationCanceledException>(
-            () => ExpressionCompiler.Compile(expression, [], CompiledCode.Default, new CancellationToken(true)));
+            () => validated.Validate(slowExpression, variableNames, source.Token));
+        Assert.True(await cancellation);
+
+        validated.Validate(slowExpression, variableNames, TestToken);
+
+        Assert.Equal(2, language.CompileCount);
     }
 
     // The runtime's own compiler also uses more stack for longer code, and would overflow the caller's.

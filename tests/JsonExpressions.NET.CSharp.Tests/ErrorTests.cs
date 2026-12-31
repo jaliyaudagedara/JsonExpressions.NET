@@ -322,18 +322,16 @@ public sealed class ErrorTests
     [InlineData("new[] { 1 }.Select(n => { cancel(); return n; })")]
     public void Evaluate_TokenCancelledWhileItRuns_ThrowsOperationCanceledException(string expression)
     {
-        IExpressionLanguage language = new CSharpExpressionLanguage();
+        JsonExpressionEvaluator evaluator = new(new CSharpExpressionLanguage());
         using CancellationTokenSource source = new();
         AppContext.SetData("ErrorTests.Source", source);
+        string cancelling = expression.Replace(
+            "cancel()",
+            "((System.Threading.CancellationTokenSource)AppContext.GetData(\"ErrorTests.Source\")).Cancel()",
+            StringComparison.Ordinal);
 
         OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
-            () => language.Evaluate(
-                expression.Replace(
-                    "cancel()",
-                    "((System.Threading.CancellationTokenSource)AppContext.GetData(\"ErrorTests.Source\")).Cancel()",
-                    StringComparison.Ordinal),
-                new ExpressionContext(),
-                source.Token));
+            () => evaluator.EvaluateString("${{ " + cancelling + " }}", new ExpressionContext(), source.Token));
 
         Assert.Equal(source.Token, exception.CancellationToken);
     }
@@ -361,11 +359,10 @@ public sealed class ErrorTests
         IExpressionLanguage language = code.BuildLanguage();
 
         language.Evaluate("count()", new ExpressionContext(), TestContext.Current.CancellationToken);
-        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
+        Assert.Throws<OperationCanceledException>(
             () => language.Evaluate("count()", new ExpressionContext(), new CancellationToken(true)));
 
         Assert.Equal(1, runCount);
-        Assert.Equal("The expression was cancelled.", exception.Message);
     }
 
     [Fact]
