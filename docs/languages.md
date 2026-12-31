@@ -21,6 +21,16 @@ public sealed class UpperCaseLanguage : IExpressionLanguage
 
         return JsonValue.Create(value?.ToString().ToUpperInvariant());
     }
+
+    public void Validate(string expression, IReadOnlySet<string> variableNames, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!variableNames.Contains(expression))
+        {
+            throw new KeyNotFoundException("The context has no variable with this name.");
+        }
+    }
 }
 ```
 
@@ -57,6 +67,7 @@ To register it in the services of your app, call `services.AddJsonExpressions(se
 - Don't change the context or the variables.
 - Return a new node, or `null` for a JSON null.
 - Throw an exception if the expression fails. The app gets it as the inner exception of a `JsonExpressionException`.
+- `Validate` checks an expression without running it. Throw an exception if it has a mistake, and never refuse an expression that `Evaluate` can run.
 - Stop when the cancellation token is cancelled, and throw an `OperationCanceledException`. The app gets it as it is.
 - `GetValue<double>()` can lose digits of a number. Its JSON text has all of them: `value.ToJsonString()`.
 

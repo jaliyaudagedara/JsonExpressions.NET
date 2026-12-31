@@ -50,4 +50,9 @@ internal sealed class EndFindingLanguage : IExpressionLanguage
 
         return JsonValue.Create($"<{expression}>");
     }
+
+    public void Validate(string expression, IReadOnlySet<string> variableNames, CancellationToken cancellationToken)
+    {
+        Calls.Add(expression);
+    }
 }

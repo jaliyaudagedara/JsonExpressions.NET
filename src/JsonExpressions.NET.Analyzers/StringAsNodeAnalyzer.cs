@@ -50,6 +50,7 @@ public sealed class StringAsNodeAnalyzer : DiagnosticAnalyzer
         {
             ("JsonExpressions.NET.ExpressionContext", "WithNode") => ("WithJson", "WithString"),
             ("JsonExpressions.NET.JsonExpressionEvaluator", "EvaluateNode") => ("EvaluateJson", "EvaluateString"),
+            ("JsonExpressions.NET.JsonExpressionEvaluator", "ValidateNode") => ("ValidateJson", "ValidateString"),
             _ => null,
         };
 

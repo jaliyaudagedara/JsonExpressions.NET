@@ -64,9 +64,9 @@ public sealed class TimeoutTests
                 TestContext.Current.CancellationToken));
 
         TimeoutException inner = Assert.IsType<TimeoutException>(exception.InnerException);
-        Assert.Equal("The document did not finish evaluating within 00:00:30.", inner.Message);
+        Assert.Equal("The document did not finish within 00:00:30.", inner.Message);
         Assert.Equal(
-            $"The document did not finish evaluating within 00:00:30. It stopped at the 'Fake' expression at "
+            $"The document did not finish within 00:00:30. It stopped at the 'Fake' expression at "
             + $"'{expectedPath}'.",
             exception.Message);
         Assert.Equal(expectedPath, exception.Path);

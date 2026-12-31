@@ -35,3 +35,13 @@ static JsonExpressions.NET.JsonExpressionServiceCollectionExtensions.AddJsonExpr
 JsonExpressions.NET.ExpressionContext.WithJson(string! name, string! json) -> JsonExpressions.NET.ExpressionContext!
 JsonExpressions.NET.ExpressionContext.WithString(string! name, string? value) -> JsonExpressions.NET.ExpressionContext!
 JsonExpressions.NET.ExpressionContext.WithNode(string! name, System.Text.Json.Nodes.JsonNode? node) -> JsonExpressions.NET.ExpressionContext!
+JsonExpressions.NET.IExpressionLanguage.Validate(string! expression, System.Collections.Generic.IReadOnlySet<string!>! variableNames, System.Threading.CancellationToken cancellationToken) -> void
+JsonExpressions.NET.JsonExpressionError
+JsonExpressions.NET.JsonExpressionError.Exception.get -> System.Exception?
+JsonExpressions.NET.JsonExpressionError.Expression.get -> string!
+JsonExpressions.NET.JsonExpressionError.Language.get -> string?
+JsonExpressions.NET.JsonExpressionError.Message.get -> string!
+JsonExpressions.NET.JsonExpressionError.Path.get -> string!
+JsonExpressions.NET.JsonExpressionEvaluator.ValidateJson(string! json, System.Collections.Generic.IEnumerable<string!>! variableNames, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<JsonExpressions.NET.JsonExpressionError!>!
+JsonExpressions.NET.JsonExpressionEvaluator.ValidateNode(System.Text.Json.Nodes.JsonNode? node, System.Collections.Generic.IEnumerable<string!>! variableNames, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<JsonExpressions.NET.JsonExpressionError!>!
+JsonExpressions.NET.JsonExpressionEvaluator.ValidateString(string! value, System.Collections.Generic.IEnumerable<string!>! variableNames, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<JsonExpressions.NET.JsonExpressionError!>!

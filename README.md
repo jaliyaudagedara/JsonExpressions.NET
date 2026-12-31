@@ -191,7 +191,7 @@ Console.WriteLine(result);
 
 The result is the same, but the totals of the lines are `20.20` and `4.50`, because C# expressions calculate with `decimal`.
 
-`EvaluateJson` takes JSON text. For a `JsonNode` you already have, use `EvaluateNode`, and for a single string, `EvaluateString`. More in [Evaluating][evaluating].
+`EvaluateJson` takes JSON text. For a `JsonNode` you already have, use `EvaluateNode`, and for a single string, `EvaluateString`. To find mistakes without running the expressions, use `ValidateJson`. More in [Evaluating][evaluating].
 
 ### In your app
 

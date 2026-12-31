@@ -19,7 +19,44 @@ If an expression fails, they throw a [`JsonExpressionException`](errors.md).
 
 Create one evaluator and reuse it. It is thread-safe. Don't change the document or the variables while it runs.
 
-To check a document before you save it, evaluate it with example data.
+## Validating
+
+To find mistakes without running the expressions, validate the document. Give the names of the variables instead of a context:
+
+```csharp
+IReadOnlyList<JsonExpressionError> errors = evaluator.ValidateJson("""
+    {
+        "firstItem": "${{ order.items[0].name }}",
+        "firstPrice": "${{ (order.items[0].price }}",
+        "email": "${{ customer.email + }}"
+    }
+    """, ["order", "customer"]);
+
+foreach (JsonExpressionError error in errors)
+{
+    Console.WriteLine($"{error.Path}: {error.Exception?.Message ?? error.Message}");
+}
+```
+
+This prints:
+
+```text
+$.firstPrice: Unexpected end of input (<anonymous>:1:22)
+$.email: Unexpected end of input (<anonymous>:1:17)
+```
+
+For a `JsonNode`, use `ValidateNode`, and for a single string, `ValidateString`. You get at most one mistake for each expression. If a `${{` is not closed, or has nothing in it, there is no `Exception`, and the `Message` says what is wrong. Text that is not JSON throws a [`JsonException`](errors.md#text-that-is-not-json).
+
+**An empty list means that no mistake was found. An expression can still fail when it runs.** What is found depends on the language:
+
+| Mistake | Example | JavaScript | C# |
+|---|---|---|---|
+| Not valid code | `customer.name +` | Found | Found |
+| A name that doesn't exist | `custmer.name` | Not found | Found |
+| A method that doesn't exist | `customer.name.toUper()` | Not found | Found |
+| A property that isn't in your data | `customer.nme` | Not found | Not found |
+
+C# compiles the expressions to validate them. If you then evaluate them with the same evaluator, they are already compiled.
 
 ## Options
 
@@ -33,7 +70,7 @@ JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(), opti
 
 | Option | Default | What it limits |
 |---|---|---|
-| `DocumentTimeout` | 30 seconds | The time of one evaluation. In C#, the first one also compiles the expressions |
+| `DocumentTimeout` | 30 seconds | The time to evaluate or validate one document. In C#, the first time also compiles the expressions |
 | `MaxOutputLength` | 16,777,216 characters | The length of all results of one evaluation together |
 
 The limits for a single expression are options of the language: [JavaScript](javascript/options.md), [C#](csharp/options.md).
@@ -42,4 +79,4 @@ The limits for a single expression are options of the language: [JavaScript](jav
 
 Each method takes a `CancellationToken` as its last argument.
 
-A C# expression can't be stopped while it runs. The timeout and the token take effect when it ends.
+A C# expression can't be stopped while it compiles or runs. The timeout and the token take effect when it ends.

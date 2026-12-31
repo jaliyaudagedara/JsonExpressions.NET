@@ -124,6 +124,25 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         }
     }
 
+    /// <inheritdoc/>
+    void IExpressionLanguage.Validate(
+        string expression,
+        IReadOnlySet<string> variableNames,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(expression);
+        ArgumentNullException.ThrowIfNull(variableNames);
+
+        try
+        {
+            GetRunnable(expression, variableNames.Contains, cancellationToken);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(LanguageMessages.ExpressionCancelled, cancellationToken);
+        }
+    }
+
     /// <exception cref="ArgumentException">A variable has the name of a function or a library.</exception>
     internal CompiledExpression GetCompiled(
         string text,

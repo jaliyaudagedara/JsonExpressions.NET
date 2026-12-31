@@ -27,10 +27,25 @@ internal sealed class FakeLanguage : IExpressionLanguage
 
     public ExpressionContext? LastContext { get; private set; }
 
+    public IReadOnlySet<string>? LastVariableNames { get; private set; }
+
     public JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken)
     {
-        Calls.Add(expression);
         LastContext = context;
+
+        return Run(expression, cancellationToken);
+    }
+
+    public void Validate(string expression, IReadOnlySet<string> variableNames, CancellationToken cancellationToken)
+    {
+        LastVariableNames = variableNames;
+        Run(expression, cancellationToken);
+    }
+
+    // Both fail in the same way.
+    private JsonNode? Run(string expression, CancellationToken cancellationToken)
+    {
+        Calls.Add(expression);
 
         if (Calls.Count == _blockOnCall)
         {
