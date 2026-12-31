@@ -38,12 +38,15 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Check every project is in the solution
+      - name: Check every project, docs page and shared file is in the solution
         if: runner.os == 'Linux'
         run: |
           diff \
             <(git ls-files '*.csproj' | sort) \
             <(dotnet sln JsonExpressions.NET.slnx list | grep '\.csproj$' | tr '\\' '/' | sort)
+          diff \
+            <(git ls-files docs src/Shared tests/Shared | sort) \
+            <(grep -oP 'File Path="\K(docs|src/Shared|tests/Shared)/[^"]+' JsonExpressions.NET.slnx | sort)
 
       - name: Restore
         run: dotnet restore

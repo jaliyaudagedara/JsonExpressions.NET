@@ -70,8 +70,9 @@
     <Project Path="src/JsonExpressions.NET.JavaScript/JsonExpressions.NET.JavaScript.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
-    <File Path="src/Shared/BuilderEntries.cs" />
+    <File Path="src/Shared/BuilderErrors.cs" />
     <File Path="src/Shared/BuilderNames.cs" />
+    <File Path="src/Shared/JsonLimits.cs" />
     <File Path="src/Shared/LanguageMessages.cs" />
     <File Path="src/Shared/LanguageServices.cs" />
   </Folder>
@@ -83,10 +84,10 @@
     <Project Path="tests/JsonExpressions.NET.JavaScript.Tests/JsonExpressions.NET.JavaScript.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/Shared/">
-    <File Path="tests/Shared/Entries.cs" />
     <File Path="tests/Shared/GarbageCollection.cs" />
     <File Path="tests/Shared/NameMessages.cs" />
     <File Path="tests/Shared/OtherLanguage.cs" />
+    <File Path="tests/Shared/SnippetContext.cs" />
     <File Path="tests/Shared/TestShop.cs" />
     <File Path="tests/Shared/Workers.cs" />
   </Folder>
@@ -101,10 +102,11 @@
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.Functions.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.Libraries.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.SeveralLines.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Snippets.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.Threads.cs" />
+    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Validation.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageServicesFacts.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageTexts.cs" />
-    <File Path="tests/Shared/LanguageFacts/MiscountedDictionary.cs" />
     <File Path="tests/Shared/LanguageFacts/PublicMembers.cs" />
     <File Path="tests/Shared/LanguageFacts/SeveralLinesData.cs" />
     <File Path="tests/Shared/LanguageFacts/SharedFacts.cs" />
