@@ -3,7 +3,7 @@
 A function is JavaScript text that expressions call by a name. Add it with `AddFunctions`:
 
 ```csharp
-string lineTotal =
+string calculateLineTotal =
     """
     (item, taxRate) => {
         const net = item.price * item.quantity;
@@ -11,9 +11,9 @@ string lineTotal =
     }
     """;
 JavaScriptExpressionLanguage language = new JavaScriptExpressionLanguageBuilder()
-    .AddFunctions("today", "() => new Date().toISOString().slice(0, 10)")
+    .AddFunctions("getToday", "() => new Date().toISOString().slice(0, 10)")
     .AddFunctions("roundMoney", "value => Math.round(value * 100) / 100")
-    .AddFunctions("lineTotal", lineTotal)
+    .AddFunctions("calculateLineTotal", calculateLineTotal)
     .Build();
 JsonExpressionEvaluator evaluator = new(language);
 ExpressionContext expressionContext = new ExpressionContext()
@@ -26,9 +26,9 @@ With the [example data](../example-data.md):
 | Expression | Result |
 |---|---|
 | `${{ roundMoney(order.items[0].price * 0.15) }}` | `1.52` |
-| `${{ lineTotal(order.items[0], taxRate) }}` | `23.23` |
+| `${{ calculateLineTotal(order.items[0], taxRate) }}` | `23.23` |
 
-`${{ today() }}` gives the current date. `roundMoney` can be a cent off, because JavaScript has no `decimal`: see [Numbers](README.md#numbers).
+`${{ getToday() }}` gives the current date. `roundMoney` can be a cent off, because JavaScript has no `decimal`: see [Numbers](README.md#numbers).
 
 - Write an arrow function or a `function`, without a `;` at the end.
 - Pass the values a function needs as parameters, as `taxRate` here.

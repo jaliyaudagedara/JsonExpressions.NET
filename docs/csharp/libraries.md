@@ -5,7 +5,7 @@ A library is a class that expressions can use by a name. It can be a class of yo
 ```csharp
 public static class PricingHelper
 {
-    public static decimal WithTax(decimal amount, decimal taxRate)
+    public static decimal AddTax(decimal amount, decimal taxRate)
     {
         return Math.Round(amount * (1 + taxRate), 2, MidpointRounding.AwayFromZero);
     }
@@ -19,7 +19,7 @@ CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
 JsonExpressionEvaluator evaluator = new(language);
 ```
 
-With the [example data](../example-data.md), `${{ Pricing.WithTax(order.items[0].price, 0.15m) }}` gives `11.62`.
+With the [example data](../example-data.md), `${{ Pricing.AddTax(order.items[0].price, 0.15m) }}` gives `11.62`.
 
 - The class must be public, and not generic.
 - If the class isn't static, expressions can also create objects of it, with `new` and the name.

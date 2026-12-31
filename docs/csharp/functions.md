@@ -5,7 +5,7 @@ A function is C# code that expressions call by a name. It can be a method of you
 ```csharp
 public static class OrderHelper
 {
-    public static decimal LineTotal(JsonExpressionValue item, decimal taxRate)
+    public static decimal CalculateLineTotal(JsonExpressionValue item, decimal taxRate)
     {
         decimal net = item["price"] * item["quantity"];
 
@@ -20,9 +20,9 @@ Add functions with `AddFunctions`:
 
 ```csharp
 CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
-    .AddFunctions("Today", () => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+    .AddFunctions("GetToday", () => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
     .AddFunctions("RoundMoney", (decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero))
-    .AddFunctions("LineTotal", OrderHelper.LineTotal)
+    .AddFunctions("CalculateLineTotal", OrderHelper.CalculateLineTotal)
     .Build();
 JsonExpressionEvaluator evaluator = new(language);
 ExpressionContext expressionContext = new ExpressionContext()
@@ -35,9 +35,9 @@ With the [example data](../example-data.md):
 | Expression | Result |
 |---|---|
 | `${{ RoundMoney(order.items[0].price * 0.15m) }}` | `1.52` |
-| `${{ LineTotal(order.items[0], taxRate) }}` | `23.23` |
+| `${{ CalculateLineTotal(order.items[0], taxRate) }}` | `23.23` |
 
-`${{ Today() }}` gives the current date.
+`${{ GetToday() }}` gives the current date.
 
 - A function can't read the variables. Pass it what it needs, as `taxRate` here.
 - Make a function thread-safe: several threads can call it at the same time.
@@ -51,19 +51,19 @@ To get a class of your app from a `JsonExpressionValue`, call [`To<T>()`](json-e
 ```csharp
 CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
     .AddFunctions(
-        "Total",
+        "CalculateTotal",
         (JsonExpressionValue items) => items.To<LineItem[]>().Sum(item => item.Price * item.Quantity))
     .Build();
 ```
 
-`${{ Total(order.items) }}` gives `24.70`. [`LineItem`](references-and-usings.md) is a class of your app.
+`${{ CalculateTotal(order.items) }}` gives `24.70`. [`LineItem`](references-and-usings.md) is a class of your app.
 
 ## A function as text
 
 If your app reads functions from a file or a database, pass the text of a lambda:
 
 ```csharp
-string lineTotal =
+string calculateLineTotal =
     """
     (JsonExpressionValue item, decimal taxRate) =>
     {
@@ -73,7 +73,7 @@ string lineTotal =
     """;
 CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
     .AddFunctions("RoundMoney", (decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero))
-    .AddFunctions("LineTotal", lineTotal)
+    .AddFunctions("CalculateLineTotal", calculateLineTotal)
     .Build();
 ```
 
@@ -85,7 +85,7 @@ To use a class without its namespace, [add a using](references-and-usings.md):
 CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
     .AddUsings("System.Security.Cryptography")
     .AddFunctions(
-        "EmailHash",
+        "HashEmail",
         "(string email) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)))")
     .Build();
 ```

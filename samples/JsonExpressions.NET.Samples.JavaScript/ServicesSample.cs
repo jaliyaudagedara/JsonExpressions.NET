@@ -38,14 +38,14 @@ internal static class ServicesSample
         services.AddJavaScriptExpressions(
             options => options.MaxResultLength = 1_000,
             (_, builder) => builder
-                .AddFunctions("lineTotal", "(price, quantity) => price * quantity"));
+                .AddFunctions("calculateLineTotal", "(price, quantity) => price * quantity"));
 
         using ServiceProvider provider = services.BuildServiceProvider();
         JsonExpressionEvaluator<JavaScriptExpressionLanguage> evaluator =
             provider.GetRequiredService<JsonExpressionEvaluator<JavaScriptExpressionLanguage>>();
 
         JsonNode? result = evaluator.EvaluateString(
-            "${{ lineTotal(order.items[0].price, order.items[0].quantity) }}",
+            "${{ calculateLineTotal(order.items[0].price, order.items[0].quantity) }}",
             _expressionContext);
         OutputHelpers.Print(result);
     }

@@ -56,12 +56,12 @@ internal static class JavaScriptExpressionLanguageBuilderSample
 
         // A language never changes. A new builder from it gives a second language.
         JavaScriptExpressionLanguage discountLanguage = new JavaScriptExpressionLanguageBuilder(language)
-            .AddFunctions("discount", "total => total >= 20 ? roundMoney(total * 0.1) : 0")
+            .AddFunctions("calculateDiscount", "total => total >= 20 ? roundMoney(total * 0.1) : 0")
             .Build();
         JsonExpressionEvaluator discountEvaluator = new(discountLanguage);
         JsonNode? result = discountEvaluator.EvaluateJson("""
             {
-                "discount": "${{ discount(order.items[0].price * order.items[0].quantity) }}"
+                "discount": "${{ calculateDiscount(order.items[0].price * order.items[0].quantity) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);
@@ -72,8 +72,9 @@ internal static class JavaScriptExpressionLanguageBuilderSample
         OutputHelpers.Heading("Several functions at once");
         Dictionary<string, string> functions = new()
         {
-            ["subtotal"] = "items => roundMoney(items.reduce((sum, item) => sum + item.price * item.quantity, 0))",
-            ["itemCount"] = "items => items.reduce((sum, item) => sum + item.quantity, 0)",
+            ["calculateSubtotal"] =
+                "items => roundMoney(items.reduce((sum, item) => sum + item.price * item.quantity, 0))",
+            ["countItems"] = "items => items.reduce((sum, item) => sum + item.quantity, 0)",
         };
         JavaScriptExpressionLanguage orderLanguage = new JavaScriptExpressionLanguageBuilder(language)
             .AddFunctions(functions)
@@ -81,8 +82,8 @@ internal static class JavaScriptExpressionLanguageBuilderSample
         JsonExpressionEvaluator orderEvaluator = new(orderLanguage);
         JsonNode? result = orderEvaluator.EvaluateJson("""
             {
-                "subtotal": "${{ subtotal(order.items) }}",
-                "itemCount": "${{ itemCount(order.items) }}"
+                "subtotal": "${{ calculateSubtotal(order.items) }}",
+                "itemCount": "${{ countItems(order.items) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);

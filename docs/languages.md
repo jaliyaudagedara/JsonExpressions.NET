@@ -68,12 +68,12 @@ To register it in the services of your app, call `services.AddJsonExpressions(se
 - Return a new node, or `null` for a JSON null.
 - Throw an exception if the expression fails. The app gets it as the inner exception of a `JsonExpressionException`.
 - `Validate` checks an expression without running it. Throw an exception if it has a mistake, and never refuse an expression that `Evaluate` can run.
-- Stop when the cancellation token is cancelled, and throw an `OperationCanceledException`. The app gets it as it is.
+- Stop when the cancellation token is cancelled, and throw an `OperationCanceledException`. The app gets one too, or a `JsonExpressionException` if the time limit has passed.
 - `GetValue<double>()` can lose digits of a number. Its JSON text has all of them: `value.ToJsonString()`.
 
 ## The end of a marker
 
-A marker ends at the first `}}` that isn't in quotes (`'`, `"` or `` ` ``) or inside `{ }`. If your language has comments or other quotes, find the end yourself. In the example above, a name has no quotes or braces, so the first `}}` is the end:
+A marker ends at the first `}}` that isn't in quotes (`'`, `"` or `` ` ``) or inside `{ }`. If your language has comments or other quotes, also implement `FindExpressionEnd` of `IExpressionLanguage`. In the example above, a name has no quotes or braces, so the first `}}` is the end:
 
 ```csharp
 public int FindExpressionEnd(string code)

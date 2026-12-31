@@ -34,7 +34,7 @@ internal static class LibrariesSample
         JsonNode? result = _evaluator.EvaluateJson("""
             {
                 "parcelCount": "${{ Parcels.Count(order.items.Sum(item => item.quantity)) }}",
-                "label": "${{ Parcels.Label(order.id, customer.name) }}"
+                "label": "${{ Parcels.CreateLabel(order.id, customer.name) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);

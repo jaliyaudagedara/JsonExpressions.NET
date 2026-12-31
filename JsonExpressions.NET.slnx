@@ -32,7 +32,6 @@
     <File Path="docs/README.md" />
     <File Path="docs/aspnet-core.md" />
     <File Path="docs/context.md" />
-    <File Path="docs/customizing-a-language.md" />
     <File Path="docs/errors.md" />
     <File Path="docs/evaluating.md" />
     <File Path="docs/example-data.md" />
