@@ -44,8 +44,6 @@ Every value is a plain JavaScript value:
 
 An expression gets a copy of the variables. If it changes them, your data stays the same.
 
-Each expression copies the variables it reads, which takes time if a variable is large. To read many values from a large variable, write one expression that returns an object.
-
 ## Null and missing properties
 
 | Expression | Result |
@@ -71,6 +69,8 @@ A rounded price can be a cent off, because JavaScript has no `decimal`: `${{ Mat
 
 An integer in your data that is larger than 9007199254740991 is a `BigInt`. Calculate with `1n`, not `1`: `${{ order.id + 1n }}` gives `12345678901234567891`.
 
+Numbers are formatted with the invariant culture, not the culture of the machine.
+
 ## Several statements
 
 With several statements, `return` the value. For an example, see [An expression over several lines](../syntax.md#an-expression-over-several-lines). You can also leave out `return`. The result is then the value of the last statement.
@@ -84,6 +84,23 @@ To give an object, write parentheses around it, because JavaScript reads a `{` a
 ## Dates
 
 A `Date` becomes text: `${{ new Date(order.placedAt) }}` gives `"2026-12-22T09:30:00.000Z"`.
+
+Dates use UTC, whatever the time zone of the machine is. To use another one, see [Jint's own options](options.md#jints-own-options).
+
+## Your own code
+
+| To | Use |
+|---|---|
+| Call a function that you write in JavaScript | [`AddFunctions("calculateLineTotal", calculateLineTotal)`](functions.md) |
+| Use a JavaScript library, such as Moment | [`AddLibraries("moment", moment)`](libraries.md) |
+
+## Names
+
+A variable, a function or a library can't have a name that JavaScript reserves, such as `class`, `new` or `undefined`.
+
+## Speed
+
+Each expression copies the variables it reads, which takes time if a variable is large. To read many values from a large variable, write one expression that returns an object.
 
 ## Errors
 
@@ -100,7 +117,3 @@ The [exception](../errors.md) has the cause as its inner exception:
 If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The line is counted from 1, in the expression, and the column from 0.
 
 For the exceptions of the limits, see [Options](options.md).
-
-## Names
-
-A variable, a function or a library can't have a name that JavaScript reserves, such as `class`, `new` or `undefined`.

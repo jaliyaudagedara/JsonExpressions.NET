@@ -11,7 +11,7 @@ namespace JsonExpressions.NET.Samples.CSharp;
 /// </summary>
 internal static class FunctionsSample
 {
-    private const string LineTotalText =
+    private const string CalculateLineTotalText =
         """
         (JsonExpressionValue item, decimal taxRate) =>
         {
@@ -22,19 +22,19 @@ internal static class FunctionsSample
 
     // Create the language once and reuse it.
     private static readonly CSharpExpressionLanguage _language = new CSharpExpressionLanguageBuilder()
-        .AddFunctions("Today", () => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+        .AddFunctions("GetToday", () => DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
         .AddFunctions("RoundMoney", (decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero))
-        .AddFunctions("LineTotal", LineTotalText)
+        .AddFunctions("CalculateLineTotal", CalculateLineTotalText)
         .AddFunctions("Summarize", Summarize)
 
         // Data comes in as JsonExpressionValue. To<T>() gives it as a class of this app.
         .AddFunctions(
-            "Total",
+            "CalculateTotal",
             (JsonExpressionValue items) => items.To<LineItem[]>().Sum(item => item.Price * item.Quantity))
 
         // An anonymous type isn't public, so the return type is object.
         .AddFunctions(
-            "Contact",
+            "CreateContact",
             object (string name, string email) => new
             {
                 name,
@@ -52,16 +52,16 @@ internal static class FunctionsSample
         OutputHelpers.Heading("Functions: called from expressions");
         JsonNode? result = _evaluator.EvaluateJson("""
             {
-                "date": "${{ Today() }}",
+                "date": "${{ GetToday() }}",
                 "thirdOfPrice": "${{ RoundMoney(order.items[0].price / 3) }}",
-                "firstLine": "${{ LineTotal(order.items[0], taxRate) }}",
-                "total": "${{ Total(order.items) }}",
+                "firstLine": "${{ CalculateLineTotal(order.items[0], taxRate) }}",
+                "total": "${{ CalculateTotal(order.items) }}",
                 "summary": "${{
                     Summarize(
                         order.placedAt,
                         order.items.Sum(item => item.price * item.quantity))
                 }}",
-                "contact": "${{ Contact(customer.name, customer.email) }}"
+                "contact": "${{ CreateContact(customer.name, customer.email) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);

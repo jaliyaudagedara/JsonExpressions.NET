@@ -201,7 +201,7 @@ Create one evaluator and reuse it. In [ASP.NET Core][aspnet], one call registers
 
 | String value | Result |
 |---|---|
-| `"${{ order.items[0].price }}"` | `10.10`. A marker on its own keeps the type of its result |
+| `"${{ order.items[0].price }}"` | `10.10`. An expression on its own keeps the type of its result |
 | `"Total: ${{ order.items[0].price }}"` | `"Total: 10.10"`. With text around it, the result is a string |
 
 An expression can have quotes, line breaks, comments and several statements. More in [Syntax][syntax].
@@ -215,14 +215,14 @@ In JavaScript, a library is a JavaScript file. This example uses [Moment][moment
 ```csharp
 JavaScriptLibrary moment = JavaScriptLibrary.FromFile(Path.Combine(AppContext.BaseDirectory, "moment.min.js"));
 JavaScriptExpressionLanguage language = new JavaScriptExpressionLanguageBuilder()
-    .AddFunctions("initials", "name => name.split(' ').map(part => part[0]).join('')")
+    .AddFunctions("getInitials", "name => name.split(' ').map(part => part[0]).join('')")
     .AddLibraries("moment", moment)
     .Build();
 JsonExpressionEvaluator evaluator = new(language);
 
 JsonNode? result = evaluator.EvaluateJson("""
     {
-        "initials": "${{ initials(customer.name) }}",
+        "initials": "${{ getInitials(customer.name) }}",
         "orderDate": "${{ moment.utc(order.placedAt).format('DD MMM YYYY') }}"
     }
     """, expressionContext);
@@ -242,7 +242,7 @@ In C#, a library is a class. Here it is a class of your app:
 ```csharp
 public static class PricingHelper
 {
-    public static decimal WithTax(decimal amount, decimal taxRate)
+    public static decimal AddTax(decimal amount, decimal taxRate)
     {
         return Math.Round(amount * (1 + taxRate), 2, MidpointRounding.AwayFromZero);
     }
@@ -262,15 +262,15 @@ CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
     // Humanizer, for ToQuantity in the summary
     .AddReferences(typeof(StringHumanizeExtensions).Assembly)
     .AddUsings("Humanizer")
-    .AddFunctions("Initials", (string name) => string.Concat(name.Split(' ').Select(part => part[0])))
+    .AddFunctions("GetInitials", (string name) => string.Concat(name.Split(' ').Select(part => part[0])))
     .AddLibraries("Pricing", typeof(PricingHelper))
     .Build();
 JsonExpressionEvaluator evaluator = new(language);
 
 JsonNode? result = evaluator.EvaluateJson("""
     {
-        "initials": "${{ Initials(customer.name) }}",
-        "priceWithTax": "${{ Pricing.WithTax(order.items[0].price, 0.15m) }}",
+        "initials": "${{ GetInitials(customer.name) }}",
+        "priceWithTax": "${{ Pricing.AddTax(order.items[0].price, 0.15m) }}",
         "summary": "${{ "item".ToQuantity(order.items.Count()) }}"
     }
     """, expressionContext);

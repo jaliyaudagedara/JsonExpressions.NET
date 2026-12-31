@@ -45,8 +45,3 @@ With the [example data](../example-data.md), `${{ new Date(order.placedAt).toLoc
 
 - It runs for every expression, so keep it fast and thread-safe.
 - It can turn off limits, or open .NET and files to expressions.
-
-## Good to know
-
-- Dates use UTC, and numbers are formatted with the invariant culture, whatever the machine is set to.
-- Trimming and Native AOT are not tested.

@@ -38,14 +38,14 @@ internal static class ServicesSample
         services.AddCSharpExpressions(
             options => options.MaxResultLength = 1_000,
             (_, builder) => builder
-                .AddFunctions("LineTotal", (decimal price, decimal quantity) => price * quantity));
+                .AddFunctions("CalculateLineTotal", (decimal price, decimal quantity) => price * quantity));
 
         using ServiceProvider provider = services.BuildServiceProvider();
         JsonExpressionEvaluator<CSharpExpressionLanguage> evaluator =
             provider.GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>();
 
         JsonNode? result = evaluator.EvaluateString(
-            "${{ LineTotal(order.items[0].price, order.items[0].quantity) }}",
+            "${{ CalculateLineTotal(order.items[0].price, order.items[0].quantity) }}",
             _expressionContext);
         OutputHelpers.Print(result);
     }

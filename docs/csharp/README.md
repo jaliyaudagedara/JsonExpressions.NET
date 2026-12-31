@@ -65,13 +65,8 @@ Every value is a [`JsonExpressionValue`](json-expression-value.md). Use a dot fo
 | `${{ order.items.Select(item => (string)item.name).Contains("pen") }}` | `true` |
 | `${{ customer.name.ToString().ToUpper() }}` | `"JOHN DOE"` |
 | `${{ customer["first name"] }}` | `"John"` |
-| `${{ order.items[0].price * 2 }}` | `20.20` |
 
 To call a method of `string`, such as `ToUpper`, write `ToString()` first. Without it, the error is often about `MemoryExtensions` or `Span`.
-
-A property with the name of a C# keyword needs an `@`: `order.@class`.
-
-A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`: `order.items[0].price * 0.9m`. C# can't multiply a `decimal` with a `double`, such as `0.9`.
 
 ## Null and missing properties
 
@@ -89,9 +84,23 @@ A JSON null and a missing property are both `null`:
 
 A misspelt property gives `null`, not an error. If you get an error about null, check the names first, also upper and lower case.
 
+## Numbers
+
+| Expression | Result |
+|---|---|
+| `${{ order.items[0].price }}` | `10.10` |
+| `${{ order.items[0].price * 2 }}` | `20.20` |
+| `${{ order.items[0].price * 0.9m }}` | `9.090` |
+
+A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`. C# can't multiply a `decimal` with a `double`, such as `0.9`.
+
+Numbers and dates are written with the invariant culture, not the culture of the machine.
+
 ## Several statements
 
 Write the body of a C# method, with `return`. For an example, see [An expression over several lines](../syntax.md#an-expression-over-several-lines).
+
+`dynamic` doesn't work, and `await` works only inside an `async` lambda or local function.
 
 ## Converting
 
@@ -123,18 +132,28 @@ If the error says that a call is ambiguous, C# can't choose between several meth
 
 | To | Use |
 |---|---|
-| Call a lambda or a method of your app | [`AddFunctions("LineTotal", OrderHelper.LineTotal)`](functions.md) |
+| Call a lambda or a method of your app | [`AddFunctions("CalculateLineTotal", OrderHelper.CalculateLineTotal)`](functions.md) |
 | Call the static methods of one class | [`AddLibraries("Pricing", typeof(PricingHelper))`](libraries.md) |
 | Use all public classes of an assembly, such as a NuGet package | [`AddReferences(typeof(LineItem).Assembly)`](references-and-usings.md) |
 | Write their names without the namespace | [`AddUsings("Shop.Models")`](references-and-usings.md) |
 
-## Errors
+## Names
 
-If an expression doesn't compile, the inner exception of the [`JsonExpressionException`](../errors.md) has the message of the C# compiler, with the line and column in the expression. If an expression throws an exception, that one is the inner exception. A variable with the name of a function or a library gives an `ArgumentException`.
+A variable or a property with the name of a C# keyword needs an `@`, such as `@class` or `order.@class`.
 
-## Good to know
+## Speed
 
-- `dynamic` doesn't work, and `await` works only inside an `async` lambda or local function.
 - The first use of an expression compiles it, so it is slow. After that it is fast. A language keeps the last 2,000 different expressions.
 - Pass values that change as variables of the [context](../context.md), not in the text: `price * rate` is compiled once, but `price * 0.15m` and `price * 0.2m` are two expressions.
 - To give an object, return `new { ... }` itself, not its text from `JsonSerializer.Serialize`. Each different expression that writes such a text uses some memory until your app ends.
+
+## Errors
+
+The [exception](../errors.md) has the cause as its inner exception:
+
+| Inner exception | Cause |
+|---|---|
+| `InvalidOperationException` | The expression doesn't compile. The message is from the C# compiler, with the line and column in the expression |
+| `InvalidOperationException` | A value is null, missing or of another type, or the result can't be JSON, such as a function without `()` |
+| `ArgumentException` | A variable has the name of a function or a library |
+| Any other | The expression threw it |

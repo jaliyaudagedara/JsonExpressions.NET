@@ -32,36 +32,27 @@ app.MapPost(
 app.Run();
 ```
 
-For C# expressions, call `AddCSharpExpressions()` instead. The rest of this page works the same, with [functions written in C#](csharp/functions.md).
+For C# expressions, call `AddCSharpExpressions()` instead.
+
+If an expression fails, the response has status 500. For the reason, see [Errors](errors.md).
 
 ## Options
 
-To customize the [options of the language](javascript/options.md):
+To customize the options of the language, [JavaScript](javascript/options.md) or [C#](csharp/options.md), pass a lambda. In JavaScript:
 
 ```csharp
-using JsonExpressions.NET.JavaScript;
-
 builder.Services.AddJavaScriptExpressions(
     options => options.ExpressionTimeout = TimeSpan.FromSeconds(1));
 ```
 
-These are normal .NET options, so you can also read them from `appsettings.json`:
-
-```json
-{
-  "Expressions": {
-    "ExpressionTimeout": "00:00:01"
-  }
-}
-```
+In C#:
 
 ```csharp
-builder.Services.AddJavaScriptExpressions();
-builder.Services.Configure<JavaScriptExpressionLanguageOptions>(
-    builder.Configuration.GetSection("Expressions"));
+builder.Services.AddCSharpExpressions(
+    options => options.MaxResultLength = 10_000);
 ```
 
-Write the time as hours, minutes and seconds. .NET reads `"1"` as one day.
+These are normal .NET options, so `builder.Services.Configure<JavaScriptExpressionLanguageOptions>(...)` works too, also with a section of your configuration.
 
 To customize the [options of the evaluator](evaluating.md#options):
 
@@ -72,27 +63,25 @@ builder.Services.Configure<JsonExpressionEvaluatorOptions>(
 
 ## Functions and libraries
 
-`languageBuilder` is the [builder](functions-and-libraries.md) of the language:
+`languageBuilder` is the [builder](functions-and-libraries.md) of the language. In JavaScript:
 
 ```csharp
-JavaScriptLibrary moment = JavaScriptLibrary.FromFile(Path.Combine(AppContext.BaseDirectory, "moment.min.js"));
 builder.Services.AddJavaScriptExpressions((serviceProvider, languageBuilder) => languageBuilder
-    .AddFunctions("initials", "name => name.split(' ').map(part => part[0]).join('')")
-    .AddLibraries("moment", moment));
+    .AddFunctions("getInitials", "name => name.split(' ').map(part => part[0]).join('')"));
 ```
 
-If you need a service of your app here, get it from `serviceProvider`. Use only singletons, because the language lives as long as the app. A JavaScript function is text and can't call a service: pass what it needs as a variable.
-
-To set options too, pass both:
+In C#:
 
 ```csharp
-builder.Services.AddJavaScriptExpressions(
-    options => options.ExpressionTimeout = TimeSpan.FromSeconds(1),
-    (serviceProvider, languageBuilder) => languageBuilder
-        .AddFunctions("initials", "name => name.split(' ').map(part => part[0]).join('')"));
+builder.Services.AddCSharpExpressions((serviceProvider, languageBuilder) => languageBuilder
+    .AddFunctions("GetInitials", (string name) => string.Concat(name.Split(' ').Select(part => part[0]))));
 ```
 
-To [customize the language](customizing-a-language.md) while your app runs, you need the language itself. Ask for a `JavaScriptExpressionLanguage` or a `CSharpExpressionLanguage`, as you ask for the evaluator.
+- Add a library in the same way, with `AddLibraries`.
+- To customize the options too, pass both lambdas, the one for the options first.
+- If you need a service of your app here, get it from `serviceProvider`. Use only singletons, because the language lives as long as the app. A JavaScript function is text and can't call a service: pass what it needs as a variable.
+
+To [add more to the language](functions-and-libraries.md#adding-more-to-a-language) while your app runs, you need the language itself. Ask for a `JavaScriptExpressionLanguage` or a `CSharpExpressionLanguage`, as you ask for the evaluator.
 
 ## Both languages
 
@@ -134,9 +123,7 @@ With the `order` of the [example data](example-data.md), both give `["pen","note
 
 With both registered, asking for a plain `JsonExpressionEvaluator` throws an exception, because it doesn't say which language you want.
 
-## Errors
-
-If an expression fails, the response has status 500.
+## A document from a request
 
 If the document comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first. Then [validate](evaluating.md#validating) it, and give a 400 with the mistakes:
 
@@ -153,7 +140,7 @@ app.MapPost(
 
 When you evaluate it, catch the [`JsonExpressionException`](errors.md) too. Its inner exception can contain [your data](security.md#your-data-in-exceptions).
 
-## Finding mistakes at startup
+## At startup
 
 The language is built when your app first asks for the evaluator. To find a broken function when the app starts, ask for the evaluator before `app.Run()`:
 
@@ -162,7 +149,5 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 ```
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
-
-## The first C# request
 
 The first request with a C# expression also compiles it, so it is slow. To do that at startup, [validate](evaluating.md#validating) your documents once.

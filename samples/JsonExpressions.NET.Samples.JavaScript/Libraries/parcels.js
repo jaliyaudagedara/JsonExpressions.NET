@@ -4,8 +4,8 @@ function count(quantity) {
     return Math.ceil(quantity / itemsPerParcel);
 }
 
-function label(orderId, customerName) {
+function createLabel(orderId, customerName) {
     return `${orderId} / ${customerName.toUpperCase()}`;
 }
 
-module.exports = { count, label };
+module.exports = { count, createLabel };

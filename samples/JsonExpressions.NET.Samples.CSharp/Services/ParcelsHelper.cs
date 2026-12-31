@@ -18,7 +18,7 @@ public static class ParcelsHelper
     /// <summary>
     /// Writes the label of a parcel.
     /// </summary>
-    public static string Label(decimal orderId, string customerName)
+    public static string CreateLabel(decimal orderId, string customerName)
     {
         ArgumentNullException.ThrowIfNull(customerName);
 

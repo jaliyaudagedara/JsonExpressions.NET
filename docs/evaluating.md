@@ -7,7 +7,9 @@ JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 JsonNode? result = evaluator.EvaluateJson(json, expressionContext);
 ```
 
-For C# expressions, use a `CSharpExpressionLanguage`. The result is a new `JsonNode`. It is `null` if the result is a JSON null.
+`json` is the text of your document, and `expressionContext` has its [variables](context.md). For C# expressions, use a `CSharpExpressionLanguage`.
+
+The result is a new `JsonNode`. It is `null` if the result is a JSON null.
 
 | Method | You pass |
 |---|---|
@@ -40,12 +42,14 @@ foreach (JsonExpressionError error in errors)
 }
 ```
 
-This prints:
+In JavaScript, this prints:
 
 ```text
 $.firstPrice: Unexpected end of input (<anonymous>:1:22)
 $.email: Unexpected end of input (<anonymous>:1:17)
 ```
+
+`1:22` is the line and the column in the expression.
 
 For a `JsonNode`, use `ValidateNode`, and for a single string, `ValidateString`. If you have a context, pass `expressionContext.Variables.Keys` as the names. You get at most one mistake for each expression. Text that is not JSON throws a [`JsonException`](errors.md#text-that-is-not-json).
 

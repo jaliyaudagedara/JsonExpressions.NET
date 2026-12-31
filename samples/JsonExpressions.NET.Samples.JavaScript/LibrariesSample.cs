@@ -29,7 +29,7 @@ internal static class LibrariesSample
                 "parcelCount": "${{
                     parcels.count(order.items.reduce((sum, item) => sum + item.quantity, 0))
                 }}",
-                "label": "${{ parcels.label(order.id, customer.name) }}"
+                "label": "${{ parcels.createLabel(order.id, customer.name) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);

@@ -40,7 +40,7 @@ internal static class CSharpExpressionLanguageBuilderSample
 
             // Uses System.Security.Cryptography
             .AddFunctions(
-                "EmailHash",
+                "HashEmail",
                 "(string email) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)))")
             .AddLibraries("Parcels", typeof(ParcelsHelper))
             .Build();
@@ -51,7 +51,7 @@ internal static class CSharpExpressionLanguageBuilderSample
                 "parcelCount": "${{
                     Parcels.Count(order.items.Sum(item => item.quantity))
                 }}",
-                "emailHash": "${{ EmailHash(customer.email) }}",
+                "emailHash": "${{ HashEmail(customer.email) }}",
                 "largestLine": "${{
                     // Uses JsonExpressions.NET.Samples.CSharp.Models
                     order.items
@@ -71,12 +71,12 @@ internal static class CSharpExpressionLanguageBuilderSample
 
         // A language never changes. A new builder from it gives a second language.
         CSharpExpressionLanguage discountLanguage = new CSharpExpressionLanguageBuilder(language)
-            .AddFunctions("Discount", "(decimal total) => total >= 20 ? RoundMoney(total * 0.1m) : 0")
+            .AddFunctions("CalculateDiscount", "(decimal total) => total >= 20 ? RoundMoney(total * 0.1m) : 0")
             .Build();
         JsonExpressionEvaluator discountEvaluator = new(discountLanguage);
         JsonNode? result = discountEvaluator.EvaluateJson("""
             {
-                "discount": "${{ Discount(order.items[0].price * order.items[0].quantity) }}"
+                "discount": "${{ CalculateDiscount(order.items[0].price * order.items[0].quantity) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);
@@ -87,8 +87,9 @@ internal static class CSharpExpressionLanguageBuilderSample
         OutputHelpers.Heading("Several functions at once");
         Dictionary<string, string> functions = new()
         {
-            ["Subtotal"] = "(JsonExpressionValue items) => RoundMoney(items.Sum(item => item.price * item.quantity))",
-            ["ItemCount"] = "(JsonExpressionValue items) => items.Sum(item => item.quantity)",
+            ["CalculateSubtotal"] =
+                "(JsonExpressionValue items) => RoundMoney(items.Sum(item => item.price * item.quantity))",
+            ["CountItems"] = "(JsonExpressionValue items) => items.Sum(item => item.quantity)",
         };
         CSharpExpressionLanguage orderLanguage = new CSharpExpressionLanguageBuilder(language)
             .AddFunctions(functions)
@@ -96,8 +97,8 @@ internal static class CSharpExpressionLanguageBuilderSample
         JsonExpressionEvaluator orderEvaluator = new(orderLanguage);
         JsonNode? result = orderEvaluator.EvaluateJson("""
             {
-                "subtotal": "${{ Subtotal(order.items) }}",
-                "itemCount": "${{ ItemCount(order.items) }}"
+                "subtotal": "${{ CalculateSubtotal(order.items) }}",
+                "itemCount": "${{ CountItems(order.items) }}"
             }
             """, _expressionContext);
         OutputHelpers.Print(result);

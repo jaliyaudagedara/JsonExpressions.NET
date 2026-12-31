@@ -43,7 +43,7 @@ Cause: Cannot read 'number': the value before it is null or missing. Use '?.' to
 
 See also the errors of [JavaScript](javascript/README.md#errors) and [C#](csharp/README.md#errors) expressions.
 
-## When you build a language
+## A function or library that is wrong
 
 `Build()` throws an `InvalidOperationException` for the first function or library that is wrong. Its message says which one, and its inner exception says why:
 
