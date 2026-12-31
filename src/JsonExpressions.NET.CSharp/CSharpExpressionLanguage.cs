@@ -113,10 +113,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
 
         try
         {
-            CompiledExpression compiled = GetCompiled(expression, context, cancellationToken);
-
-            // The caches ask the token only for what they do not have yet.
-            cancellationToken.ThrowIfCancellationRequested();
+            CompiledExpression compiled = GetRunnable(expression, context.Variables.ContainsKey, cancellationToken);
 
             // A running expression cannot be stopped. Writing its result asks the token again.
             return Run(compiled, context, cancellationToken);
@@ -128,9 +125,12 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     }
 
     /// <exception cref="ArgumentException">A variable has the name of a function or a library.</exception>
-    internal CompiledExpression GetCompiled(string text, ExpressionContext context, CancellationToken cancellationToken)
+    internal CompiledExpression GetCompiled(
+        string text,
+        Func<string, bool> isVariable,
+        CancellationToken cancellationToken)
     {
-        _code.ThrowIfNameOfVariable(context.Variables);
+        _code.ThrowIfNameOfVariable(isVariable);
 
         ParsedExpression expression = _parsedExpressions.GetOrAdd(
             text,
@@ -138,13 +138,28 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
             cancellationToken);
         List<string> variableNames =
         [
-            .. expression.Identifiers.Where(context.Variables.ContainsKey).Order(StringComparer.Ordinal),
+            .. expression.Identifiers.Where(isVariable).Order(StringComparer.Ordinal),
         ];
 
         return _compiledExpressions.GetOrAdd(
             new ExpressionKey(text, string.Join(',', variableNames)),
             _ => Compile(expression, variableNames),
             cancellationToken);
+    }
+
+    /// <exception cref="InvalidOperationException">The expression does not compile.</exception>
+    private CompiledExpression GetRunnable(
+        string text,
+        Func<string, bool> isVariable,
+        CancellationToken cancellationToken)
+    {
+        CompiledExpression compiled = GetCompiled(text, isVariable, cancellationToken);
+
+        // The caches ask the token only for what they do not have yet.
+        cancellationToken.ThrowIfCancellationRequested();
+        compiled.ThrowIfFailed();
+
+        return compiled;
     }
 
     private CompiledExpression Compile(ParsedExpression expression, List<string> variableNames)

@@ -103,7 +103,8 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
             deadline.Begin(_configuration.ExpressionTimeout, cancellationToken);
             long startTimestamp = Stopwatch.GetTimestamp();
             new CodeBinder(engine).Bind(_code);
-            binder.Bind(context.Variables, _code);
+            _code.CheckVariableNames(context.Variables.Keys);
+            binder.Bind(context.Variables);
             JsValue value = Settle(engine.Evaluate(expression), startTimestamp, cancellationToken);
             JsonNode? result = serializer.Serialize(value);
 

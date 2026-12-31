@@ -9,7 +9,6 @@ using Jint;
 using Jint.Constraints;
 using Jint.Native;
 using Jint.Runtime;
-using JsonExpressions.NET.JavaScript.Engines;
 using JsonExpressions.NET.JavaScript.Errors;
 
 namespace JsonExpressions.NET.JavaScript.Values;
@@ -55,21 +54,10 @@ internal sealed class VariableBinder
         };
     }
 
-    // The code is already in the engine. Its names are taken, because one name means one thing to an expression.
-    public void Bind(IReadOnlyDictionary<string, JsonNode?> variables, PreparedCode code)
+    public void Bind(IReadOnlyDictionary<string, JsonNode?> variables)
     {
         foreach ((string name, JsonNode? node) in variables)
         {
-            if (ReservedNames.Contains(name))
-            {
-                throw VariableErrors.CreateReservedNameException(name);
-            }
-
-            if (code.FindKind(name) is string kind)
-            {
-                throw VariableErrors.CreateNameTakenException(kind, name);
-            }
-
             _engine.Advanced.AddLazyGlobal(name, _ => ToJavaScript(name, node));
         }
     }
