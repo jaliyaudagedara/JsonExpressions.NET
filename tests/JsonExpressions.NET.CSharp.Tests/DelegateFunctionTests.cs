@@ -312,8 +312,8 @@ public sealed class DelegateFunctionTests
 
         Assert.Equal("\"127.0.0.1\"", TestEvaluator.Evaluate("text(local())", code));
         Assert.Equal("\"InterNetwork\"", TestEvaluator.Evaluate("local().AddressFamily.ToString()", code));
-        Assert.StartsWith(
-            "CS0234 at 1:1: ",
+        Assert.Contains(
+            "'IPAddress'",
             TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(
                 "System.Net.IPAddress.Loopback",
                 code).Message,

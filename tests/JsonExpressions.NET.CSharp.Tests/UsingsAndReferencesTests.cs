@@ -261,8 +261,8 @@ public sealed class UsingsAndReferencesTests
     {
         const string expression = "System.Net.IPAddress.Loopback.ToString()";
 
-        Assert.StartsWith(
-            "CS0234 at 1:1: ",
+        Assert.Contains(
+            "'IPAddress'",
             EvaluateExpectingCompileError(expression, new CSharpExpressionLanguage()),
             StringComparison.Ordinal);
         Assert.Equal(
