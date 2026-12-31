@@ -134,28 +134,7 @@ public class JsonExpressionEvaluator
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        JsonNode? document;
-        TypedStrings? typedStrings = null;
-        try
-        {
-            document = JsonText.Parse(json);
-            typedStrings = new TypedStrings(json);
-        }
-        catch (JsonException exception) when (exception.LineNumber is not null)
-        {
-            JsonRewrite asWritten = new(json);
-            int openMarkerStart = MarkersAsWritten.Read(json, _language, asWritten);
-
-            if (openMarkerStart >= 0)
-            {
-                throw asWritten.CreateException(
-                    DescribeMarkerWithoutEnd(json.AsSpan(openMarkerStart)),
-                    openMarkerStart,
-                    exception);
-            }
-
-            document = Parse(asWritten);
-        }
+        (JsonNode? document, TypedStrings? typedStrings) = ParseDocument(json);
 
         return EvaluateDocument(document, typedStrings, context, cancellationToken);
     }
@@ -182,6 +161,30 @@ public class JsonExpressionEvaluator
         ArgumentNullException.ThrowIfNull(value);
 
         return EvaluateNode(JsonValue.Create(value), context, cancellationToken);
+    }
+
+    // The strings as typed are only there when the text is valid JSON.
+    private (JsonNode? Document, TypedStrings? TypedStrings) ParseDocument(string json)
+    {
+        try
+        {
+            return (JsonText.Parse(json), new TypedStrings(json));
+        }
+        catch (JsonException exception) when (exception.LineNumber is not null)
+        {
+            JsonRewrite asWritten = new(json);
+            int openMarkerStart = MarkersAsWritten.Read(json, _language, asWritten);
+
+            if (openMarkerStart >= 0)
+            {
+                throw asWritten.CreateException(
+                    DescribeMarkerWithoutEnd(json.AsSpan(openMarkerStart)),
+                    openMarkerStart,
+                    exception);
+            }
+
+            return (Parse(asWritten), TypedStrings: null);
+        }
     }
 
     private static JsonNode? Parse(JsonRewrite asWritten)
@@ -216,12 +219,7 @@ public class JsonExpressionEvaluator
         ExpressionContext context,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        using CancellationTokenSource timeoutSource =
-            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(_documentTimeout);
-
+        using CancellationTokenSource timeoutSource = StartTimeout(cancellationToken);
         DocumentEvaluation evaluation = new(
             _language,
             _documentTimeout,
@@ -232,6 +230,16 @@ public class JsonExpressionEvaluator
             cancellationToken,
             timeoutSource.Token);
 
-        return evaluation.EvaluateNode(document);
+        return evaluation.Walk(document);
+    }
+
+    private CancellationTokenSource StartTimeout(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(_documentTimeout);
+
+        return timeoutSource;
     }
 }

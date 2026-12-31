@@ -15,7 +15,10 @@ internal static class Unloading
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static CompiledExpression Compile(CSharpExpressionLanguage language, string expression)
     {
-        return language.GetCompiled(expression, TestShop.CreateContext(), TestContext.Current.CancellationToken);
+        return language.GetCompiled(
+            expression,
+            TestShop.CreateContext().Variables.ContainsKey,
+            TestContext.Current.CancellationToken);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

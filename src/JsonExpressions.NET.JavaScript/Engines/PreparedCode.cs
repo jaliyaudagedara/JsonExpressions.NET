@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Acornima.Ast;
 using Jint;
+using JsonExpressions.NET.JavaScript.Errors;
 using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.JavaScript.Engines;
@@ -33,6 +34,26 @@ internal sealed class PreparedCode
     public string? FindKind(string name)
     {
         return _kinds.GetValueOrDefault(name);
+    }
+
+    /// <summary>
+    /// Checks that variables can have these names. One name means one thing to an expression.
+    /// </summary>
+    /// <exception cref="ArgumentException">A name is reserved, or a function or a library has it.</exception>
+    public void CheckVariableNames(IEnumerable<string> variableNames)
+    {
+        foreach (string name in variableNames)
+        {
+            if (ReservedNames.Contains(name))
+            {
+                throw VariableErrors.CreateReservedNameException(name);
+            }
+
+            if (FindKind(name) is string kind)
+            {
+                throw VariableErrors.CreateNameTakenException(kind, name);
+            }
+        }
     }
 
     public PreparedCode With(

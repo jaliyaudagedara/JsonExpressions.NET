@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Reflection;
-using System.Text.Json.Nodes;
 using JsonExpressions.NET.CSharp.Compiling;
 using JsonExpressions.NET.CSharp.Functions;
 using JsonExpressions.NET.CSharp.Libraries;
@@ -33,13 +32,13 @@ internal sealed class CompiledCode
         CompiledFunctions.None);
 
     /// <summary>
-    /// Throws when a context has a variable with the name of a function or a library. The language cannot know the
+    /// Throws when a variable has the name of a function or a library. The language cannot know the
     /// variables when it is created, so every expression checks.
     /// </summary>
-    public void ThrowIfNameOfVariable(IReadOnlyDictionary<string, JsonNode?> variables)
+    public void ThrowIfNameOfVariable(Func<string, bool> isVariable)
     {
-        ThrowIfNameOfVariable(variables, Functions.Names, LanguageMessages.FunctionKind);
-        ThrowIfNameOfVariable(variables, Libraries.Names, LanguageMessages.LibraryKind);
+        ThrowIfNameOfVariable(isVariable, Functions.Names, LanguageMessages.FunctionKind);
+        ThrowIfNameOfVariable(isVariable, Libraries.Names, LanguageMessages.LibraryKind);
     }
 
     /// <summary>
@@ -77,11 +76,11 @@ internal sealed class CompiledCode
     }
 
     private static void ThrowIfNameOfVariable(
-        IReadOnlyDictionary<string, JsonNode?> variables,
+        Func<string, bool> isVariable,
         ImmutableArray<string> names,
         string kind)
     {
-        string? name = names.FirstOrDefault(variables.ContainsKey);
+        string? name = names.FirstOrDefault(isVariable);
 
         if (name is not null)
         {
