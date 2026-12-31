@@ -28,7 +28,8 @@ internal static class NameFinder
         FrozenSet<string> identifiers,
         SyntaxNode text,
         FrozenSet<string> methodNames,
-        Func<IMethodSymbol, bool> isMethod)
+        Func<IMethodSymbol, bool> isMethod,
+        CancellationToken cancellationToken = default)
     {
         // Only then, because the compiler reads the whole text once more for it.
         if (!identifiers.Overlaps(methodNames))
@@ -37,7 +38,8 @@ internal static class NameFinder
         }
 
         return FindIdentifierNodes(text)
-            .Where(name => methodNames.Contains(name.Identifier.ValueText) && IsMethod(model.GetSymbolInfo(name)));
+            .Where(name => methodNames.Contains(name.Identifier.ValueText)
+                && IsMethod(model.GetSymbolInfo(name, cancellationToken)));
 
         // The candidates are there when the arguments are wrong, and for a method that is not called.
         bool IsMethod(SymbolInfo symbol)

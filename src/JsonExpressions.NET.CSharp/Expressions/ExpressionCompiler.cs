@@ -14,42 +14,53 @@ internal static class ExpressionCompiler
 {
     private const string RunMethod = $"{SourceNames.GeneratedPrefix}Run";
 
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
     public static CompiledExpression Compile(
         ParsedExpression expression,
         IReadOnlyList<string> variableNames,
-        CompiledCode code)
+        CompiledCode code,
+        CancellationToken cancellationToken)
     {
         if (expression.Error is not null)
         {
             return CompiledExpression.CreateFailed(expression.Error);
         }
 
-        return CompileThread.Run(() => CompileOnThisThread(expression, variableNames, code));
+        return CompileThread.Run(() => CompileOnThisThread(expression, variableNames, code, cancellationToken));
     }
 
     private static CompiledExpression CompileOnThisThread(
         ParsedExpression expression,
         IReadOnlyList<string> variableNames,
-        CompiledCode code)
+        CompiledCode code,
+        CancellationToken cancellationToken)
     {
-        SyntaxTree file = CompilationFactory.Parse(CreateSource(expression, variableNames, code));
+        SyntaxTree file = CompilationFactory.Parse(CreateSource(expression, variableNames, code), cancellationToken);
         CSharpCompilation compilation = CompilationFactory.Create(
             SourceNames.ExpressionAssemblyName,
-            [CompilationFactory.Parse(GeneratedSource.CreateProperties(expression.PropertyNames)), file],
+            [
+                CompilationFactory.Parse(
+                    GeneratedSource.CreateProperties(expression.PropertyNames),
+                    cancellationToken),
+                file,
+            ],
             code.Scope,
             code.Libraries.Assemblies,
             code.Functions.References);
         CompileError? error = ObjectMembers.FindUse(
             compilation.GetSemanticModel(file),
             expression.Identifiers,
-            file.GetRoot());
+            file.GetRoot(cancellationToken),
+            cancellationToken);
 
         if (error is not null)
         {
             return CompiledExpression.CreateFailed(error);
         }
 
-        (byte[]? image, ImmutableArray<Diagnostic> diagnostics) = CompilationFactory.Emit(compilation);
+        (byte[]? image, ImmutableArray<Diagnostic> diagnostics) = CompilationFactory.Emit(
+            compilation,
+            cancellationToken);
 
         if (image is null)
         {

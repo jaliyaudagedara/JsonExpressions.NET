@@ -47,9 +47,9 @@ internal static class CompilationFactory
     /// <summary>
     /// Parses the text of one file. Call it on <see cref="CompileThread"/>.
     /// </summary>
-    public static SyntaxTree Parse(string source)
+    public static SyntaxTree Parse(string source, CancellationToken cancellationToken = default)
     {
-        return CSharpSyntaxTree.ParseText(source, ParseOptions);
+        return CSharpSyntaxTree.ParseText(source, ParseOptions, cancellationToken: cancellationToken);
     }
 
     /// <param name="assemblyName">The name of the assembly that it becomes.</param>
@@ -75,10 +75,12 @@ internal static class CompilationFactory
     /// Compiles an assembly. Call it on <see cref="CompileThread"/>.
     /// </summary>
     /// <returns>The assembly, or <see langword="null"/> and the errors.</returns>
-    public static (byte[]? Image, ImmutableArray<Diagnostic> Diagnostics) Emit(CSharpCompilation compilation)
+    public static (byte[]? Image, ImmutableArray<Diagnostic> Diagnostics) Emit(
+        CSharpCompilation compilation,
+        CancellationToken cancellationToken = default)
     {
         using MemoryStream image = new();
-        EmitResult result = compilation.Emit(image);
+        EmitResult result = compilation.Emit(image, cancellationToken: cancellationToken);
 
         return (result.Success ? image.ToArray() : null, result.Diagnostics);
     }
