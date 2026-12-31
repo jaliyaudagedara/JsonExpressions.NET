@@ -16,7 +16,6 @@ internal sealed class DependencyResolver : MetadataReferenceResolver
 
     private static readonly ConcurrentDictionary<Assembly, PortableExecutableReference> _references = new();
 
-    // Their own dependencies are left out, because those are most of .NET.
     private static readonly ImmutableArray<PortableExecutableReference> _defaultReferences =
         [.. CompilationScope.DefaultAssemblies.Select(CreateVisibleReference)];
 
@@ -41,11 +40,6 @@ internal sealed class DependencyResolver : MetadataReferenceResolver
         MetadataReference definition,
         AssemblyIdentity referenceIdentity)
     {
-        if (_defaultReferences.Contains(definition))
-        {
-            return null;
-        }
-
         try
         {
             return GetReference(Assembly.Load(new AssemblyName(referenceIdentity.GetDisplayName())));
