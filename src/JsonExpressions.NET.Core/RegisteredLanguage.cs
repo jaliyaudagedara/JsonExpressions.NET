@@ -5,19 +5,19 @@ namespace JsonExpressions.NET;
 /// <summary>
 /// A language that the services have, whatever its type.
 /// </summary>
-internal abstract class RegisteredLanguage
+internal interface IRegisteredLanguage
 {
-    public abstract string TypeName { get; }
+    string TypeName { get; }
 
-    public abstract JsonExpressionEvaluator GetEvaluator(IServiceProvider services);
+    JsonExpressionEvaluator GetEvaluator(IServiceProvider services);
 }
 
-internal sealed class RegisteredLanguage<TLanguage> : RegisteredLanguage
+internal sealed class RegisteredLanguage<TLanguage> : IRegisteredLanguage
     where TLanguage : IExpressionLanguage
 {
-    public override string TypeName => typeof(TLanguage).Name;
+    public string TypeName => typeof(TLanguage).Name;
 
-    public override JsonExpressionEvaluator GetEvaluator(IServiceProvider services)
+    public JsonExpressionEvaluator GetEvaluator(IServiceProvider services)
     {
         return services.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
     }

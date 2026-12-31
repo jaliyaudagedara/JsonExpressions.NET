@@ -107,20 +107,9 @@ public sealed class ExpressionContext
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        if (name.Length == 0 || char.IsAsciiDigit(name[0]))
-        {
-            return false;
-        }
-
-        foreach (char character in name)
-        {
-            if (!char.IsAsciiLetterOrDigit(character) && character != '_')
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return name.Length > 0
+            && !char.IsAsciiDigit(name[0])
+            && name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
     }
 
     private static void ThrowIfInvalidName(string name)
@@ -139,17 +128,25 @@ public sealed class ExpressionContext
             return;
         }
 
-        double number = value.TryGetValue(out float single)
-            ? single
-            : value.TryGetValue(out double full) ? full : 0;
+        if (value.TryGetValue(out float single))
+        {
+            ThrowIfNotFinite(name, single, nameof(node));
+        }
+        else if (value.TryGetValue(out double number))
+        {
+            ThrowIfNotFinite(name, number, nameof(node));
+        }
+    }
 
+    private static void ThrowIfNotFinite(string name, double number, string parameterName)
+    {
         if (!double.IsFinite(number))
         {
             throw new ArgumentException(
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"The variable '{name}' is {number}, and JSON has no such number."),
-                nameof(node));
+                parameterName);
         }
     }
 }

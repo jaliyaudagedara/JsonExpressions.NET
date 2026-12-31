@@ -33,43 +33,23 @@ internal static class ExpressionEnd
             {
                 Token token = tokenizer.GetToken();
 
-                if (token.Kind == TokenKind.EOF)
+                switch (token.Kind)
                 {
-                    return -1;
-                }
-
-                if (token.Kind == TokenKind.RegExpLiteral)
-                {
-                    // JSON reads \b as a backspace, which nobody types there: the code is then read as it was typed.
-                    if (code.AsSpan(token.Start..token.End).Contains('\b'))
-                    {
+                    case TokenKind.EOF:
                         return -1;
-                    }
 
-                    if (slashAfterRegex < 0)
-                    {
+                    // JSON reads \b as a backspace, which nobody types there: the code is then read as it was typed.
+                    case TokenKind.RegExpLiteral when code.AsSpan(token.Start..token.End).Contains('\b'):
+                        return -1;
+                    case TokenKind.RegExpLiteral when slashAfterRegex < 0:
                         slashAfterRegex = FindSlashOnSameLine(code, token.End);
-                    }
-                }
-
-                if (token.Kind != TokenKind.Punctuator)
-                {
-                    continue;
-                }
-
-                switch (token.Value)
-                {
-                    case OpenBrace or OpenTemplateBrace:
+                        break;
+                    case TokenKind.Punctuator when token.Value is OpenBrace or OpenTemplateBrace:
                         depth++;
                         break;
-                    case CloseBrace when depth == 0:
-                        bool isEnd = code.AsSpan(token.End).StartsWith('}')
-                            && (slashAfterRegex < 0
-                                || slashAfterRegex > token.Start
-                                || IsJavaScript(code[..token.Start]));
-
-                        return isEnd ? token.Start : -1;
-                    case CloseBrace:
+                    case TokenKind.Punctuator when token.Value is CloseBrace && depth == 0:
+                        return IsEnd(code, token, slashAfterRegex) ? token.Start : -1;
+                    case TokenKind.Punctuator when token.Value is CloseBrace:
                         depth--;
                         break;
                 }
@@ -79,6 +59,14 @@ internal static class ExpressionEnd
         {
             return -1;
         }
+    }
+
+    private static bool IsEnd(string code, Token closeBrace, int slashAfterRegex)
+    {
+        return code.AsSpan(closeBrace.End).StartsWith('}')
+            && (slashAfterRegex < 0
+                || slashAfterRegex > closeBrace.Start
+                || IsJavaScript(code[..closeBrace.Start]));
     }
 
     private static int FindSlashOnSameLine(string code, int start)

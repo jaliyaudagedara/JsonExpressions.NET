@@ -113,7 +113,7 @@ public sealed partial class JsonExpressionValue
     /// </summary>
     public static implicit operator decimal(JsonExpressionValue? value)
     {
-        return Require(value).Number;
+        return Require(value).ParseNumber();
     }
 
     /// <summary>
@@ -316,7 +316,7 @@ public sealed partial class JsonExpressionValue
     {
         return left?._kind == JsonValueKind.String || right?._kind == JsonValueKind.String
             ? $"{left}{right}"
-            : Require(left).Number + Require(right).Number;
+            : Require(left).ParseNumber() + Require(right).ParseNumber();
     }
 
     /// <summary>
@@ -340,7 +340,7 @@ public sealed partial class JsonExpressionValue
         value = Require(value);
 
         return value.ExactNumber.IsInteger
-            ? value.Number
+            ? value.ParseNumber()
             : throw new InvalidOperationException(
                 "The number is not an integer. Use Math.Round or Math.Truncate first.");
     }

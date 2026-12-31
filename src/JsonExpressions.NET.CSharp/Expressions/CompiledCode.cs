@@ -81,12 +81,11 @@ internal sealed class CompiledCode
         ImmutableArray<string> names,
         string kind)
     {
-        foreach (string name in names)
+        string? name = names.FirstOrDefault(variables.ContainsKey);
+
+        if (name is not null)
         {
-            if (variables.ContainsKey(name))
-            {
-                throw new ArgumentException(LanguageMessages.VariableHasNameOf(kind, name));
-            }
+            throw new ArgumentException(LanguageMessages.VariableHasNameOf(kind, name));
         }
     }
 

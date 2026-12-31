@@ -13,7 +13,7 @@ internal sealed class TypedStrings
 
     private byte[]? _utf8Json;
 
-    private JsonReaderState _readerState;
+    private JsonReaderState _jsonReaderState;
 
     private int _readLength;
 
@@ -32,20 +32,20 @@ internal sealed class TypedStrings
     public string Read(int index)
     {
         _utf8Json ??= Encoding.UTF8.GetBytes(_json);
-        Utf8JsonReader reader = new(_utf8Json.AsSpan(_readLength), isFinalBlock: true, _readerState);
+        Utf8JsonReader jsonReader = new(_utf8Json.AsSpan(_readLength), isFinalBlock: true, _jsonReaderState);
         string typed = string.Empty;
 
-        while (reader.Read())
+        while (jsonReader.Read())
         {
-            if (reader.TokenType == JsonTokenType.String && _readCount++ == index)
+            if (jsonReader.TokenType == JsonTokenType.String && _readCount++ == index)
             {
-                typed = Encoding.UTF8.GetString(reader.ValueSpan);
+                typed = Encoding.UTF8.GetString(jsonReader.ValueSpan);
                 break;
             }
         }
 
-        _readLength += (int)reader.BytesConsumed;
-        _readerState = reader.CurrentState;
+        _readLength += (int)jsonReader.BytesConsumed;
+        _jsonReaderState = jsonReader.CurrentState;
 
         return typed;
     }

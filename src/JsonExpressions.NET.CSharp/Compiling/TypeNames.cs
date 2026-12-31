@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 using Microsoft.CodeAnalysis;
 
 namespace JsonExpressions.NET.CSharp.Compiling;
@@ -39,12 +40,12 @@ internal static class TypeNames
     /// </summary>
     public static string Write(Type type)
     {
-        string ranks = string.Empty;
+        StringBuilder ranks = new();
 
         // C# writes the outer array first: int[][,] is an array of int[,].
         while (type.IsArray)
         {
-            ranks += $"[{new string(',', type.GetArrayRank() - 1)}]";
+            ranks.Append('[').Append(',', type.GetArrayRank() - 1).Append(']');
             type = type.GetElementType()!;
         }
 

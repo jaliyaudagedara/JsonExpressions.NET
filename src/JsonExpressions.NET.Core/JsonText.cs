@@ -73,9 +73,9 @@ internal static class JsonText
         }
 
         ArrayBufferWriter<byte> buffer = new();
-        using Utf8JsonWriter writer = new(buffer, _writerOptions with { MaxDepth = remainingDepth });
-        node.WriteTo(writer);
-        writer.Flush();
+        using Utf8JsonWriter jsonWriter = new(buffer, _writerOptions with { MaxDepth = remainingDepth });
+        node.WriteTo(jsonWriter);
+        jsonWriter.Flush();
 
         return buffer.WrittenSpan;
     }

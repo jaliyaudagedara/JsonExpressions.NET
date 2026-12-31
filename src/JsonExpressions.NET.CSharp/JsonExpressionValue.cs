@@ -179,7 +179,7 @@ public sealed partial class JsonExpressionValue :
         }
 
         return _kind == JsonValueKind.Number
-            ? Number.ToString(format, formatProvider ?? CultureInfo.InvariantCulture)
+            ? ParseNumber().ToString(format, formatProvider ?? CultureInfo.InvariantCulture)
             : throw CreateFormatException(format);
     }
 
@@ -234,40 +234,37 @@ public sealed partial class JsonExpressionValue :
 
     private JsonNumber ExactNumber => JsonNumber.Parse(NumberText);
 
-    private decimal Number
-    {
-        get
-        {
-            decimal number;
-            try
-            {
-                number = decimal.Parse(NumberText, NumberStyles.Float, CultureInfo.InvariantCulture);
-            }
-            catch (OverflowException exception)
-            {
-                throw new OverflowException(
-                    "The number is too large for decimal, which C# expressions calculate with. Use To<BigInteger>() "
-                    + "or To<double>().",
-                    exception);
-            }
-
-            // A decimal has 28 places after the point, and gives zero for a number that starts after them.
-            if (number == 0 && ExactNumber.Sign != 0)
-            {
-                throw new OverflowException(
-                    "The number is too small for decimal, which C# expressions calculate with. Use To<double>().");
-            }
-
-            return number;
-        }
-    }
-
     private bool Boolean => _kind switch
     {
         JsonValueKind.True => true,
         JsonValueKind.False => false,
         _ => throw CreateWrongKindException("a boolean"),
     };
+
+    private decimal ParseNumber()
+    {
+        decimal number;
+        try
+        {
+            number = decimal.Parse(NumberText, NumberStyles.Float, CultureInfo.InvariantCulture);
+        }
+        catch (OverflowException exception)
+        {
+            throw new OverflowException(
+                "The number is too large for decimal, which C# expressions calculate with. Use To<BigInteger>() "
+                + "or To<double>().",
+                exception);
+        }
+
+        // A decimal has 28 places after the point, and gives zero for a number that starts after them.
+        if (number == 0 && ExactNumber.Sign != 0)
+        {
+            throw new OverflowException(
+                "The number is too small for decimal, which C# expressions calculate with. Use To<double>().");
+        }
+
+        return number;
+    }
 
     private static JsonExpressionValue Require(JsonExpressionValue? value)
     {

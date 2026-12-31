@@ -83,18 +83,22 @@ internal static class StringValueParser
                 return (segments, markerStart);
             }
 
-            string expression = value[expressionStart..markerEnd].Trim();
-
-            if (expression.Length == 0)
-            {
-                throw new InvalidMarkerException(
-                    $"The '{MarkerStart}' marker at index {markerStart} has no expression.");
-            }
-
-            segments.Add(new StringValueSegment(expression, IsExpression: true));
+            segments.Add(ReadExpression(value, markerStart, markerEnd));
             position = markerEnd + MarkerEnd.Length;
         }
 
         return (segments, OpenMarkerStart: -1);
+    }
+
+    private static StringValueSegment ReadExpression(string value, int markerStart, int markerEnd)
+    {
+        string expression = value[(markerStart + MarkerStart.Length)..markerEnd].Trim();
+
+        if (expression.Length == 0)
+        {
+            throw new InvalidMarkerException($"The '{MarkerStart}' marker at index {markerStart} has no expression.");
+        }
+
+        return new StringValueSegment(expression, IsExpression: true);
     }
 }
