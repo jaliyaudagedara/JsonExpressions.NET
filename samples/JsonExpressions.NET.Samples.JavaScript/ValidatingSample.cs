@@ -22,7 +22,7 @@ internal static class ValidatingSample
             """, ["customer", "order"]);
         foreach (JsonExpressionError error in errors)
         {
-            Console.WriteLine($"{error.Path}: {error.Exception?.Message ?? error.Message}");
+            Console.WriteLine($"{error.Path}: {error.Message}");
         }
     }
 }

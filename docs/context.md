@@ -23,10 +23,10 @@ ExpressionContext expressionContext = new ExpressionContext()
 
 - Don't pass a string to `WithNode`. The compiler reports it: see [JSONEXPR001](errors.md#jsonexpr001-a-string-can-be-json-or-plain-text).
 - Each method returns a new context. The one you call it on doesn't change.
-- JSON has no dates, so a date becomes text: `WithNode("placedAt", date)`.
+- JSON has no dates, so `WithNode("placedAt", date)` makes it text, such as `2026-12-22T09:30:00Z`.
 - JSON has no `NaN` or infinity, so a variable can't be one: you get an `ArgumentException`.
 - An expression can read every variable, so pass only what its author may see.
-- A name has only the letters A to Z and a to z, digits and `_`. It can't start with a digit.
+- A name has only the letters A to Z and a to z, digits and `_`. It can't start with a digit. JavaScript also [reserves some names](javascript/README.md#names).
 
 ## An object of your app
 

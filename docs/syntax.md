@@ -50,7 +50,7 @@ This gives `{"shipping":"standard"}`.
 
 Text with a plain `"` or a line break in a marker isn't valid JSON. `EvaluateJson` reads it, but other tools may not. To save it as JSON, use a `JsonObject` of System.Text.Json or a serializer.
 
-If one marker has a plain `"` or a line break, the code of every marker in that text is taken as it is written. So don't write `\"` for a quote in another one.
+If one marker has a plain `"` or a line break, write a plain `"` in all markers of that document, not `\"`.
 
 ## The end of a marker
 

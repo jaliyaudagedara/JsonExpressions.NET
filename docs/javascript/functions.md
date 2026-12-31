@@ -28,7 +28,7 @@ With the [example data](../example-data.md):
 | `${{ roundMoney(order.items[0].price * 0.15) }}` | `1.52` |
 | `${{ lineTotal(order.items[0], taxRate) }}` | `23.23` |
 
-`${{ today() }}` gives the current date.
+`${{ today() }}` gives the current date. `roundMoney` can be a cent off, because JavaScript has no `decimal`: see [Numbers](README.md#numbers).
 
 - Write an arrow function or a `function`, without a `;` at the end.
 - Pass the values a function needs as parameters, as `taxRate` here.

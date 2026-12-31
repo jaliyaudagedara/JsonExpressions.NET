@@ -44,6 +44,8 @@ Every value is a plain JavaScript value:
 
 An expression gets a copy of the variables. If it changes them, your data stays the same.
 
+Each expression copies the variables it reads, which takes time if a variable is large. To read many values from a large variable, write one expression that returns an object.
+
 ## Null and missing properties
 
 | Expression | Result |
@@ -77,7 +79,7 @@ To give an object, write parentheses around it, because JavaScript reads a `{` a
 
 ## Backslashes
 
-`/\d+/` and `'\n'` work as you write them. Only `\\` can be read as JSON, on one line without a `"`: `'a\\b'` becomes `'a\b'`. Write such code with double quotes or over several lines. For example, `"${{ "a\\b" }}"` gives `"a\\b"`.
+`/\d+/` and `'\n'` work as you write them. On one line without a plain `"`, JSON turns `\\` into `\`, so `'a\\b'` becomes `'a\b'`. To keep both, write the code with double quotes or over several lines: `"${{ "a\\b" }}"` gives `"a\\b"`.
 
 ## Dates
 
@@ -91,8 +93,9 @@ The [exception](../errors.md) has the cause as its inner exception:
 |---|---|
 | `JavaScriptException` of Jint | The expression threw an error, or is not valid JavaScript |
 | `PromiseRejectedException` of Jint | The expression gave a `Promise` that was rejected |
-| `ParseErrorException` of Acornima, the parser of Jint | The expression is not valid JavaScript, when you [validate](../evaluating.md#validating) it |
+| `SyntaxErrorException` of Acornima, the parser of Jint | The expression is not valid JavaScript, when you [validate](../evaluating.md#validating) it |
 | `InvalidOperationException` | Its result can't be JSON, such as a function without `()` |
+| `ArgumentException` | A variable has a [reserved name](#names), or the name of a function or a library |
 
 If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The line is counted from 1, in the expression, and the column from 0.
 

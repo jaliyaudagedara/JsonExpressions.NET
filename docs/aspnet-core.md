@@ -39,11 +39,29 @@ For C# expressions, call `AddCSharpExpressions()` instead. The rest of this page
 To customize the [options of the language](javascript/options.md):
 
 ```csharp
+using JsonExpressions.NET.JavaScript;
+
 builder.Services.AddJavaScriptExpressions(
     options => options.ExpressionTimeout = TimeSpan.FromSeconds(1));
 ```
 
-These are normal .NET options, so `builder.Services.Configure<JavaScriptExpressionLanguageOptions>(...)` works too, also with a section of your configuration.
+These are normal .NET options, so you can also read them from `appsettings.json`:
+
+```json
+{
+  "Expressions": {
+    "ExpressionTimeout": "00:00:01"
+  }
+}
+```
+
+```csharp
+builder.Services.AddJavaScriptExpressions();
+builder.Services.Configure<JavaScriptExpressionLanguageOptions>(
+    builder.Configuration.GetSection("Expressions"));
+```
+
+Write the time as hours, minutes and seconds. .NET reads `"1"` as one day.
 
 To customize the [options of the evaluator](evaluating.md#options):
 
@@ -59,7 +77,7 @@ builder.Services.Configure<JsonExpressionEvaluatorOptions>(
 ```csharp
 JavaScriptLibrary moment = JavaScriptLibrary.FromFile(Path.Combine(AppContext.BaseDirectory, "moment.min.js"));
 builder.Services.AddJavaScriptExpressions((serviceProvider, languageBuilder) => languageBuilder
-    .AddFunctions("roundMoney", "value => Math.round(value * 100) / 100")
+    .AddFunctions("initials", "name => name.split(' ').map(part => part[0]).join('')")
     .AddLibraries("moment", moment));
 ```
 
@@ -71,7 +89,7 @@ To set options too, pass both:
 builder.Services.AddJavaScriptExpressions(
     options => options.ExpressionTimeout = TimeSpan.FromSeconds(1),
     (serviceProvider, languageBuilder) => languageBuilder
-        .AddFunctions("roundMoney", "value => Math.round(value * 100) / 100"));
+        .AddFunctions("initials", "name => name.split(' ').map(part => part[0]).join('')"));
 ```
 
 To [customize the language](customizing-a-language.md) while your app runs, you need the language itself. Ask for a `JavaScriptExpressionLanguage` or a `CSharpExpressionLanguage`, as you ask for the evaluator.
@@ -118,31 +136,22 @@ With both registered, asking for a plain `JsonExpressionEvaluator` throws an exc
 
 ## Errors
 
-If an expression fails, the response has status 500. To give a 400 with the reason, catch the [exception](errors.md):
+If an expression fails, the response has status 500.
+
+If the document comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first. Then [validate](evaluating.md#validating) it, and give a 400 with the mistakes:
 
 ```csharp
 app.MapPost(
-    "/orders/total",
-    (JsonObject order, JsonExpressionEvaluator evaluator) =>
+    "/documents/validate",
+    (JsonObject document, JsonExpressionEvaluator evaluator) =>
     {
-        ExpressionContext expressionContext = new ExpressionContext()
-            .WithNode("order", order);
+        IReadOnlyList<JsonExpressionError> errors = evaluator.ValidateNode(document, ["order"]);
 
-        try
-        {
-            return Results.Ok(evaluator.EvaluateString("${{ order.total * 2 }}", expressionContext));
-        }
-        catch (JsonExpressionException exception)
-        {
-            return Results.Problem(
-                title: exception.Message,
-                detail: exception.InnerException?.Message,
-                statusCode: StatusCodes.Status400BadRequest);
-        }
+        return errors.Count == 0 ? Results.Ok() : Results.BadRequest(errors);
     });
 ```
 
-The `detail` can contain [your data](security.md#your-data-in-exceptions).
+When you evaluate it, catch the [`JsonExpressionException`](errors.md) too. Its inner exception can contain [your data](security.md#your-data-in-exceptions).
 
 ## Finding mistakes at startup
 
@@ -154,4 +163,6 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
 
-The first request with a C# expression also compiles it, so it is slow. To do that at startup, [validate](evaluating.md#validating) your document once.
+## The first C# request
+
+The first request with a C# expression also compiles it, so it is slow. To do that at startup, [validate](evaluating.md#validating) your documents once.

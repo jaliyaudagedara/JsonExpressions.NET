@@ -2,7 +2,7 @@
 
 A .NET library that lets you write logic in JSON, in JavaScript or C#.
 
-Your app has some data, here an `order`:
+Your app has some data. Here it is a variable with the name `order`:
 
 ```json
 {
@@ -103,7 +103,7 @@ ExpressionContext expressionContext = new ExpressionContext()
     .WithString("shopName", "Paper Shop");
 ```
 
-`WithJson` takes JSON text, `WithNode` takes a `JsonNode`, number, boolean or `DateTime`, and `WithString` takes plain text. For an object of your app, see [Context][context].
+`WithJson` takes JSON text, `WithNode` takes a `JsonNode`, number, boolean or date, and `WithString` takes plain text. For an object of your app, see [Context][context].
 
 ### JavaScript expressions
 
@@ -215,14 +215,14 @@ In JavaScript, a library is a JavaScript file. This example uses [Moment][moment
 ```csharp
 JavaScriptLibrary moment = JavaScriptLibrary.FromFile(Path.Combine(AppContext.BaseDirectory, "moment.min.js"));
 JavaScriptExpressionLanguage language = new JavaScriptExpressionLanguageBuilder()
-    .AddFunctions("roundMoney", "value => Math.round(value * 100) / 100")
+    .AddFunctions("initials", "name => name.split(' ').map(part => part[0]).join('')")
     .AddLibraries("moment", moment)
     .Build();
 JsonExpressionEvaluator evaluator = new(language);
 
 JsonNode? result = evaluator.EvaluateJson("""
     {
-        "discountAmount": "${{ roundMoney(order.items[0].price * 0.15) }}",
+        "initials": "${{ initials(customer.name) }}",
         "orderDate": "${{ moment.utc(order.placedAt).format('DD MMM YYYY') }}"
     }
     """, expressionContext);
@@ -232,7 +232,7 @@ The result:
 
 ```json
 {
-  "discountAmount": 1.52,
+  "initials": "JD",
   "orderDate": "22 Dec 2026"
 }
 ```
@@ -262,14 +262,14 @@ CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder()
     // Humanizer, for ToQuantity in the summary
     .AddReferences(typeof(StringHumanizeExtensions).Assembly)
     .AddUsings("Humanizer")
-    .AddFunctions("RoundMoney", (decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero))
+    .AddFunctions("Initials", (string name) => string.Concat(name.Split(' ').Select(part => part[0])))
     .AddLibraries("Pricing", typeof(PricingHelper))
     .Build();
 JsonExpressionEvaluator evaluator = new(language);
 
 JsonNode? result = evaluator.EvaluateJson("""
     {
-        "discountAmount": "${{ RoundMoney(order.items[0].price * 0.15m) }}",
+        "initials": "${{ Initials(customer.name) }}",
         "priceWithTax": "${{ Pricing.WithTax(order.items[0].price, 0.15m) }}",
         "summary": "${{ "item".ToQuantity(order.items.Count()) }}"
     }
@@ -282,7 +282,7 @@ This prints:
 
 ```json
 {
-  "discountAmount": 1.52,
+  "initials": "JD",
   "priceWithTax": 11.62,
   "summary": "2 items"
 }
