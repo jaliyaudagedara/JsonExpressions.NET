@@ -10,15 +10,15 @@ ExpressionContext expressionContext = new ExpressionContext()
     }
     """)
     .WithNode("taxRate", 0.15)
-    .WithString("storeName", "Paper Shop");
+    .WithString("shopName", "Paper Shop");
 ```
 
-`${{ customer.name }}` gives `"John Doe"`, `${{ taxRate }}` gives `0.15`, and `${{ storeName }}` gives `"Paper Shop"`.
+`${{ customer.name }}` gives `"John Doe"`, `${{ taxRate }}` gives `0.15`, and `${{ shopName }}` gives `"Paper Shop"`.
 
 | Method | You pass |
 |---|---|
 | `WithJson` | JSON text |
-| `WithNode` | A `JsonNode` you already have, or a number, boolean or date |
+| `WithNode` | A `JsonNode` you already have, or a number, boolean, `DateTime` or `DateTimeOffset` |
 | `WithString` | Text. It stays text, even if it is `true` or JSON |
 
 - Don't pass a string to `WithNode`. The compiler reports it: see [JSONEXPR001](errors.md#jsonexpr001-a-string-can-be-json-or-plain-text).

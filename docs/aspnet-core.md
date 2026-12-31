@@ -63,7 +63,7 @@ builder.Services.AddJavaScriptExpressions((serviceProvider, languageBuilder) => 
     .AddLibraries("moment", moment));
 ```
 
-If you need a service of your app here, get it from `serviceProvider`. Use only singletons, because the language lives as long as the app.
+If you need a service of your app here, get it from `serviceProvider`. Use only singletons, because the language lives as long as the app. A JavaScript function is text and can't call a service: pass what it needs as a variable.
 
 To set options too, pass both:
 
@@ -116,6 +116,34 @@ With the `order` of the [example data](example-data.md), both give `["pen","note
 
 With both registered, asking for a plain `JsonExpressionEvaluator` throws an exception, because it doesn't say which language you want.
 
+## Errors
+
+If an expression fails, the response has status 500. To give a 400 with the reason, catch the [exception](errors.md):
+
+```csharp
+app.MapPost(
+    "/orders/total",
+    (JsonObject order, JsonExpressionEvaluator evaluator) =>
+    {
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", order);
+
+        try
+        {
+            return Results.Ok(evaluator.EvaluateString("${{ order.total * 2 }}", expressionContext));
+        }
+        catch (JsonExpressionException exception)
+        {
+            return Results.Problem(
+                title: exception.Message,
+                detail: exception.InnerException?.Message,
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+    });
+```
+
+The `detail` can contain [your data](security.md#your-data-in-exceptions).
+
 ## Finding mistakes at startup
 
 The language is built when your app first asks for the evaluator. To find a broken function when the app starts, ask for the evaluator before `app.Run()`:
@@ -125,3 +153,5 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 ```
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
+
+The first request with a C# expression also compiles it, so it is slow. To do that at startup, evaluate your document once with example data.

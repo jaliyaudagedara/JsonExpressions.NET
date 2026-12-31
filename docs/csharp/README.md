@@ -61,13 +61,14 @@ Every value is a [`JsonExpressionValue`](json-expression-value.md). Use a dot fo
 | `${{ order.items[0].name }}` | `"pen"` |
 | `${{ order.items.Count() }}` | `2` |
 | `${{ order.items.Where(item => item.price > 5).Select(item => item.name) }}` | `["pen"]` |
+| `${{ order.items.Any(item => item.name == "pen") }}` | `true`. For an array, `Contains` doesn't work |
 | `${{ customer.name.ToString().ToUpper() }}` | `"JOHN DOE"` |
 | `${{ customer["first name"] }}` | `"John"` |
 | `${{ order.items[0].price * 2 }}` | `20.20` |
 
 To call a method of `string`, such as `ToUpper`, write `ToString()` first.
 
-A number from your data is a C# `decimal` when you calculate with it, so prices stay exact.
+A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`: `order.items[0].price * 0.9m`.
 
 ## Null and missing properties
 
@@ -83,7 +84,7 @@ A JSON null and a missing property are both `null`:
 | `${{ (order.discount ?? 0) * 2 }}` | `0` |
 | `${{ (decimal?)order.discount * 2 }}` | `null` |
 
-A misspelt property gives `null`, not an error.
+A misspelt property gives `null`, not an error. If you get an error about null, check the names first, also upper and lower case.
 
 ## Several statements
 
@@ -131,4 +132,4 @@ If an expression doesn't compile, the inner exception of the [`JsonExpressionExc
 - `dynamic` doesn't work, and `await` works only inside an `async` lambda or local function.
 - The first use of an expression compiles it, so it is slow. After that it is fast.
 - Pass values that change as variables of the [context](../context.md), not in the text: `price * rate` is compiled once, but `price * 0.15m` and `price * 0.2m` are two expressions.
-- Return `new { ... }` itself. Each different expression that gives one to `JsonSerializer` stays in memory.
+- To give an object, return `new { ... }` itself, not the text from `JsonSerializer.Serialize(new { ... })`. That keeps some memory for each different expression until your app ends.

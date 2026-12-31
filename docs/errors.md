@@ -36,6 +36,7 @@ Cause: Cannot read 'number': the value before it is null or missing. Use '?.' to
 ```
 
 - If a `${{` is not closed, or has nothing in it, there is no inner exception. The `Message` says what is wrong, and `Expression` is the whole string.
+- `EvaluateJson` can also throw a [`JsonException`](#text-that-is-not-json). Catch both if other people write the JSON.
 - `Language` is the name of the language, `JavaScript` or `C#`.
 - After a timeout, the inner exception is a `TimeoutException`. If the whole document took too long, the `Message` starts with `The document did not finish evaluating`.
 - The inner exception can contain [your data](security.md#your-data-in-exceptions).
@@ -58,7 +59,7 @@ A name that is used twice is an error too. Its inner exception is an `ArgumentEx
 
 ## Text that is not JSON
 
-`EvaluateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. For `EvaluateJson`, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines). If a marker in such text is not closed, the exception has the line and the position of its `${{`, counted from 0. The inner exception is the first error in the JSON, which can be the real cause, such as a comma too many.
+`EvaluateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. For `EvaluateJson`, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines). If a brace or quote in that code is not closed, the exception has the line and the position of its `${{`, counted from 0. Its inner exception is the first error in the JSON. That can be the real cause, such as a comma too many.
 
 For a single string, use `EvaluateString` or `WithString`.
 
