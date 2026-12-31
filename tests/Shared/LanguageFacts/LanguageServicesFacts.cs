@@ -13,11 +13,6 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     where TOptions : class
     where TBuilder : class, IExpressionLanguageBuilder
 {
-    private const int MaxResultLength = 20;
-
-    // A string that every language writes as longer than MaxResultLength.
-    private const string LongResult = "\"0123456789012345678901234567890123456789\"";
-
     /// <summary>
     /// Gets the name of the language as its messages write it, such as <c>C#</c>.
     /// </summary>
@@ -34,12 +29,6 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     protected abstract Type Extensions { get; }
 
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
-
-    // How the names of the language's types start, such as CSharp.
-    private static string LanguagePrefix => typeof(TLanguage).Name.Replace(
-        "ExpressionLanguage",
-        string.Empty,
-        StringComparison.Ordinal);
 
     private static ServiceProviderOptions Strict { get; } = new()
     {
@@ -82,10 +71,10 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         using ServiceProvider withDefaults = Add(new ServiceCollection()).BuildServiceProvider(Strict);
         using ServiceProvider withLimit = Add(
             new ServiceCollection(),
-            options => SetMaxResultLength(options, MaxResultLength)).BuildServiceProvider(Strict);
+            options => SetMaxResultLength(options, SharedFacts.MaxResultLength)).BuildServiceProvider(Strict);
 
-        Assert.Equal(LongResult, Evaluate(withDefaults, LongResult));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(withLimit, LongResult));
+        Assert.Equal(SharedFacts.LongResult, Evaluate(withDefaults, SharedFacts.LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(withLimit, SharedFacts.LongResult));
     }
 
     [Fact]
@@ -107,11 +96,11 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     {
         using ServiceProvider provider = Add(
             new ServiceCollection(),
-            options => SetMaxResultLength(options, MaxResultLength),
+            options => SetMaxResultLength(options, SharedFacts.MaxResultLength),
             (_, builder) => builder.AddFunctions("twice", Texts.Twice)).BuildServiceProvider(Strict);
 
         Assert.Equal("42", Evaluate(provider, "twice(21)"));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(provider, LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(provider, SharedFacts.LongResult));
     }
 
     [Fact]
@@ -125,7 +114,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             options =>
             {
                 calls.Add("options 1");
-                SetMaxResultLength(options, MaxResultLength);
+                SetMaxResultLength(options, SharedFacts.MaxResultLength);
             },
             (_, builder) =>
             {
@@ -137,7 +126,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             options =>
             {
                 calls.Add("options 2");
-                SetMaxResultLength(options, LongResult.Length);
+                SetMaxResultLength(options, SharedFacts.LongResult.Length);
             },
             (_, builder) =>
             {
@@ -147,7 +136,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         using ServiceProvider provider = services.BuildServiceProvider(Strict);
 
         Assert.Equal("84", Evaluate(provider, "twice(answer())"));
-        Assert.Equal(LongResult, Evaluate(provider, LongResult));
+        Assert.Equal(SharedFacts.LongResult, Evaluate(provider, SharedFacts.LongResult));
         Assert.Same(
             provider.GetRequiredService<JsonExpressionEvaluator>(),
             provider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>());
@@ -166,19 +155,19 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
 
         if (isConfiguredFirst)
         {
-            services.Configure<TOptions>(options => SetMaxResultLength(options, MaxResultLength));
+            services.Configure<TOptions>(options => SetMaxResultLength(options, SharedFacts.MaxResultLength));
         }
 
         Add(services);
 
         if (!isConfiguredFirst)
         {
-            services.Configure<TOptions>(options => SetMaxResultLength(options, MaxResultLength));
+            services.Configure<TOptions>(options => SetMaxResultLength(options, SharedFacts.MaxResultLength));
         }
 
         using ServiceProvider provider = services.BuildServiceProvider(Strict);
 
-        Assert.Throws<JsonExpressionException>(() => Evaluate(provider, LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(provider, SharedFacts.LongResult));
     }
 
     [Fact]
@@ -229,13 +218,11 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         Assert.Equal(0, builds);
         Assert.All(
             (Type[])[typeof(TLanguage), typeof(JsonExpressionEvaluator<TLanguage>), typeof(JsonExpressionEvaluator)],
-            service =>
-            {
-                InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-                    () => provider.GetRequiredService(service));
-
-                Assert.Equal($"{DisplayName} cannot use the function 'broken'.", exception.Message);
-            });
+            service => SharedFacts.ExpectRefused(
+                DisplayName,
+                SharedFacts.FunctionKind,
+                "broken",
+                () => provider.GetRequiredService(service)));
         Assert.Equal(3, builds);
     }
 
@@ -363,9 +350,11 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
                 + "Action<IServiceProvider, Language:ExpressionLanguageBuilder> configureBuilder)",
         ];
 
-        Assert.Equal($"{LanguagePrefix}ExpressionServiceCollectionExtensions", Extensions.Name);
+        string languagePrefix = SharedFacts.GetLanguagePrefix<TLanguage>();
+
+        Assert.Equal($"{languagePrefix}ExpressionServiceCollectionExtensions", Extensions.Name);
         Assert.Equal(typeof(JsonExpressionEvaluator).Namespace, Extensions.Namespace);
-        Assert.Equal(expected, PublicMembers.Describe(Extensions, LanguagePrefix));
+        Assert.Equal(expected, PublicMembers.Describe(Extensions, languagePrefix));
     }
 
     /// <summary>

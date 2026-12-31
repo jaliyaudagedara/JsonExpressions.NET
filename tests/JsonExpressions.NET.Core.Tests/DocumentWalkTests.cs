@@ -83,6 +83,31 @@ public sealed class DocumentWalkTests
     }
 
     [Fact]
+    public void EvaluateNode_NodeWithOptions_KeepsThemInTheResult()
+    {
+        JsonNodeOptions options = new()
+        {
+            PropertyNameCaseInsensitive = true,
+        };
+        JsonNode document = JsonNode.Parse(
+            """
+            {
+                "items": [
+                    {
+                        "name": "${{ n }}"
+                    }
+                ]
+            }
+            """,
+            options)!;
+
+        JsonNode? result = TestEvaluator.EvaluateNode(document, new FakeLanguage());
+
+        Assert.Equal("<n>", result!["ITEMS"]![0]!["NAME"]!.GetValue<string>());
+        Assert.Equal(options, result["items"]!.Options);
+    }
+
+    [Fact]
     public void EvaluateJson_DocumentWithTwoMarkers_GivesTheLanguageTheContextItWasGiven()
     {
         FakeLanguage language = new();

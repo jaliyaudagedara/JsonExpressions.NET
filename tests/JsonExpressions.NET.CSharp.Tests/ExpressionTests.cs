@@ -105,6 +105,8 @@ public sealed class ExpressionTests
     [InlineData("order.note?.text", "null")]
     [InlineData("order.note ?? \"none\"", "\"none\"")]
     [InlineData("order.items.Average(i => i.price)", "7.30")]
+    [InlineData("order.items.Max(i => i.price)", "10.10")]
+    [InlineData("order.items.Min(i => i.price)", "4.50")]
     [InlineData("order.items.Sum(i => i.price) > store.freeShippingOver ? 0 : store.shippingFee", "6.00")]
     [InlineData(
         "order.items.Select(i => new { i.name, total = i.price * i.quantity })",
@@ -149,6 +151,8 @@ public sealed class ExpressionTests
         "new { total = order.items.Sum(i => i.price), who = customer }",
         """{"total":14.60,"who":{"name":"Ana","first name":"Ana","email":"ana@example.com","vip":true}}""")]
     [InlineData("order.items.Sum(i => i.price) * 1.15m", "16.7900")]
+    [InlineData("customer.name + '!'", "\"Ana!\"")]
+    [InlineData("store is { rates.USD: var rate } ? rate : 0", "0.6")]
     public void Evaluate_ExpressionOverTheLargerShop_GivesItsJson(string expression, string expected)
     {
         Assert.Equal(expected, TestEvaluator.Evaluate(expression, CreateShopContext()));
@@ -181,6 +185,17 @@ public sealed class ExpressionTests
     public void Evaluate_WithoutVariables_GivesItsJson(string expression, string expected)
     {
         Assert.Equal(expected, TestEvaluator.Evaluate(expression));
+    }
+
+    [Fact]
+    public void Evaluate_JsonSerializerWithAValue_GivesItsJsonAsText()
+    {
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ JsonSerializer.Serialize(order.items[0]) }}",
+            new CSharpExpressionLanguage(),
+            TestShop.CreateContext());
+
+        Assert.Equal("""{"sku":"PEN-01","name":"pen","price":10.10,"quantity":2}""", result!.GetValue<string>());
     }
 
     [Fact]

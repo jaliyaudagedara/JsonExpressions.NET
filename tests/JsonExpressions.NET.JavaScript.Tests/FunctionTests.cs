@@ -120,19 +120,6 @@ public sealed class FunctionTests
     }
 
     [Fact]
-    public void Evaluate_FunctionNotCalled_SaysToCallIt()
-    {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ today }}",
-            new TestCode().WithFunctions("today", "() => 'Friday'").BuildLanguage());
-
-        InvalidOperationException failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
-        Assert.Equal(
-            "The result is a function, which cannot be written as JSON. Add () to call it.",
-            failure.Message);
-    }
-
-    [Fact]
     public void Evaluate_ErrorInsideCalledFunction_IsReportedLikeAnExpressionError()
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(

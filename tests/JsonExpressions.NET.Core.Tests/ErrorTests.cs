@@ -36,6 +36,9 @@ public sealed class ErrorTests
     [InlineData("a-b", "$.a-b")]
     [InlineData("first name", "$['first name']")]
     [InlineData("it's", "$['it's']")]
+    [InlineData("a.b", "$['a.b']")]
+    [InlineData("a[0]", "$['a[0]']")]
+    [InlineData("a\nb", "$['a\nb']")]
     public void EvaluateJson_PropertyName_IsWrittenInPathAsInNet10(string name, string expectedPath)
     {
         Assert.Equal(expectedPath, FailingPath(name));

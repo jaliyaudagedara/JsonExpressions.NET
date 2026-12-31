@@ -16,6 +16,7 @@ public sealed class ExpressionEndTests
     [InlineData("/^http://x/.test('x')")]
     [InlineData("'x'.match(/api/(v1)/)")]
     [InlineData("/(a/)+b/.test('x')")]
+    [InlineData("/api/v1/.test('x') || /b/.test('b')")]
     public void FindExpressionEnd_RegularExpressionThatEndsTooEarly_FindsNoEnd(string code)
     {
         Assert.Equal(-1, _language.FindExpressionEnd(code + " }}"));

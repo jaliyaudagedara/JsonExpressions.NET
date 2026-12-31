@@ -511,6 +511,8 @@ public sealed class JsonExpressionValueTests
     [InlineData("0e99999999999", "0")]
     [InlineData("-120e-1", "-0.12e2")]
     [InlineData("\"\\u0061\"", "\"a\"")]
+    [InlineData("true", "true")]
+    [InlineData("false", "false")]
     [InlineData("[1.0, { \"a\": 1, \"b\": null }]", "[1, { \"b\": null, \"a\": 1.0 }]")]
     public void Equality_SameValue_IsEqualWithEqualHashCodes(string left, string right)
     {
