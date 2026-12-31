@@ -124,7 +124,9 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_DynamicImport_Throws()
     {
-        TestEvaluator.EvaluateExpectingFailure("${{ import('x') }}");
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ import('x') }}");
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
 
     [Theory]
@@ -149,8 +151,10 @@ public sealed class SafetyTests
     {
         const int depth = 200_000;
 
-        TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ " + new string('[', depth) + new string(']', depth) + " }}");
+
+        Assert.IsType<InsufficientExecutionStackException>(exception.InnerException);
     }
 
     [Fact]
@@ -158,8 +162,10 @@ public sealed class SafetyTests
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
 
-        TestEvaluator.EvaluateExpectingFailure("${{ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0) }}");
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0) }}");
 
+        Assert.IsType<JavaScriptException>(exception.InnerException);
         Assert.True(stopwatch.Elapsed < TestEvaluator.GenerousBound, $"Took {stopwatch.Elapsed}.");
     }
 
@@ -351,7 +357,9 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_ResultNestedDeeperThanJsonNodeDepth_Throws()
     {
-        TestEvaluator.EvaluateExpectingFailure(ResultNestedTo(65));
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(ResultNestedTo(65));
+
+        Assert.IsAssignableFrom<JsonException>(exception.InnerException);
     }
 
     [Fact]

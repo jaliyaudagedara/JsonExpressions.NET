@@ -28,9 +28,9 @@ public sealed class StatementTests
     [InlineData("var quantity = order.items[1].quantity; return shop.twice(quantity);", "2")]
     [InlineData("if (order.items.Count() > 1) { return \"many\"; } return \"one\";", "\"many\"")]
     [InlineData(
-        "if (order.items.Count() == 0) { return \"none\"; } else if (customer.name == \"Ana\") { return \"Ana\"; } "
-        + "else { return \"other\"; }",
-        "\"Ana\"")]
+        "if (order.items.Count() == 0) { return \"none\"; } "
+        + "else if (customer.name == \"John Doe\") { return \"John Doe\"; } else { return \"other\"; }",
+        "\"John Doe\"")]
     [InlineData(
         "decimal total = 0; foreach (JsonExpressionValue item in order.items) { total += item.price; } return total;",
         "14.60")]
@@ -38,12 +38,12 @@ public sealed class StatementTests
     [InlineData("try { return int.Parse(\"x\"); } catch (FormatException) { return -1; }", "-1")]
     [InlineData(
         "using var text = new System.IO.StringWriter(); text.Write((string)customer.name); return text.ToString();",
-        "\"Ana\"")]
+        "\"John Doe\"")]
     [InlineData("int Factorial(int n) => n < 2 ? 1 : n * Factorial(n - 1); return Factorial(5);", "120")]
-    [InlineData("switch ((string)customer.name) { case \"Ana\": return 1; default: return 2; }", "1")]
+    [InlineData("switch ((string)customer.name) { case \"John Doe\": return 1; default: return 2; }", "1")]
     [InlineData(
         "var name = customer.name; return new { name, count = order.items.Count() };",
-        """{"name":"Ana","count":2}""")]
+        """{"name":"John Doe","count":2}""")]
     public void Evaluate_Statements_GiveWhatTheyReturn(string statements, string expected)
     {
         Assert.Equal(expected, TestEvaluator.Evaluate(statements, _code, TestShop.CreateContext()));
@@ -66,7 +66,7 @@ public sealed class StatementTests
         ExpressionContext context = TestShop.CreateContext();
 
         Assert.Equal("3", TestEvaluator.Evaluate("int order = 3; return order;", context));
-        Assert.Equal("\"Ana\"", TestEvaluator.Evaluate("string order = customer.name; return order;", context));
+        Assert.Equal("\"John Doe\"", TestEvaluator.Evaluate("string order = customer.name; return order;", context));
     }
 
     [Theory]
@@ -263,7 +263,7 @@ public sealed class StatementTests
     {
         TestCode code = new TestCode().WithFunctions("f", text);
 
-        Assert.Equal(expected, TestEvaluator.BuildExpectingRefusedFunction(code, "f").Message);
+        Assert.Equal(expected, TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f").Message);
     }
 
     // Long code needs more stack than a thread of the app can have.

@@ -12,6 +12,7 @@ public sealed class JsonExpressionEvaluator<TLanguage> : JsonExpressionEvaluator
     /// </summary>
     /// <param name="language">The language of the expressions.</param>
     /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="language"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The language has no name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An option has a value that is not allowed.</exception>
     public JsonExpressionEvaluator(TLanguage language, JsonExpressionEvaluatorOptions? options = null)

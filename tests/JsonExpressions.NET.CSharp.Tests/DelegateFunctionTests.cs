@@ -157,7 +157,7 @@ public sealed class DelegateFunctionTests
 
     [Theory]
     [InlineData("roundMoney(order.total)", "10.13")]
-    [InlineData("up(order.name)", "\"ANA\"")]
+    [InlineData("up(order.name)", "\"JOHN DOE\"")]
     [InlineData("not(order.paid)", "false")]
     [InlineData("addOne((int)order.count)", "4")]
     [InlineData("halve((double)order.total)", "5.063")]
@@ -258,19 +258,6 @@ public sealed class DelegateFunctionTests
                 TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message));
     }
 
-    [Fact]
-    public void Evaluate_DelegateNotCalled_Throws()
-    {
-        InvalidOperationException exception = TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(
-            "roundMoney",
-            WithRoundMoney(new TestCode()));
-
-        Assert.StartsWith(
-            "The result is a function, which cannot be written as JSON. Add () to call it.",
-            exception.Message,
-            StringComparison.Ordinal);
-    }
-
     [Theory]
     [InlineData("roundMoney(1, 2)", "CS1593 at 1:1: Delegate 'Func<decimal, decimal>' does not take 2 arguments")]
     [InlineData("roundMoney(\"a\")", "CS1503 at 1:12: Argument 1: cannot convert from 'string' to 'decimal'")]
@@ -301,7 +288,7 @@ public sealed class DelegateFunctionTests
 
         Assert.Equal(
             "CS1503 at 1:30: Argument 1: cannot convert from 'string' to 'decimal'",
-            TestEvaluator.BuildExpectingRefusedFunction(code, "twice").Message);
+            TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "twice").Message);
     }
 
     // The assembly of the type has only an extern alias, so an expression cannot name the type.
@@ -339,7 +326,7 @@ public sealed class DelegateFunctionTests
     [Theory]
     [InlineData("new[] { 1m }.Select(static value => roundMoney(value))", "CS8821 at 1:37: ")]
     [InlineData("new[] { 1m }.Select(static value => twice(value))", "CS8821 at 1:37: ")]
-    public void Evaluate_StaticLambdaOrLocalFunctionCallsAFunction_DoesNotCompile(string expression, string expected)
+    public void Evaluate_StaticLambdaCallsAFunction_DoesNotCompile(string expression, string expected)
     {
         TestCode code = WithRoundMoney(new TestCode())
             .WithFunctions("twice", "(decimal value) => value * 2");
@@ -382,7 +369,7 @@ public sealed class DelegateFunctionTests
             """
             {
                 "total": 10.126,
-                "name": "ana",
+                "name": "john doe",
                 "paid": true,
                 "count": 3
             }

@@ -58,6 +58,11 @@ internal sealed record CompileError(string Message)
         };
     }
 
+    public InvalidOperationException ToException()
+    {
+        return new InvalidOperationException(Message);
+    }
+
     // Code before the first #line directive or after a #line hidden is not of the text, and has no position in it.
     private static LinePosition? FindPosition(Diagnostic error)
     {

@@ -27,8 +27,8 @@ internal static class TestShop
                 "giftOptions": "{\"wrap\":\"paper\",\"fee\":2}"
             },
             "customer": {
-                "name": "Ana",
-                "email": "ana@example.com",
+                "name": "John Doe",
+                "email": "john.doe@example.com",
                 "storeCredit": "42.5"
             },
             "store": {

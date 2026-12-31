@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp.Values;
 
@@ -14,8 +15,6 @@ internal sealed class BigIntegerConverter : JsonConverter<BigInteger>
     // Reading and writing take time that grows with the square of the digits, and neither can be cancelled. A few
     // characters, such as 1e999999999, can stand for a very long integer.
     private const int MaxDigits = 10_000;
-
-    private const int MaxBits = 33_220;
 
     public override BigInteger Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -47,7 +46,7 @@ internal sealed class BigIntegerConverter : JsonConverter<BigInteger>
 
     public override void Write(Utf8JsonWriter writer, BigInteger value, JsonSerializerOptions options)
     {
-        if (value.GetBitLength() > MaxBits)
+        if (value.GetBitLength() > JsonLimits.MaxIntegerBits)
         {
             throw new InvalidOperationException(
                 string.Create(

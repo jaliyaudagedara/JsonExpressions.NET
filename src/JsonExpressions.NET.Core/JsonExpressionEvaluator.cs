@@ -29,6 +29,7 @@ public class JsonExpressionEvaluator
     /// </summary>
     /// <param name="language">The language of the expressions.</param>
     /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="language"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The language has no name.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An option has a value that is not allowed.</exception>
     public JsonExpressionEvaluator(IExpressionLanguage language, JsonExpressionEvaluatorOptions? options = null)
@@ -36,7 +37,6 @@ public class JsonExpressionEvaluator
     {
     }
 
-    // The time provider measures elapsed time only; the cancellation timer is always the system's.
     internal JsonExpressionEvaluator(
         IExpressionLanguage language,
         JsonExpressionEvaluatorOptions? options,
@@ -105,7 +105,7 @@ public class JsonExpressionEvaluator
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return EvaluateDocument(node, typedStrings: null, context, cancellationToken);
+        return EvaluateDocument(node, stringsAsWritten: null, context, cancellationToken);
     }
 
     /// <summary>
@@ -135,9 +135,9 @@ public class JsonExpressionEvaluator
         ArgumentNullException.ThrowIfNull(context);
         cancellationToken.ThrowIfCancellationRequested();
 
-        (JsonNode? document, TypedStrings? typedStrings) = ParseDocument(json);
+        (JsonNode? document, StringsAsWritten? stringsAsWritten) = DocumentParser.Parse(json, _language);
 
-        return EvaluateDocument(document, typedStrings, context, cancellationToken);
+        return EvaluateDocument(document, stringsAsWritten, context, cancellationToken);
     }
 
     /// <summary>
@@ -188,7 +188,7 @@ public class JsonExpressionEvaluator
         IEnumerable<string> variableNames,
         CancellationToken cancellationToken = default)
     {
-        return ValidateDocument(node, typedStrings: null, ToSet(variableNames), cancellationToken);
+        return ValidateDocument(node, stringsAsWritten: null, ToSet(variableNames), cancellationToken);
     }
 
     /// <summary>
@@ -222,9 +222,9 @@ public class JsonExpressionEvaluator
         HashSet<string> names = ToSet(variableNames);
         cancellationToken.ThrowIfCancellationRequested();
 
-        (JsonNode? document, TypedStrings? typedStrings) = ParseDocument(json);
+        (JsonNode? document, StringsAsWritten? stringsAsWritten) = DocumentParser.Parse(json, _language);
 
-        return ValidateDocument(document, typedStrings, names, cancellationToken);
+        return ValidateDocument(document, stringsAsWritten, names, cancellationToken);
     }
 
     /// <summary>
@@ -234,7 +234,7 @@ public class JsonExpressionEvaluator
     /// <param name="variableNames">The names of the variables that the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the validation.</param>
     /// <returns>
-    /// At most one mistake for each expression, in the order of the document. An empty list means that no mistake was
+    /// At most one mistake for each expression, in their order in the string. An empty list means that no mistake was
     /// found, not that every expression will work.
     /// </returns>
     /// <exception cref="ArgumentNullException">
@@ -271,103 +271,34 @@ public class JsonExpressionEvaluator
         return names;
     }
 
-    // The strings as typed are only there when the text is valid JSON.
-    private (JsonNode? Document, TypedStrings? TypedStrings) ParseDocument(string json)
-    {
-        try
-        {
-            return (JsonText.Parse(json), new TypedStrings(json));
-        }
-        catch (JsonException exception) when (exception.LineNumber is not null)
-        {
-            JsonRewrite asWritten = new(json);
-            int openMarkerStart = MarkersAsWritten.Read(json, _language, asWritten);
-
-            if (openMarkerStart >= 0)
-            {
-                throw asWritten.CreateException(
-                    DescribeMarkerWithoutEnd(json.AsSpan(openMarkerStart)),
-                    openMarkerStart,
-                    exception);
-            }
-
-            return (Parse(asWritten), TypedStrings: null);
-        }
-    }
-
-    private static JsonNode? Parse(JsonRewrite asWritten)
-    {
-        try
-        {
-            return JsonText.Parse(asWritten.Text);
-        }
-        catch (JsonException exception) when (asWritten.MoveToCallerText(exception) is JsonException moved)
-        {
-            throw moved;
-        }
-    }
-
-    private string DescribeMarkerWithoutEnd(ReadOnlySpan<char> textFromMarker)
-    {
-        int end = textFromMarker.IndexOf(StringValueParser.MarkerEnd, StringComparison.Ordinal);
-        ReadOnlySpan<char> code = end < 0 ? [] : textFromMarker[..end];
-        int firstQuote = code.IndexOf('"');
-        string hint = firstQuote > 0 && code[firstQuote - 1] == '\\'
-            ? " Write a quote as \", not as \\\"."
-            : string.Empty;
-
-        return $"The '{_language.Name}' language finds no '{StringValueParser.MarkerEnd}' that ends this marker. Check its "
-            + $"code for a brace or quote that is not closed.{hint} The text is not valid JSON, so its code is read as "
-            + "it is written: see the inner exception.";
-    }
-
     private JsonNode? EvaluateDocument(
         JsonNode? document,
-        TypedStrings? typedStrings,
+        StringsAsWritten? stringsAsWritten,
         ExpressionContext context,
         CancellationToken cancellationToken)
     {
-        using CancellationTokenSource timeoutSource = StartTimeout(cancellationToken);
-        DocumentEvaluation evaluation = new(
-            _language,
-            _documentTimeout,
-            _maxOutputLength,
-            _timeProvider,
-            typedStrings,
-            context,
-            cancellationToken,
-            timeoutSource.Token);
+        using DocumentDeadline deadline = StartDeadline(cancellationToken);
 
-        return evaluation.Walk(document);
+        return new DocumentEvaluation(_language, deadline, stringsAsWritten, context, _maxOutputLength).Walk(document);
     }
 
     private IReadOnlyList<JsonExpressionError> ValidateDocument(
         JsonNode? document,
-        TypedStrings? typedStrings,
+        StringsAsWritten? stringsAsWritten,
         IReadOnlySet<string> variableNames,
         CancellationToken cancellationToken)
     {
-        using CancellationTokenSource timeoutSource = StartTimeout(cancellationToken);
-        DocumentValidation validation = new(
-            _language,
-            _documentTimeout,
-            _timeProvider,
-            typedStrings,
-            variableNames,
-            cancellationToken,
-            timeoutSource.Token);
+        using DocumentDeadline deadline = StartDeadline(cancellationToken);
+        DocumentValidation validation = new(_language, deadline, stringsAsWritten, variableNames);
         validation.Walk(document);
 
         return validation.Errors;
     }
 
-    private CancellationTokenSource StartTimeout(CancellationToken cancellationToken)
+    private DocumentDeadline StartDeadline(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutSource.CancelAfter(_documentTimeout);
-
-        return timeoutSource;
+        return new DocumentDeadline(_documentTimeout, _timeProvider, cancellationToken);
     }
 }

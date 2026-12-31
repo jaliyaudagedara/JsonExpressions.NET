@@ -3,7 +3,6 @@ using Jint.Native;
 using Jint.Runtime;
 using Jint.Runtime.Descriptors;
 using Jint.Runtime.Interop;
-using JsonExpressions.NET.JavaScript.Errors;
 using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.JavaScript.Engines;
@@ -22,7 +21,7 @@ internal sealed class LibraryLoader
 
     private readonly JsValue _libraryFunction;
 
-    private readonly LibraryFailures _failures;
+    private readonly HashSet<Exception> _failures;
 
     private readonly JsObject _originalExports;
 
@@ -35,7 +34,7 @@ internal sealed class LibraryLoader
         Engine engine,
         string name,
         JsValue libraryFunction,
-        LibraryFailures failures)
+        HashSet<Exception> failures)
     {
         _engine = engine;
         Name = name;
@@ -93,7 +92,11 @@ internal sealed class LibraryLoader
 
     private InvalidOperationException CreateFailure(Exception cause)
     {
-        InvalidOperationException failure = CodeErrors.CreateRefusedException(LanguageMessages.LibraryKind, Name, cause);
+        InvalidOperationException failure = BuilderErrors.CreateRefusedException(
+            JavaScriptExpressionLanguage.LanguageName,
+            LanguageMessages.LibraryKind,
+            Name,
+            cause);
         _failures.Add(failure);
 
         return failure;

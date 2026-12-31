@@ -15,11 +15,6 @@ internal static class LanguageMessages
 
     public const string ExpressionCancelled = "The expression was cancelled.";
 
-    public static string CannotUse(string language, string kind, string name)
-    {
-        return $"{language} cannot use the {kind} '{name}'.";
-    }
-
     public static string NameNotValid(string? name)
     {
         return $"'{name}' is not a valid name. Use an ASCII letter or '_', followed by ASCII letters, digits or "

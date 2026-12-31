@@ -1,0 +1,150 @@
+using System.Collections.Frozen;
+using JsonExpressions.NET.CSharp.Compiling;
+using JsonExpressions.NET.Shared;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace JsonExpressions.NET.CSharp.Functions;
+
+/// <summary>
+/// Finds the return types of functions, which a method needs and a lambda usually does not have.
+/// </summary>
+/// <remarks>
+/// C# finds them, one function after the other: first those that call no other one, then those that call only functions
+/// whose type is known.
+/// </remarks>
+internal static class ReturnTypeFinder
+{
+    /// <summary>
+    /// Orders the functions so that each comes after those that it calls and whose type C# has to find.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Functions without a return type call each other.</exception>
+    public static List<FunctionLambda> OrderByCalls(
+        CSharpCompilation compilation,
+        List<FunctionLambda> lambdas)
+    {
+        List<FunctionLambda> untyped = lambdas.FindAll(lambda => lambda.Syntax.ReturnType is null);
+        FrozenSet<string> names = untyped.Select(lambda => lambda.Name).ToFrozenSet(StringComparer.Ordinal);
+        Dictionary<string, List<string>> calls = untyped.ToDictionary(
+            lambda => lambda.Name,
+            lambda => FindCalls(compilation, lambda, names));
+        List<FunctionLambda> ordered = [];
+        while (calls.Count > 0)
+        {
+            FunctionLambda? next = untyped.Find(
+                lambda => calls.TryGetValue(lambda.Name, out List<string>? called)
+                    && !called.Exists(calls.ContainsKey));
+
+            if (next is null)
+            {
+                throw CreateNoReturnTypeException(untyped, FindCycle(calls));
+            }
+
+            ordered.Add(next);
+            calls.Remove(next.Name);
+        }
+
+        // The functions with a return type come last: others can call them without waiting for them.
+        return [.. ordered, .. lambdas.Except(untyped)];
+    }
+
+    /// <summary>
+    /// Finds the return type of a function, or the error that prevents it. The functions that it calls have theirs.
+    /// </summary>
+    public static (TypeSyntax? ReturnType, CompileError? Error) Find(
+        CSharpCompilation compilation,
+        FunctionLambda lambda)
+    {
+        SemanticModel model = compilation.GetSemanticModel(lambda.File);
+        CompileError? error = ObjectMembers.FindUse(model, lambda.Identifiers, lambda.Syntax)
+            ?? CompileError.FromFirst(model.GetDiagnostics());
+
+        if (error is not null)
+        {
+            return (null, error);
+        }
+
+        if (lambda.Syntax.ReturnType is not null)
+        {
+            return (lambda.Syntax.ReturnType, null);
+        }
+
+        ITypeSymbol type = ((IMethodSymbol)model.GetSymbolInfo(lambda.Syntax).Symbol!).ReturnType;
+
+        if (type.SpecialType == SpecialType.System_Void)
+        {
+            // ParseTypeName does not read it.
+            return (SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.VoidKeyword)), null);
+        }
+
+        return HasNoName(type)
+            ? (null, CompileError.At(
+                lambda.Syntax,
+                "The function returns a type without a name, such as an anonymous type, which only the function itself "
+                + $"can use. Write object before the parameters, as in object ({nameof(JsonExpressionValue)} order) => "
+                + "new { order.id }. If the expression reads the properties, return a tuple or a class instead."))
+            : (SyntaxFactory.ParseTypeName(TypeNames.Write(type)), null);
+    }
+
+    private static List<string> FindCalls(
+        CSharpCompilation compilation,
+        FunctionLambda lambda,
+        FrozenSet<string> names)
+    {
+        SemanticModel model = compilation.GetSemanticModel(lambda.File);
+        IEnumerable<string> calls = NameFinder
+            .FindMethodUses(
+                model,
+                lambda.Identifiers,
+                lambda.Syntax,
+                names,
+                method => method.MethodKind == MethodKind.Ordinary
+                    && method.ContainingType.Name.StartsWith(SourceNames.FunctionClassPrefix, StringComparison.Ordinal))
+            .Select(use => use.Identifier.ValueText)
+            .Distinct();
+
+        return [.. calls];
+    }
+
+    // Each function calls at least one of the others or itself, so following the calls always comes back to one.
+    private static List<string> FindCycle(Dictionary<string, List<string>> calls)
+    {
+        List<string> path = [];
+        string name = calls.Keys.Order(StringComparer.Ordinal).First();
+        while (!path.Contains(name))
+        {
+            path.Add(name);
+            name = calls[name].First(calls.ContainsKey);
+        }
+
+        return path[path.IndexOf(name)..];
+    }
+
+    private static InvalidOperationException CreateNoReturnTypeException(
+        List<FunctionLambda> lambdas,
+        List<string> cycle)
+    {
+        CompileError error = CompileError.At(
+            lambdas.Find(lambda => lambda.Name == cycle[0])!.Syntax,
+            "C# cannot find the return type of functions that call themselves or each other: "
+            + $"{string.Join(", ", cycle)}. Write the type before the parameters, such as int (int n) => n.");
+
+        return BuilderErrors.CreateRefusedException(
+            CSharpExpressionLanguage.LanguageName,
+            LanguageMessages.FunctionKind,
+            cycle[0],
+            error.ToException());
+    }
+
+    private static bool HasNoName(ITypeSymbol? type)
+    {
+        return type switch
+        {
+            IArrayTypeSymbol array => HasNoName(array.ElementType),
+            INamedTypeSymbol named => named.IsAnonymousType
+                || named.TypeArguments.Append(named.ContainingType).Any(HasNoName),
+            _ => false,
+        };
+    }
+}

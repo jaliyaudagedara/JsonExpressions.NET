@@ -20,7 +20,7 @@ public abstract partial class LanguageFacts<TLibrary>
         """
         {
             "id": 12345678901234567890,
-            "greeting": "Hi Ana",
+            "greeting": "Hi John Doe",
             "items": [
                 {
                     "sku": "PEN-01",
@@ -36,8 +36,8 @@ public abstract partial class LanguageFacts<TLibrary>
                 }
             ],
             "customer": {
-                "name": "Ana",
-                "email": "ana@example.com",
+                "name": "John Doe",
+                "email": "john.doe@example.com",
                 "storeCredit": "42.5"
             },
             "count": 2,

@@ -5,10 +5,10 @@ using System.Text.Json;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Gives the string values of valid JSON text as they are typed there, between their quotes. The text is read when a
+/// Gives the string values of valid JSON text as they are written there, between their quotes. The text is read when a
 /// string is first asked for, and each part of it once.
 /// </summary>
-internal sealed class TypedStrings
+internal sealed class StringsAsWritten
 {
     private readonly string _json;
 
@@ -20,7 +20,7 @@ internal sealed class TypedStrings
 
     private int _readCount;
 
-    public TypedStrings(string json)
+    public StringsAsWritten(string json)
     {
         _json = json;
     }

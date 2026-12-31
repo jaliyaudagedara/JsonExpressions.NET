@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
 using Acornima.Ast;
 using Jint;
-using JsonExpressions.NET.JavaScript.Errors;
 using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.JavaScript.Engines;
@@ -46,12 +45,14 @@ internal sealed class PreparedCode
         {
             if (ReservedNames.Contains(name))
             {
-                throw VariableErrors.CreateReservedNameException(name);
+                throw new ArgumentException(
+                    $"The variable name '{name}' is reserved in {JavaScriptExpressionLanguage.LanguageName}. Give the "
+                    + "variable another name.");
             }
 
             if (FindKind(name) is string kind)
             {
-                throw VariableErrors.CreateNameTakenException(kind, name);
+                throw new ArgumentException(LanguageMessages.VariableHasNameOf(kind, name));
             }
         }
     }

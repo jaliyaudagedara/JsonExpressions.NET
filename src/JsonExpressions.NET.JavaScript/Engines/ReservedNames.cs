@@ -16,7 +16,7 @@ internal static class ReservedNames
         // Sets the global object's prototype instead of a variable
         "__proto__",
 
-        // Followed by a property, such as class.x, a syntax error, so the variable could not be read that way
+        // class.x is a syntax error, so such a variable could not be read
         "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else",
         "enum", "export", "extends", "finally", "for", "function", "if", "import", "in", "instanceof", "new",
         "return", "super", "switch", "throw", "try", "typeof", "var", "void", "while", "with");

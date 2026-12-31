@@ -32,9 +32,6 @@ internal sealed class ResultSerializer
     // The digits of the largest array index, 4294967294.
     private const int MaxArrayIndexLength = 10;
 
-    // About 10,000 digits. BigInteger.ToString takes time that grows with the square of the digits.
-    private const int MaxBigIntBits = 33_220;
-
     private static readonly JsString _isRawJsonProperty = new("isRawJSON");
 
     private static readonly JsString _stringifyProperty = new("stringify");
@@ -143,7 +140,7 @@ internal sealed class ResultSerializer
 
         BigInteger integer = TypeConverter.ToBigInt(value);
 
-        if (integer.GetBitLength() > MaxBigIntBits)
+        if (integer.GetBitLength() > JsonLimits.MaxIntegerBits)
         {
             throw new InvalidOperationException(
                 "The result holds a BigInt that is too long to write: the limit is about 10,000 digits.");

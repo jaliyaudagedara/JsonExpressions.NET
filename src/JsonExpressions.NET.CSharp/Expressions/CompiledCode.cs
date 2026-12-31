@@ -26,7 +26,7 @@ internal sealed class CompiledCode
 
     public CompiledFunctions Functions { get; }
 
-    public static CompiledCode Empty { get; } = new(
+    public static CompiledCode Default { get; } = new(
         CompilationScope.Default,
         LibraryTypes.None,
         CompiledFunctions.None);
@@ -35,10 +35,10 @@ internal sealed class CompiledCode
     /// Throws when a variable has the name of a function or a library. The language cannot know the
     /// variables when it is created, so every expression checks.
     /// </summary>
-    public void ThrowIfNameOfVariable(Func<string, bool> isVariable)
+    public void CheckVariableNames(Func<string, bool> isVariable)
     {
-        ThrowIfNameOfVariable(isVariable, Functions.Names, LanguageMessages.FunctionKind);
-        ThrowIfNameOfVariable(isVariable, Libraries.Names, LanguageMessages.LibraryKind);
+        CheckVariableNames(isVariable, Functions.Names, LanguageMessages.FunctionKind);
+        CheckVariableNames(isVariable, Libraries.Names, LanguageMessages.LibraryKind);
     }
 
     /// <summary>
@@ -49,12 +49,12 @@ internal sealed class CompiledCode
     public CompiledCode With(
         IReadOnlyList<string> usings,
         IReadOnlyList<Assembly> references,
-        CSharpFunction[] functions,
-        KeyValuePair<string, Type>[] libraries)
+        IReadOnlyList<CSharpFunction> functions,
+        IReadOnlyList<KeyValuePair<string, Type>> libraries)
     {
         CompilationScope scope = Scope.With(usings, references);
 
-        if (ReferenceEquals(scope, Scope) && functions.Length == 0 && libraries.Length == 0)
+        if (ReferenceEquals(scope, Scope) && functions.Count == 0 && libraries.Count == 0)
         {
             return this;
         }
@@ -72,10 +72,12 @@ internal sealed class CompiledCode
 
         LibraryTypes libraryTypes = Libraries.With(libraries);
 
-        return new CompiledCode(scope, libraryTypes, FunctionCompiler.Compile(functions, Functions, libraryTypes, scope));
+        CompiledFunctions compiledFunctions = FunctionCompiler.Compile(functions, Functions, libraryTypes, scope);
+
+        return new CompiledCode(scope, libraryTypes, compiledFunctions);
     }
 
-    private static void ThrowIfNameOfVariable(
+    private static void CheckVariableNames(
         Func<string, bool> isVariable,
         ImmutableArray<string> names,
         string kind)

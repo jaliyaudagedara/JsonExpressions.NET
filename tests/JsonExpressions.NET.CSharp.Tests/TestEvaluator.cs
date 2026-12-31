@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.CSharp.Tests;
 
@@ -78,56 +79,11 @@ internal static class TestEvaluator
     }
 
     /// <summary>
-    /// Gives the message of the exception for a function that C# cannot use.
+    /// Builds a language with a function, a library or a using that C# cannot use, and gives the cause.
     /// </summary>
-    public static string RefusedFunction(string name)
+    public static Exception BuildExpectingRefused(TestCode code, string kind, string name)
     {
-        return $"C# cannot use the function '{name}'.";
-    }
-
-    /// <summary>
-    /// Gives the message of the exception for a library that C# cannot use.
-    /// </summary>
-    public static string RefusedLibrary(string name)
-    {
-        return $"C# cannot use the library '{name}'.";
-    }
-
-    /// <summary>
-    /// Builds a language with a function that C# cannot use, and gives the cause.
-    /// </summary>
-    public static Exception BuildExpectingRefusedFunction(TestCode code, string name)
-    {
-        InvalidOperationException exception = BuildExpectingFailure(code);
-
-        Assert.Equal(RefusedFunction(name), exception.Message);
-
-        return exception.InnerException!;
-    }
-
-    /// <summary>
-    /// Builds a language with a library that C# cannot use, and gives the cause.
-    /// </summary>
-    public static Exception BuildExpectingRefusedLibrary(TestCode code, string name)
-    {
-        InvalidOperationException exception = BuildExpectingFailure(code);
-
-        Assert.Equal(RefusedLibrary(name), exception.Message);
-
-        return exception.InnerException!;
-    }
-
-    /// <summary>
-    /// Builds a language whose functions or libraries C# cannot use, and gives the exception, which always has the
-    /// cause as its inner exception.
-    /// </summary>
-    public static InvalidOperationException BuildExpectingFailure(TestCode code)
-    {
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(code.BuildLanguage);
-
-        Assert.NotNull(exception.InnerException);
-
-        return exception;
+        return SharedFacts.ExpectRefused("C#", kind, name, () => code.BuildLanguage());
     }
 
     public static ExpressionContext WithJson(string name, string json)

@@ -17,14 +17,11 @@ internal sealed class DocumentEvaluation : DocumentWalk
 
     public DocumentEvaluation(
         IExpressionLanguage language,
-        TimeSpan timeout,
-        int maxOutputLength,
-        TimeProvider timeProvider,
-        TypedStrings? typedStrings,
+        DocumentDeadline deadline,
+        StringsAsWritten? stringsAsWritten,
         ExpressionContext context,
-        CancellationToken callerToken,
-        CancellationToken evaluationToken)
-        : base(language, timeout, timeProvider, typedStrings, callerToken, evaluationToken)
+        int maxOutputLength)
+        : base(language, deadline, stringsAsWritten)
     {
         _maxOutputLength = maxOutputLength;
         _expressionContext = context;

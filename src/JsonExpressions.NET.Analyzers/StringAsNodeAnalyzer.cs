@@ -68,7 +68,7 @@ public sealed class StringAsNodeAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    // In node ?? "Ana" and in flag ? "Ana" : node, C# converts only the string inside.
+    // In node ?? "John Doe" and in flag ? "John Doe" : node, C# converts only the string inside.
     private static IEnumerable<IOperation> Values(IOperation value)
     {
         return value switch
@@ -84,7 +84,7 @@ public sealed class StringAsNodeAnalyzer : DiagnosticAnalyzer
         };
     }
 
-    // A cast, as in (JsonNode)"Ana", is on purpose, so it is not reported.
+    // A cast, as in (JsonNode)"John Doe", is on purpose, so it is not reported.
     private static bool IsConvertedString(IOperation value)
     {
         return IsString(value) || (value is IConversionOperation { IsImplicit: true } conversion && IsString(conversion.Operand));

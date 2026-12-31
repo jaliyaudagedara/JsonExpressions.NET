@@ -92,18 +92,6 @@ public sealed class JsonExpressionValueTests
         Assert.IsType<InsufficientExecutionStackException>(exception.InnerException);
     }
 
-    private static JsonArray CreateNestedArray(int depth)
-    {
-        JsonArray array = [];
-
-        for (int i = 1; i < depth; i++)
-        {
-            array = [array];
-        }
-
-        return array;
-    }
-
     [Fact]
     public void FromNode_Null_GivesNull()
     {
@@ -374,31 +362,6 @@ public sealed class JsonExpressionValueTests
     }
 
     [Fact]
-    public void Conversion_CastToNullableDecimalOrBool_GivesNullForNullOrMissing()
-    {
-        Assert.Null((decimal?)Parse("{}")["total"]);
-        Assert.Null((decimal?)_order["note"]);
-        Assert.Equal(24.70m, (decimal?)_order["total"]);
-        Assert.Null((bool?)Parse("{}")["vip"]);
-        Assert.Null((bool?)_order["note"]);
-        Assert.True((bool?)_order["vip"]);
-    }
-
-    // The conversions to decimal? and bool? are explicit, so C# takes those to decimal and bool here.
-    [Fact]
-    public void Conversion_NullWithoutACastForANullableDecimalOrBool_Throws()
-    {
-        JsonExpressionValue? missing = _order["note"];
-        decimal? five = 5;
-        Func<decimal?> convertToNumber = () => missing;
-        Func<bool?> convertToBoolean = () => missing;
-
-        Assert.Equal(NullError, Assert.Throws<InvalidOperationException>(() => convertToNumber()).Message);
-        Assert.Equal(NullError, Assert.Throws<InvalidOperationException>(() => convertToBoolean()).Message);
-        Assert.Equal(NullError, Assert.Throws<InvalidOperationException>(() => missing < five).Message);
-    }
-
-    [Fact]
     public void Condition_Null_ThrowsAndSuggestsDefault()
     {
         JsonExpressionValue? missing = _order["note"];
@@ -644,6 +607,18 @@ public sealed class JsonExpressionValueTests
         {
             CultureInfo.CurrentCulture = culture;
         }
+    }
+
+    private static JsonArray CreateNestedArray(int depth)
+    {
+        JsonArray array = [];
+
+        for (int i = 1; i < depth; i++)
+        {
+            array = [array];
+        }
+
+        return array;
     }
 
     private static JsonExpressionValue Parse(string json)

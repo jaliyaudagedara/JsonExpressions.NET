@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Collections.Immutable;
 using JsonExpressions.NET.CSharp.Compiling;
 using JsonExpressions.NET.CSharp.Libraries;
@@ -13,10 +12,6 @@ namespace JsonExpressions.NET.CSharp.Functions;
 /// <summary>
 /// Compiles functions to one class, in which each function made from text is a method and each delegate is a field.
 /// </summary>
-/// <remarks>
-/// A method needs a return type, which a lambda usually does not have. C# finds it, one function after the other: first
-/// those that call no other one, then those that call only functions whose type is known.
-/// </remarks>
 internal static class FunctionCompiler
 {
     /// <summary>
@@ -25,12 +20,12 @@ internal static class FunctionCompiler
     /// </summary>
     /// <exception cref="InvalidOperationException">C# cannot use a function.</exception>
     public static CompiledFunctions Compile(
-        CSharpFunction[] functions,
+        IReadOnlyList<CSharpFunction> functions,
         CompiledFunctions existing,
         LibraryTypes libraries,
         CompilationScope scope)
     {
-        if (functions.Length == 0)
+        if (functions.Count == 0)
         {
             return existing;
         }
@@ -46,21 +41,22 @@ internal static class FunctionCompiler
     {
         if (string.IsNullOrWhiteSpace(function.Text))
         {
-            throw CodeErrors.CreateRefusedException(
+            throw BuilderErrors.CreateRefusedException(
+                CSharpExpressionLanguage.LanguageName,
                 LanguageMessages.FunctionKind,
                 function.Name,
                 LanguageMessages.FunctionHasNoText);
         }
 
-        ParsedExpression expression = ParsedExpression.ParseExpression(function.Text);
+        ParsedExpression expression = ExpressionParser.ParseExpression(function.Text);
 
         return expression.Error is null
             ? expression
-            : throw CodeErrors.CreateRefusedException(LanguageMessages.FunctionKind, function.Name, expression.Error);
+            : throw CreateRefusedException(function.Name, expression.Error);
     }
 
     private static CompiledFunctions CompileOnThisThread(
-        CSharpFunction[] functions,
+        IReadOnlyList<CSharpFunction> functions,
         Dictionary<string, ParsedExpression> texts,
         CompiledFunctions existing,
         LibraryTypes libraries,
@@ -76,8 +72,7 @@ internal static class FunctionCompiler
                 libraries.Directives,
                 scope);
 
-            lambdas.Add(lambda
-                ?? throw CodeErrors.CreateRefusedException(LanguageMessages.FunctionKind, name, error!));
+            lambdas.Add(lambda ?? throw CreateRefusedException(name, error!));
         }
 
         // Until C# has found the return type of a method, it has that of the data.
@@ -109,13 +104,13 @@ internal static class FunctionCompiler
             ],
             existing.References);
 
-        foreach (FunctionLambda lambda in OrderByCalls(compilation, lambdas))
+        foreach (FunctionLambda lambda in ReturnTypeFinder.OrderByCalls(compilation, lambdas))
         {
-            (TypeSyntax? returnType, CompileError? error) = FindReturnType(compilation, lambda);
+            (TypeSyntax? returnType, CompileError? error) = ReturnTypeFinder.Find(compilation, lambda);
 
             if (returnType is null)
             {
-                throw CodeErrors.CreateRefusedException(LanguageMessages.FunctionKind, lambda.Name, error!);
+                throw CreateRefusedException(lambda.Name, error!);
             }
 
             SyntaxTree file = lambda.CreateMethodFile(returnType);
@@ -148,131 +143,21 @@ internal static class FunctionCompiler
 
             if (error is not null)
             {
-                return CodeErrors.CreateRefusedException(LanguageMessages.FunctionKind, name, error);
+                return CreateRefusedException(name, error);
             }
         }
 
-        return CodeErrors.CreateRefusedFunctionsException(CompileError.FromFirst(diagnostics, _ => null)!);
+        return new InvalidOperationException(
+            $"{CSharpExpressionLanguage.LanguageName} cannot use the functions.",
+            CompileError.FromFirst(diagnostics, _ => null)!.ToException());
     }
 
-    // The functions with a return type come last: others can call them without waiting for them.
-    private static List<FunctionLambda> OrderByCalls(
-        CSharpCompilation compilation,
-        List<FunctionLambda> lambdas)
+    private static InvalidOperationException CreateRefusedException(string name, CompileError error)
     {
-        List<FunctionLambda> untyped = lambdas.FindAll(lambda => lambda.Syntax.ReturnType is null);
-        FrozenSet<string> names = untyped.Select(lambda => lambda.Name).ToFrozenSet(StringComparer.Ordinal);
-        Dictionary<string, List<string>> calls = untyped.ToDictionary(
-            lambda => lambda.Name,
-            lambda => FindCalls(compilation, lambda, names));
-        List<FunctionLambda> ordered = [];
-        while (calls.Count > 0)
-        {
-            FunctionLambda? next = untyped.Find(
-                lambda => calls.TryGetValue(lambda.Name, out List<string>? called)
-                    && !called.Exists(calls.ContainsKey));
-
-            if (next is null)
-            {
-                throw CreateNoReturnTypeException(untyped, FindCycle(calls));
-            }
-
-            ordered.Add(next);
-            calls.Remove(next.Name);
-        }
-
-        return [.. ordered, .. lambdas.Except(untyped)];
-    }
-
-    private static List<string> FindCalls(
-        CSharpCompilation compilation,
-        FunctionLambda lambda,
-        FrozenSet<string> names)
-    {
-        SemanticModel model = compilation.GetSemanticModel(lambda.File);
-        IEnumerable<string> calls = NameFinder
-            .FindMethodUses(
-                model,
-                lambda.Identifiers,
-                lambda.Syntax,
-                names,
-                method => method.MethodKind == MethodKind.Ordinary
-                    && method.ContainingType.Name.StartsWith(SourceNames.FunctionClassPrefix, StringComparison.Ordinal))
-            .Select(use => use.Identifier.ValueText)
-            .Distinct();
-
-        return [.. calls];
-    }
-
-    // Each function calls at least one of the others or itself, so following the calls always comes back to one.
-    private static List<string> FindCycle(Dictionary<string, List<string>> calls)
-    {
-        List<string> path = [];
-        string name = calls.Keys.Order(StringComparer.Ordinal).First();
-        while (!path.Contains(name))
-        {
-            path.Add(name);
-            name = calls[name].First(calls.ContainsKey);
-        }
-
-        return path[path.IndexOf(name)..];
-    }
-
-    private static InvalidOperationException CreateNoReturnTypeException(
-        List<FunctionLambda> lambdas,
-        List<string> cycle)
-    {
-        CompileError error = CompileError.At(
-            lambdas.Find(lambda => lambda.Name == cycle[0])!.Syntax,
-            $"C# cannot find the return type of functions that call themselves or each other: {string.Join(", ", cycle)}."
-            + " Write the type before the parameters, such as int (int n) => n.");
-
-        return CodeErrors.CreateRefusedException(LanguageMessages.FunctionKind, cycle[0], error);
-    }
-
-    private static (TypeSyntax? ReturnType, CompileError? Error) FindReturnType(
-        CSharpCompilation compilation,
-        FunctionLambda lambda)
-    {
-        SemanticModel model = compilation.GetSemanticModel(lambda.File);
-        CompileError? error = ObjectMembers.FindUse(model, lambda.Identifiers, lambda.Syntax)
-            ?? CompileError.FromFirst(model.GetDiagnostics());
-
-        if (error is not null)
-        {
-            return (null, error);
-        }
-
-        if (lambda.Syntax.ReturnType is not null)
-        {
-            return (lambda.Syntax.ReturnType, null);
-        }
-
-        ITypeSymbol type = ((IMethodSymbol)model.GetSymbolInfo(lambda.Syntax).Symbol!).ReturnType;
-
-        if (type.SpecialType == SpecialType.System_Void)
-        {
-            // ParseTypeName does not read it.
-            return (SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.VoidKeyword)), null);
-        }
-
-        return HasNoName(type)
-            ? (null, CompileError.At(
-                lambda.Syntax,
-                "The function returns a type without a name, such as an anonymous type, which only the function itself "
-                + $"can use. Write object before the parameters, as in object ({nameof(JsonExpressionValue)} order) => "
-                + "new { order.id }. If the expression reads the properties, return a tuple or a class instead."))
-            : (SyntaxFactory.ParseTypeName(TypeNames.Write(type)), null);
-    }
-
-    private static bool HasNoName(ITypeSymbol? type)
-    {
-        return type switch
-        {
-            IArrayTypeSymbol array => HasNoName(array.ElementType),
-            INamedTypeSymbol named => named.IsAnonymousType
-                || named.TypeArguments.Append(named.ContainingType).Any(HasNoName),
-            _ => false,
-        };
+        return BuilderErrors.CreateRefusedException(
+            CSharpExpressionLanguage.LanguageName,
+            LanguageMessages.FunctionKind,
+            name,
+            error.ToException());
     }
 }

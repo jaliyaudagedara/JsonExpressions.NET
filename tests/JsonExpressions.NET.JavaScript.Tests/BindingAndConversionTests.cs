@@ -113,7 +113,7 @@ public sealed class BindingAndConversionTests
         JsonNode? customer = JsonNode.Parse(
             """
             {
-                "name": "Ana"
+                "name": "John Doe"
             }
             """);
         ExpressionContext context = new ExpressionContext()
@@ -132,7 +132,7 @@ public sealed class BindingAndConversionTests
         string expectedJson =
             """
             {
-                "greeting": "Hi Ana",
+                "greeting": "Hi John Doe",
                 "firstPrice": 10.10,
                 "itemCount": 2,
                 "subtotal": 24.7,

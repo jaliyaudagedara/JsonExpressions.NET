@@ -141,7 +141,7 @@ public sealed class FunctionTests
             .WithFunctions("roundMoney", text)
             .WithFunctions("subtotal", Subtotal);
 
-        Exception cause = TestEvaluator.BuildExpectingRefusedFunction(code, "roundMoney");
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "roundMoney");
 
         Assert.Equal(expectedMessage, Assert.IsType<JavaScriptException>(cause).Message);
     }
@@ -189,13 +189,13 @@ public sealed class FunctionTests
     [InlineData("class")]
     public void Build_FunctionNameReservedInJavaScript_ThrowsNamingTheFunction(string name)
     {
-        InvalidOperationException failure = Assert.Throws<InvalidOperationException>(
-            () => new TestCode().WithFunctions(name, "() => 1").BuildLanguage());
+        TestCode code = new TestCode().WithFunctions(name, "() => 1");
 
-        Assert.Equal(TestEvaluator.RefusedFunction(name), failure.Message);
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, name);
+
         Assert.Equal(
             $"The name '{name}' is reserved in JavaScript.",
-            Assert.IsType<ArgumentException>(failure.InnerException).Message);
+            Assert.IsType<ArgumentException>(cause).Message);
     }
 
     // More levels than Jint allows, on a stack that is large enough for them, so the text is at fault. Without the
@@ -207,13 +207,14 @@ public sealed class FunctionTests
             "roundMoney",
             TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting + 1));
 
-        Exception? exception = Workers.RunWithStack(
-            TestEvaluator.LargeStack,
-            () => _ = code.BuildLanguage());
+        Exception? cause = null;
 
-        InvalidOperationException failure = Assert.IsType<InvalidOperationException>(exception);
-        Assert.Equal(TestEvaluator.RefusedFunction("roundMoney"), failure.Message);
-        Assert.Contains("nest", failure.InnerException?.Message, StringComparison.OrdinalIgnoreCase);
+        Exception? unexpected = Workers.RunWithStack(
+            TestEvaluator.LargeStack,
+            () => cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "roundMoney"));
+
+        Assert.Null(unexpected);
+        Assert.Contains("nest", cause?.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     // A function that the language accepts can be called, also at the deepest level.
@@ -255,6 +256,6 @@ public sealed class FunctionTests
     {
         TestCode code = new TestCode().WithFunctions("roundMoney", text);
 
-        return TestEvaluator.BuildExpectingRefusedFunction(code, "roundMoney");
+        return TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "roundMoney");
     }
 }

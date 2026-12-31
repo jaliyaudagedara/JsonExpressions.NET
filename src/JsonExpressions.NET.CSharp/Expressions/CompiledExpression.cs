@@ -10,7 +10,7 @@ internal sealed record CompiledExpression(
     Func<JsonExpressionValue?[], Delegate[], object?> Run,
     IReadOnlyList<string> VariableNames)
 {
-    private CompileError? Error { get; init; }
+    public CompileError? Error { get; init; }
 
     public static CompiledExpression CreateFailed(CompileError error)
     {
@@ -18,14 +18,5 @@ internal sealed record CompiledExpression(
         {
             Error = error,
         };
-    }
-
-    /// <exception cref="InvalidOperationException">The expression does not compile.</exception>
-    public void ThrowIfFailed()
-    {
-        if (Error is not null)
-        {
-            throw new InvalidOperationException(Error.Message);
-        }
     }
 }

@@ -14,7 +14,7 @@ public abstract partial class LanguageFacts<TLibrary>
     [Fact]
     public void Evaluate_LibraryThatNoExpressionUses_MakesNoDifference()
     {
-        Assert.Equal("\"Ana\"", Evaluate("customer.name", TestShop.CreateContext(), WithShop()));
+        Assert.Equal("\"John Doe\"", Evaluate("customer.name", TestShop.CreateContext(), WithShop()));
     }
 
     [Fact]

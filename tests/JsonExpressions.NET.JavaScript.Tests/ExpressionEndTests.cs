@@ -22,6 +22,15 @@ public sealed class ExpressionEndTests
         Assert.Equal(-1, _language.FindExpressionEnd(code + " }}"));
     }
 
+    // JavaScript then says what is wrong with the code. The slash after the marker has nothing to do with it.
+    [Fact]
+    public void FindExpressionEnd_WrongCodeAndASlashAfterTheMarker_FindsTheEnd()
+    {
+        const string code = "/\"/ + ";
+
+        Assert.Equal(code.Length, _language.FindExpressionEnd(code + "}} /"));
+    }
+
     [Theory]
     [InlineData("", "`${", "1", "}`")]
     [InlineData("/a/.lastIndex / ", "(", "1", ")")]

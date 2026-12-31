@@ -36,7 +36,7 @@ internal sealed class MarkersAsWritten
 
     private int ReadDocument()
     {
-        // One bit for each open object or array, set for an object. 64 bits are enough: JsonText.MaxDepth is 64.
+        // One bit for each open object or array, set for an object. 64 bits are enough: JsonLimits.MaxDepth is 64.
         ulong objects = 0;
         bool isNameNext = false;
         int index = 0;

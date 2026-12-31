@@ -92,8 +92,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         OperationDeadlineConstraint deadline = new();
         try
         {
-            Options engineOptions = new();
-            _configuration.Apply(engineOptions, deadline);
+            Options engineOptions = _configuration.CreateOptions(deadline);
             using Engine engine = new(engineOptions);
             NumberSources numberSources = new();
             ResultSerializer serializer = new(engine, _configuration.MaxResultLength, numberSources, deadline);
@@ -108,7 +107,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
             JsValue value = Settle(engine.Evaluate(expression), startTimestamp, cancellationToken);
             JsonNode? result = serializer.Serialize(value);
 
-            // Limits are checked only between statements, so the last one can have run past the time limit.
+            // The last step can have run past the time limit.
             deadline.Check();
 
             return result;
@@ -130,8 +129,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         cancellationToken.ThrowIfCancellationRequested();
 
         // Only the options of the engine say whether it is strict.
-        Options engineOptions = new();
-        _configuration.Apply(engineOptions, new OperationDeadlineConstraint());
+        Options engineOptions = _configuration.CreateOptions(new OperationDeadlineConstraint());
         _code.CheckVariableNames(variableNames);
         ExpressionParser.Parse(expression, engineOptions.Strict);
     }

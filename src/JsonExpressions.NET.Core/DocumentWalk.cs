@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET;
 
@@ -9,36 +10,21 @@ namespace JsonExpressions.NET;
 /// </summary>
 internal abstract class DocumentWalk
 {
-    private readonly TimeSpan _timeout;
+    private readonly DocumentDeadline _deadline;
 
-    private readonly TimeProvider _timeProvider;
-
-    // The strings of the JSON text, when the document is valid JSON text that the caller gave.
-    private readonly TypedStrings? _typedStrings;
-
-    private readonly CancellationToken _callerToken;
-
-    private readonly CancellationToken _walkToken;
-
-    private readonly long _startTimestamp;
+    // Only there when the caller gave the document as valid JSON text.
+    private readonly StringsAsWritten? _stringsAsWritten;
 
     private int _stringCount;
 
     protected DocumentWalk(
         IExpressionLanguage language,
-        TimeSpan timeout,
-        TimeProvider timeProvider,
-        TypedStrings? typedStrings,
-        CancellationToken callerToken,
-        CancellationToken walkToken)
+        DocumentDeadline deadline,
+        StringsAsWritten? stringsAsWritten)
     {
         Language = language;
-        _timeout = timeout;
-        _timeProvider = timeProvider;
-        _typedStrings = typedStrings;
-        _callerToken = callerToken;
-        _walkToken = walkToken;
-        _startTimestamp = timeProvider.GetTimestamp();
+        _deadline = deadline;
+        _stringsAsWritten = stringsAsWritten;
     }
 
     protected IExpressionLanguage Language { get; }
@@ -47,9 +33,9 @@ internal abstract class DocumentWalk
 
     public JsonNode? Walk(JsonNode? node)
     {
-        if (Path.Depth == JsonText.MaxDepth && node is JsonObject or JsonArray)
+        if (Path.Depth == JsonLimits.MaxDepth && node is JsonObject or JsonArray)
         {
-            throw CreateInvalidValueException($"is nested more than {JsonText.MaxDepth} levels deep.");
+            throw CreateInvalidValueException($"is nested more than {JsonLimits.MaxDepth} levels deep.");
         }
 
         return node switch
@@ -76,10 +62,10 @@ internal abstract class DocumentWalk
     {
         try
         {
-            IReadOnlyList<StringValueSegment>? segments = _typedStrings is null
+            IReadOnlyList<StringValueSegment>? segments = _stringsAsWritten is null
                 ? null
                 : StringValueParser.ParseAsLanguageReads(value, Language)
-                    ?? ParseAsTyped(_typedStrings, stringIndex);
+                    ?? ParseAsWritten(_stringsAsWritten, stringIndex);
 
             return segments ?? StringValueParser.Parse(value, Language);
         }
@@ -110,14 +96,14 @@ internal abstract class DocumentWalk
         T output;
         try
         {
-            output = run(_walkToken);
+            output = run(_deadline.Token);
         }
-        catch (OperationCanceledException exception) when (_callerToken.IsCancellationRequested)
+        catch (OperationCanceledException exception) when (_deadline.CallerToken.IsCancellationRequested)
         {
             // The language saw the linked timeout token, whose source is disposed once the walk ends.
-            throw new OperationCanceledException(exception.Message, exception, _callerToken);
+            throw new OperationCanceledException(exception.Message, exception, _deadline.CallerToken);
         }
-        catch (OperationCanceledException) when (_walkToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (_deadline.Token.IsCancellationRequested)
         {
             throw CreateTimeoutException(expression);
         }
@@ -134,9 +120,9 @@ internal abstract class DocumentWalk
 
     protected void ThrowIfCanceledOrPastDeadline(string expression)
     {
-        _callerToken.ThrowIfCancellationRequested();
+        _deadline.CallerToken.ThrowIfCancellationRequested();
 
-        if (_walkToken.IsCancellationRequested || IsPastDeadline())
+        if (_deadline.IsPassed)
         {
             throw CreateTimeoutException(expression);
         }
@@ -177,13 +163,6 @@ internal abstract class DocumentWalk
         return JsonExpressionEvaluator.ContainsExpression(value) ? VisitMarkers(value, stringIndex) : node.DeepClone();
     }
 
-    // The token's timer runs on the thread pool, so it fires late when the pool is starved.
-    private bool IsPastDeadline()
-    {
-        return _timeout != Timeout.InfiniteTimeSpan
-            && _timeProvider.GetElapsedTime(_startTimestamp) >= _timeout;
-    }
-
     private JsonExpressionException CreateLanguageException(string expression, Exception exception)
     {
         string path = Path.ToString();
@@ -199,7 +178,7 @@ internal abstract class DocumentWalk
     private JsonExpressionException CreateTimeoutException(string expression)
     {
         string path = Path.ToString();
-        string message = $"The document did not finish within {_timeout}.";
+        string message = $"The document did not finish within {_deadline.Timeout}.";
 
         return new JsonExpressionException(
             $"{message} It stopped at the '{Language.Name}' expression at '{path}'.",
@@ -221,10 +200,10 @@ internal abstract class DocumentWalk
     }
 
     // JSON has read the backslashes of the code, for example \n as a line break, and the language cannot read the
-    // result. So the string is read as it is typed, between its own quotes, if every marker then has an end.
-    private IReadOnlyList<StringValueSegment>? ParseAsTyped(TypedStrings typedStrings, int stringIndex)
+    // result. So the string is read as it is written, between its own quotes, if every marker then has an end.
+    private IReadOnlyList<StringValueSegment>? ParseAsWritten(StringsAsWritten stringsAsWritten, int stringIndex)
     {
-        string json = $"\"{typedStrings.Read(stringIndex)}\"";
+        string json = $"\"{stringsAsWritten.Read(stringIndex)}\"";
         JsonRewrite asWritten = new(json);
 
         if (MarkersAsWritten.Read(json, Language, asWritten) >= 0)
@@ -232,8 +211,10 @@ internal abstract class DocumentWalk
             return null;
         }
 
-        // The text is the string again, with the code written as JSON.
-        return StringValueParser.ParseAsLanguageReads(JsonNode.Parse(asWritten.Text)!.GetValue<string>(), Language);
+        // The string again, with the code written as JSON.
+        string value = JsonNode.Parse(asWritten.GetText())!.GetValue<string>();
+
+        return StringValueParser.ParseAsLanguageReads(value, Language);
     }
 
     // A parsed string is decoded on its first read, so an undecodable one surfaces only here.

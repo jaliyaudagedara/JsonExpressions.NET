@@ -305,7 +305,7 @@ public sealed class LibraryTests
         };
         TestCode code = new TestCode().WithLibraries(
             "shop",
-            JavaScriptLibrary.FromText("var start = Date.now(); while (Date.now() - start < 300) {} exports.value = 1;"));
+            JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ shop.value }}",
@@ -333,14 +333,14 @@ public sealed class LibraryTests
 
         Exception? unexpected = Workers.RunWithStack(
             TestEvaluator.LargeStack,
-            () => result = TestEvaluator.EvaluateString("${{ shop.isSet(true) }}", BuildLanguage(deepest)));
-        Exception? refused = Workers.RunWithStack(TestEvaluator.LargeStack, () => _ = BuildLanguage(deeper));
+            () =>
+            {
+                result = TestEvaluator.EvaluateString("${{ shop.isSet(true) }}", BuildLanguage(deepest));
+                BuildExpectingRefusedLibrary(deeper);
+            });
 
         Assert.Null(unexpected);
         Assert.True(result?.GetValue<bool>());
-        Assert.Equal(
-            TestEvaluator.RefusedLibrary("shop"),
-            Assert.IsType<InvalidOperationException>(refused).Message);
     }
 
     [Theory]
@@ -367,7 +367,7 @@ public sealed class LibraryTests
             BuildLanguage(OnlyInExpression + FailsAfterExporting),
             _inExpression);
 
-        Assert.Equal(TestEvaluator.RefusedLibrary("shop"), failure.Message);
+        Assert.Equal("JavaScript cannot use the library 'shop'.", failure.Message);
         Assert.IsType<JavaScriptException>(failure.InnerException);
     }
 
@@ -426,9 +426,14 @@ public sealed class LibraryTests
     [Fact]
     public void Evaluate_LibraryRecursesTooDeeplyWhileLoading_Throws()
     {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ConfigureEngine = CatchClrExceptions,
+        };
+
         AssertLoadingFailsWith<RecursionDepthOverflowException>(
             "(function f() { return f() + 1; })();",
-            WithCatchClrExceptions());
+            options);
     }
 
     // The loop before the read, the library and the loop after it are each within the limit, but not together.
@@ -508,7 +513,7 @@ public sealed class LibraryTests
     {
         TestCode code = new TestCode().WithLibraries(name, JavaScriptLibrary.FromText("exports.value = 1;"));
 
-        Exception cause = TestEvaluator.BuildExpectingRefusedLibrary(code, name);
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, name);
         Assert.Equal(
             $"The name '{name}' is reserved in JavaScript.",
             Assert.IsType<ArgumentException>(cause).Message);
@@ -561,7 +566,7 @@ public sealed class LibraryTests
     {
         TestCode code = new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(text));
 
-        return TestEvaluator.BuildExpectingRefusedLibrary(code, "shop", options);
+        return TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop", options);
     }
 
     // The library fails only in an expression. Also for expressions that try to catch the failure.
@@ -583,14 +588,6 @@ public sealed class LibraryTests
             TInnerException failure = Assert.IsType<TInnerException>(exception.InnerException, exactMatch: false);
             inspect?.Invoke(failure);
         });
-    }
-
-    private static JavaScriptExpressionLanguageOptions WithCatchClrExceptions()
-    {
-        return new JavaScriptExpressionLanguageOptions
-        {
-            ConfigureEngine = CatchClrExceptions,
-        };
     }
 
     // Lets expressions catch every .NET exception that Jint allows them to.

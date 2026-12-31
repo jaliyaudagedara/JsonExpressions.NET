@@ -78,7 +78,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     }
 
     [Fact]
-    public void Add_ConfigureLanguage_AddsWhatExpressionsUseAndGetsTheServicesOfTheApp()
+    public void Add_ConfigureBuilder_AddsWhatExpressionsUseAndGetsTheServicesOfTheApp()
     {
         ServiceCollection services = new();
         services.AddSingleton(Texts);
@@ -92,7 +92,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     }
 
     [Fact]
-    public void Add_ConfigureOptionsAndConfigureLanguage_DoesBoth()
+    public void Add_ConfigureOptionsAndConfigureBuilder_DoesBoth()
     {
         using ServiceProvider provider = Add(
             new ServiceCollection(),
@@ -298,7 +298,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     }
 
     [Fact]
-    public void Add_ConfigureLanguageThatAsksForAScopedService_ThrowsWhenScopesAreValidated()
+    public void Add_ConfigureBuilderThatAsksForAScopedService_ThrowsWhenScopesAreValidated()
     {
         ServiceCollection services = new();
         services.AddScoped(_ => Texts);

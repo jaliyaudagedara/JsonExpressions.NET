@@ -6,7 +6,7 @@ namespace JsonExpressions.NET.JavaScript.Tests;
 public sealed class ErrorTests
 {
     [Fact]
-    public void Name_Language_IsTheOneInItsMessages()
+    public void Name_Always_IsJavaScript()
     {
         Assert.Equal("JavaScript", new JavaScriptExpressionLanguage().Name);
     }

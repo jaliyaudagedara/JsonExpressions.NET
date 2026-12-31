@@ -93,7 +93,10 @@ public sealed class UsingsAndReferencesTests
             EvaluateExpectingCompileError("Regex.IsMatch(\"a\", \"a\")", language));
         Assert.Equal(
             $"CS0104 at 1:18: {AmbiguousRegex}",
-            TestEvaluator.BuildExpectingRefusedFunction(code.WithFunctions("isWordToo", isWord), "isWordToo").Message);
+            TestEvaluator.BuildExpectingRefused(
+                code.WithFunctions("isWordToo", isWord),
+                SharedFacts.FunctionKind,
+                "isWordToo").Message);
     }
 
     [Fact]
@@ -273,11 +276,7 @@ public sealed class UsingsAndReferencesTests
     // Gives the message of the cause.
     private static string BuildExpectingRefusedUsing(TestCode code, string name)
     {
-        InvalidOperationException exception = TestEvaluator.BuildExpectingFailure(code);
-
-        Assert.Equal($"C# cannot use the using '{name}'.", exception.Message);
-
-        return exception.InnerException!.Message;
+        return TestEvaluator.BuildExpectingRefused(code, "using", name).Message;
     }
 
     private static string EvaluateExpectingCompileError(string expression, CSharpExpressionLanguage language)
