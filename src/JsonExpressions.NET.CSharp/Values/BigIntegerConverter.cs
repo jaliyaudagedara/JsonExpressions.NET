@@ -24,11 +24,8 @@ internal sealed class BigIntegerConverter : JsonConverter<BigInteger>
             throw new JsonException("The value is not a number.");
         }
 
-        string text = reader.HasValueSequence
-            ? Encoding.UTF8.GetString(reader.ValueSequence)
-            : Encoding.UTF8.GetString(reader.ValueSpan);
-
-        JsonNumber number = JsonNumber.Parse(text);
+        // Never a ValueSequence, because only nodes are read, and each is one piece of text.
+        JsonNumber number = JsonNumber.Parse(Encoding.UTF8.GetString(reader.ValueSpan));
 
         if (!number.IsInteger)
         {

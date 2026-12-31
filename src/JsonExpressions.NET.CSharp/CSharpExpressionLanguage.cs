@@ -24,6 +24,12 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
 
     internal const string LanguageName = "C#";
 
+    internal const string DynamicCodeMessage =
+        "Expressions are compiled while the app runs, which Native AOT does not support.";
+
+    internal const string UnreferencedCodeMessage =
+        "An expression can use any type and member, and trimming can remove them.";
+
     private readonly ExpressionCache<string, ParsedExpression> _parsedExpressions = new(CacheCapacity);
 
     private readonly ExpressionCache<ExpressionKey, CompiledExpression> _compiledExpressions = new(CacheCapacity);
@@ -40,8 +46,8 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     /// </summary>
     /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
     /// <exception cref="ArgumentOutOfRangeException">An option has a value that is not allowed.</exception>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(DynamicCodeMessage)]
+    [RequiresUnreferencedCode(UnreferencedCodeMessage)]
     public CSharpExpressionLanguage(CSharpExpressionLanguageOptions? options = null)
     {
         options ??= new CSharpExpressionLanguageOptions();

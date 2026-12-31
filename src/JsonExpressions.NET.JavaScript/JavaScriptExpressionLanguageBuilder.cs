@@ -126,7 +126,6 @@ public sealed class JavaScriptExpressionLanguageBuilder : IExpressionLanguageBui
     /// <exception cref="InvalidOperationException">
     /// A name, a function or a library is not valid. The message names it.
     /// </exception>
-    /// <exception cref="InsufficientExecutionStackException">A text is nested too deeply.</exception>
     public JavaScriptExpressionLanguage Build()
     {
         return _built ??= _language.With(

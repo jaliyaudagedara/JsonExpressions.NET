@@ -6,7 +6,7 @@ using JsonExpressions.NET.Shared;
 namespace JsonExpressions.NET.JavaScript.Engines;
 
 /// <summary>
-/// The parsed functions and libraries of a language, in the ordinal order of their names. It never changes.
+/// The parsed functions and libraries of a language. It never changes.
 /// </summary>
 internal sealed class PreparedCode
 {
@@ -39,21 +39,6 @@ internal sealed class PreparedCode
         IReadOnlyList<KeyValuePair<string, Prepared<Script>>> functions,
         IReadOnlyList<KeyValuePair<string, Prepared<Script>>> libraries)
     {
-        return new PreparedCode(Merge(Functions, functions), Merge(Libraries, libraries));
-    }
-
-    private static IReadOnlyList<KeyValuePair<string, Prepared<Script>>> Merge(
-        IReadOnlyList<KeyValuePair<string, Prepared<Script>>> existing,
-        IReadOnlyList<KeyValuePair<string, Prepared<Script>>> added)
-    {
-        if (added.Count == 0)
-        {
-            return existing;
-        }
-
-        KeyValuePair<string, Prepared<Script>>[] merged = [.. existing, .. added];
-        Array.Sort(merged, static (left, right) => string.CompareOrdinal(left.Key, right.Key));
-
-        return merged;
+        return new PreparedCode([.. Functions, .. functions], [.. Libraries, .. libraries]);
     }
 }

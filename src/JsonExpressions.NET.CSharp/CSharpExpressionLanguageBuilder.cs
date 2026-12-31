@@ -30,8 +30,8 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     /// <summary>
     /// Creates a builder with the default options.
     /// </summary>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public CSharpExpressionLanguageBuilder()
         : this(new CSharpExpressionLanguage())
     {
@@ -45,8 +45,8 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     /// <exception cref="ArgumentOutOfRangeException">An option has a value that is not allowed.</exception>
     // The priority makes new(new() { ... }) mean options, which would fit a language too.
     [OverloadResolutionPriority(1)]
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public CSharpExpressionLanguageBuilder(CSharpExpressionLanguageOptions options)
         : this(new CSharpExpressionLanguage(options ?? throw new ArgumentNullException(nameof(options))))
     {
@@ -61,8 +61,8 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     /// </remarks>
     /// <param name="language">The language. It does not change.</param>
     /// <exception cref="ArgumentNullException"><paramref name="language"/> is <see langword="null"/>.</exception>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public CSharpExpressionLanguageBuilder(CSharpExpressionLanguage language)
     {
         ArgumentNullException.ThrowIfNull(language);

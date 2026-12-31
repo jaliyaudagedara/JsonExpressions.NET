@@ -19,8 +19,8 @@ public static class CSharpExpressionServiceCollectionExtensions
     /// <param name="services">The services of the app.</param>
     /// <returns>The same services.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="services"/> is <see langword="null"/>.</exception>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public static IServiceCollection AddCSharpExpressions(this IServiceCollection services)
     {
         return Add(services, configureOptions: null, configureBuilder: null);
@@ -33,8 +33,8 @@ public static class CSharpExpressionServiceCollectionExtensions
     /// <param name="configureOptions">Sets the options.</param>
     /// <returns>The same services.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public static IServiceCollection AddCSharpExpressions(
         this IServiceCollection services,
         Action<CSharpExpressionLanguageOptions> configureOptions)
@@ -53,8 +53,8 @@ public static class CSharpExpressionServiceCollectionExtensions
     /// </param>
     /// <returns>The same services.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public static IServiceCollection AddCSharpExpressions(
         this IServiceCollection services,
         Action<IServiceProvider, CSharpExpressionLanguageBuilder> configureBuilder)
@@ -74,8 +74,8 @@ public static class CSharpExpressionServiceCollectionExtensions
     /// </param>
     /// <returns>The same services.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     public static IServiceCollection AddCSharpExpressions(
         this IServiceCollection services,
         Action<CSharpExpressionLanguageOptions> configureOptions,
@@ -87,8 +87,8 @@ public static class CSharpExpressionServiceCollectionExtensions
         return Add(services, configureOptions, configureBuilder);
     }
 
-    [RequiresDynamicCode("Expressions are compiled while the app runs, which Native AOT does not support.")]
-    [RequiresUnreferencedCode("An expression can use any type and member, and trimming can remove them.")]
+    [RequiresDynamicCode(CSharpExpressionLanguage.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(CSharpExpressionLanguage.UnreferencedCodeMessage)]
     private static IServiceCollection Add(
         IServiceCollection services,
         Action<CSharpExpressionLanguageOptions>? configureOptions,

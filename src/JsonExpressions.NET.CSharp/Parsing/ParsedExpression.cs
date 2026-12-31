@@ -157,9 +157,7 @@ internal sealed record ParsedExpression(
     // C# has no error for a } that ends the method, because in a file the text after it is read as the next member.
     private static CompileError FindFirst(CompileError? ofCSharp, CompileError unexpectedBrace)
     {
-        return ofCSharp is not null && (ofCSharp.Position is null || ofCSharp.Position <= unexpectedBrace.Position)
-            ? ofCSharp
-            : unexpectedBrace;
+        return ofCSharp is not null && ofCSharp.Position <= unexpectedBrace.Position ? ofCSharp : unexpectedBrace;
     }
 
     // Roslyn gives the errors of a node before those of its tokens. An earlier mistake in a token, such as a string

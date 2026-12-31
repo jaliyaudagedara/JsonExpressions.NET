@@ -23,8 +23,6 @@ internal sealed class JsonRewrite
         _json = json;
     }
 
-    public bool IsChanged => _rewritten is not null;
-
     /// <summary>
     /// Gets the new text, which is the caller's own string when nothing was replaced.
     /// </summary>

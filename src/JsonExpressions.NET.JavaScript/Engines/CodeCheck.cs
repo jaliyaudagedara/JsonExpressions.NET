@@ -43,7 +43,9 @@ internal sealed class CodeCheck
             JavaScriptExpressionLanguage.LanguageName,
             ReservedNames.Contains,
             checkedCode.FindKind);
-        List<KeyValuePair<string, JsValue>> createdFunctions = CreateCheckedFunctions(binder, checkedCode);
+
+        // The new code can use the functions that were checked before, so the engine needs them too.
+        List<KeyValuePair<string, JsValue>> createdFunctions = binder.CreateFunctions(checkedCode);
         List<KeyValuePair<string, Prepared<Script>>> newFunctions = CheckNewFunctions(
             binder,
             new FunctionParser(engineOptions.Strict),
@@ -59,20 +61,6 @@ internal sealed class CodeCheck
         return checkedCode.With(newFunctions, newLibraries);
     }
 
-    // The new code can use the functions that were checked before, so the engine needs them too.
-    private static List<KeyValuePair<string, JsValue>> CreateCheckedFunctions(
-        CodeBinder binder,
-        PreparedCode checkedCode)
-    {
-        List<KeyValuePair<string, JsValue>> created = new(checkedCode.Functions.Count);
-        foreach ((string name, Prepared<Script> script) in checkedCode.Functions)
-        {
-            created.Add(new(name, binder.CreateFunction(script)));
-        }
-
-        return created;
-    }
-
     // Parses each new function and creates it, and adds what it created to createdFunctions.
     private static List<KeyValuePair<string, Prepared<Script>>> CheckNewFunctions(
         CodeBinder binder,
@@ -84,7 +72,7 @@ internal sealed class CodeCheck
         List<KeyValuePair<string, Prepared<Script>>> newFunctions = new(functions.Length);
         foreach ((string name, string text) in functions)
         {
-            AddName(names, LanguageMessages.FunctionKind, name);
+            names.Add(LanguageMessages.FunctionKind, name);
 
             // A dictionary can give a null text.
             if (string.IsNullOrWhiteSpace(text))
@@ -113,7 +101,7 @@ internal sealed class CodeCheck
         List<KeyValuePair<string, Prepared<Script>>> newLibraries = new(libraries.Length);
         foreach ((string name, JavaScriptLibrary library) in libraries)
         {
-            AddName(names, LanguageMessages.LibraryKind, name);
+            names.Add(LanguageMessages.LibraryKind, name);
 
             // A dictionary can give a null library.
             if (library is null)
@@ -135,14 +123,6 @@ internal sealed class CodeCheck
         foreach (LibraryLoader loader in loaders)
         {
             Run(binder, LanguageMessages.LibraryKind, loader.Name, loader.Read);
-        }
-    }
-
-    private static void AddName(BuilderNames names, string kind, string name)
-    {
-        if (!names.TryAdd(kind, name, out string? problem))
-        {
-            throw CodeErrors.CreateRefusedException(kind, name, problem);
         }
     }
 

@@ -117,14 +117,19 @@ internal sealed class CompilationScope
                 "A using is the name of a namespace alone, such as System.Numerics.");
         }
 
+        if (CompileThread.Run(() => FindUsingError(name)) is { } error)
+        {
+            throw CodeErrors.CreateRefusedException(UsingKind, name, error);
+        }
+    }
+
+    private CompileError? FindUsingError(string name)
+    {
         CSharpCompilation compilation = CompilationFactory.Create(
             SourceNames.ExpressionAssemblyName,
             [CompilationFactory.Parse(CreateUsingDirective(name))],
             this);
 
-        if (CompileError.FromFirst(compilation.GetDiagnostics(), _ => null) is { } error)
-        {
-            throw CodeErrors.CreateRefusedException(UsingKind, name, error);
-        }
+        return CompileError.FromFirst(compilation.GetDiagnostics(), _ => null);
     }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
@@ -28,25 +29,22 @@ internal sealed class TypedStrings
     /// Gives a string value. Ask for the strings in the order of the text.
     /// </summary>
     /// <param name="index">The number of string values before it in the text.</param>
-    /// <returns>The string, or an empty one when the text has no string value at the index.</returns>
     public string Read(int index)
     {
         _utf8Json ??= Encoding.UTF8.GetBytes(_json);
         Utf8JsonReader jsonReader = new(_utf8Json.AsSpan(_readLength), isFinalBlock: true, _jsonReaderState);
-        string typed = string.Empty;
 
         while (jsonReader.Read())
         {
             if (jsonReader.TokenType == JsonTokenType.String && _readCount++ == index)
             {
-                typed = Encoding.UTF8.GetString(jsonReader.ValueSpan);
-                break;
+                _readLength += (int)jsonReader.BytesConsumed;
+                _jsonReaderState = jsonReader.CurrentState;
+
+                return Encoding.UTF8.GetString(jsonReader.ValueSpan);
             }
         }
 
-        _readLength += (int)jsonReader.BytesConsumed;
-        _jsonReaderState = jsonReader.CurrentState;
-
-        return typed;
+        throw new UnreachableException($"The text has no string value at the index {index}.");
     }
 }
