@@ -21,6 +21,23 @@ dotnet_diagnostic.IDE0005.severity = warning
 dotnet_diagnostic.IDE0055.severity = warning
 dotnet_diagnostic.IDE1006.severity = warning
 
+# Sonar: methods that are too complex (off in its package by default)
+dotnet_diagnostic.S3776.severity = warning
+
+# Sonar: rules that do not fit this code
+# A pair of characters is read in one step of a loop
+dotnet_diagnostic.S127.severity = none
+# A JSON value compares with C# rules, and an internal type needs no operators that nobody calls
+dotnet_diagnostic.S1210.severity = none
+# Reflection finds the members of the code that was just compiled
+dotnet_diagnostic.S3011.severity = none
+# An override keeps the name of its base method
+dotnet_diagnostic.S3218.severity = none
+# The name of a type parameter is a valid parameter name for an ArgumentException
+dotnet_diagnostic.S3928.severity = none
+# The metadata of a loaded assembly is only available as a pointer
+dotnet_diagnostic.S6640.severity = none
+
 # Usings
 dotnet_sort_system_directives_first = true
 csharp_using_directive_placement = outside_namespace:warning
@@ -147,3 +164,21 @@ dotnet_naming_rule.private_fields_are_underscore_camel_case.severity = warning
 dotnet_naming_rule.locals_and_parameters_are_camel_case.symbols = locals_and_parameters
 dotnet_naming_rule.locals_and_parameters_are_camel_case.style = camel_case
 dotnet_naming_rule.locals_and_parameters_are_camel_case.severity = warning
+
+[tests/**.cs]
+
+# Sonar: rules that do not fit tests
+# Tests of time limits have to wait
+dotnet_diagnostic.S2925.severity = none
+# Tests of memory have to collect it
+dotnet_diagnostic.S1215.severity = none
+# Two tests can check different facts in the same way
+dotnet_diagnostic.S4144.severity = none
+# A test type can be empty, and a member can be read only by the serializer
+dotnet_diagnostic.S2094.severity = none
+dotnet_diagnostic.S1144.severity = none
+# xUnit creates the shared data once for each language
+dotnet_diagnostic.S2743.severity = none
+# xUnit needs a class for a collection
+dotnet_diagnostic.S1118.severity = none
+dotnet_diagnostic.S3776.severity = none
