@@ -113,38 +113,23 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentNullException.ThrowIfNull(context);
 
-        CompiledExpression compiled = GetCompiled(expression, context.Variables.ContainsKey, cancellationToken);
+        CompiledExpression compiled = GetCompiled(expression, context, cancellationToken);
 
         // A running expression cannot be stopped. Writing its result asks the token again.
         return Run(compiled, context, cancellationToken);
     }
 
-    /// <inheritdoc/>
-    void IExpressionLanguage.Validate(
-        string expression,
-        IReadOnlySet<string> variableNames,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(expression);
-        ArgumentNullException.ThrowIfNull(variableNames);
-
-        GetCompiled(expression, variableNames.Contains, cancellationToken);
-    }
-
     /// <exception cref="ArgumentException">A variable has the name of a function or a library.</exception>
     /// <exception cref="InvalidOperationException">The expression does not compile.</exception>
-    internal CompiledExpression GetCompiled(
-        string text,
-        Func<string, bool> isVariable,
-        CancellationToken cancellationToken)
+    internal CompiledExpression GetCompiled(string text, ExpressionContext context, CancellationToken cancellationToken)
     {
-        _code.CheckVariableNames(isVariable);
+        _code.CheckVariableNames(context);
 
         ParsedExpression expression = _parsedExpressions.GetOrAdd(
             text,
             ExpressionParser.ParseMethodBody,
             cancellationToken);
-        List<string> variableNames = [.. expression.Identifiers.Where(isVariable)];
+        List<string> variableNames = [.. expression.Identifiers.Where(context.Variables.ContainsKey)];
         CompiledExpression compiled = _compiledExpressions.GetOrAdd(
             new ExpressionKey(text, string.Join(',', variableNames)),
             _ => Compile(expression, variableNames, cancellationToken),

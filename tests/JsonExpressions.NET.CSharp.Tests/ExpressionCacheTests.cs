@@ -261,11 +261,9 @@ public sealed class ExpressionCacheTests
 
     // The token is cancelled when the compiler starts. If the compiler did not stop, the cache would have its result.
     [Fact]
-    public async Task Validate_CancelledWhileItCompiles_StopsTheCompiler()
+    public async Task Evaluate_CancelledWhileItCompiles_StopsTheCompiler()
     {
         CSharpExpressionLanguage language = new();
-        IExpressionLanguage validated = language;
-        HashSet<string> variableNames = [];
         string slowExpression = "new[] { 1 }.Select(a => a).Select(b => b).Sum(c => c"
             + string.Concat(Enumerable.Repeat(" + new[] { 1, 2 }.Select(d => d + 1).Sum()", 200))
             + ")";
@@ -279,10 +277,10 @@ public sealed class ExpressionCacheTests
         });
 
         Assert.Throws<OperationCanceledException>(
-            () => validated.Validate(slowExpression, variableNames, source.Token));
+            () => ((IExpressionLanguage)language).Evaluate(slowExpression, new ExpressionContext(), source.Token));
         Assert.True(await cancellation);
 
-        validated.Validate(slowExpression, variableNames, TestToken);
+        Evaluate(language, slowExpression, new ExpressionContext());
 
         Assert.Equal(2, language.CompileCount);
     }

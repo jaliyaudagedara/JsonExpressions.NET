@@ -4,9 +4,9 @@ using System.Text;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// The position of a walk over a document.
+/// The position in a document.
 /// </summary>
-internal sealed class WalkPath
+internal sealed class DocumentPath
 {
     private static readonly SearchValues<char> _bracketedCharacters =
         SearchValues.Create(" \"'()./[\\]\b\t\n\f\r\u0085\u2028\u2029");

@@ -36,14 +36,4 @@ public interface IExpressionLanguage
     /// <returns>A new node, or <see langword="null"/> for a JSON null. Never return a node that you keep.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is cancelled.</exception>
     JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Checks one expression without running it. If it has a mistake, throw any exception. Never refuse an expression
-    /// that <see cref="Evaluate"/> can run.
-    /// </summary>
-    /// <param name="expression">The text between <c>${{</c> and <c>}}</c>, trimmed and never empty.</param>
-    /// <param name="variableNames">The names of the variables. They are valid, as in a context.</param>
-    /// <param name="cancellationToken">Cancelled by the app, or by the timeout of the validation.</param>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is cancelled.</exception>
-    void Validate(string expression, IReadOnlySet<string> variableNames, CancellationToken cancellationToken);
 }

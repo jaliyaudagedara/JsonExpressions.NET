@@ -16,6 +16,14 @@ public sealed class ErrorTests
     [InlineData("nope", typeof(JavaScriptException), "nope is not defined")]
     [InlineData("1 +\n  )", typeof(JavaScriptException), "Unexpected token ')' (<anonymous>:2:3)")]
     [InlineData(
+        "let a = 1; let a = 2;",
+        typeof(JavaScriptException),
+        "Identifier 'a' has already been declared (<anonymous>:1:16)")]
+    [InlineData(
+        "false && /(/.test('a')",
+        typeof(JavaScriptException),
+        "Invalid regular expression: /(/: Unterminated group (<anonymous>:1:12)")]
+    [InlineData(
         "Promise.reject(new Error('Out of stock'))",
         typeof(PromiseRejectedException),
         "Promise was rejected with value Error: Out of stock")]

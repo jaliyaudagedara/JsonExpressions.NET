@@ -32,13 +32,13 @@ internal sealed class CompiledCode
         CompiledFunctions.None);
 
     /// <summary>
-    /// Throws when a variable has the name of a function or a library. The language cannot know the
-    /// variables when it is created, so every expression checks.
+    /// Throws when a variable has the name of a function or a library. The language cannot know the variables when it
+    /// is created, so every expression checks.
     /// </summary>
-    public void CheckVariableNames(Func<string, bool> isVariable)
+    public void CheckVariableNames(ExpressionContext context)
     {
-        CheckVariableNames(isVariable, Functions.Names, LanguageMessages.FunctionKind);
-        CheckVariableNames(isVariable, Libraries.Names, LanguageMessages.LibraryKind);
+        CheckVariableNames(context, Functions.Names, LanguageMessages.FunctionKind);
+        CheckVariableNames(context, Libraries.Names, LanguageMessages.LibraryKind);
     }
 
     /// <summary>
@@ -78,11 +78,11 @@ internal sealed class CompiledCode
     }
 
     private static void CheckVariableNames(
-        Func<string, bool> isVariable,
+        ExpressionContext context,
         ImmutableArray<string> names,
         string kind)
     {
-        string? name = names.FirstOrDefault(isVariable);
+        string? name = names.FirstOrDefault(context.Variables.ContainsKey);
 
         if (name is not null)
         {

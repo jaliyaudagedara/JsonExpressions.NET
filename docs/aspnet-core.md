@@ -125,20 +125,9 @@ With both registered, asking for a plain `JsonExpressionEvaluator` throws an exc
 
 ## A document from a request
 
-If the document comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first. Then [validate](evaluating.md#validating) it, and give a 400 with the mistakes:
+If the document comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first.
 
-```csharp
-app.MapPost(
-    "/documents/validate",
-    (JsonObject document, JsonExpressionEvaluator evaluator) =>
-    {
-        IReadOnlyList<JsonExpressionError> errors = evaluator.ValidateNode(document, ["order"]);
-
-        return errors.Count == 0 ? Results.Ok() : Results.BadRequest(errors);
-    });
-```
-
-When you evaluate it, catch the [`JsonExpressionException`](errors.md) too. Its inner exception can contain [your data](security.md#your-data-in-exceptions).
+If an expression fails, catch the [`JsonExpressionException`](errors.md) and answer with a 400. If you use `EvaluateJson`, also catch the [`JsonException`](errors.md#text-that-is-not-json). Don't send the inner exception of a `JsonExpressionException`, because it can contain [your data](security.md#your-data-in-exceptions).
 
 ## At startup
 
@@ -150,4 +139,4 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
 
-The first request with a C# expression also compiles it, so it is slow. To do that at startup, [validate](evaluating.md#validating) your documents once.
+The first request with a C# expression also compiles it, so it is slow. To do that at startup, use this evaluator to evaluate your documents once with example data.

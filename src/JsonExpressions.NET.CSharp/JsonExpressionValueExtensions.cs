@@ -21,7 +21,7 @@ public static class JsonExpressionValueExtensions
     /// Reads the value as a .NET type with System.Text.Json. Property names match without looking at upper and lower
     /// case.
     /// </summary>
-    /// <typeparam name="T">The type, such as <see cref="DateTime"/> or a class of the app.</typeparam>
+    /// <typeparam name="T">The type, such as <see cref="DateTimeOffset"/> or a class of the app.</typeparam>
     /// <returns>The .NET value, never <see langword="null"/>.</returns>
     /// <exception cref="InvalidOperationException">The value is null or missing.</exception>
     /// <exception cref="JsonException">The value does not fit <typeparamref name="T"/>.</exception>

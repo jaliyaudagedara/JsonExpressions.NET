@@ -216,6 +216,21 @@ public sealed class LanguageOptionsTests
     }
 
     [Fact]
+    public void Evaluate_ConfigureEngineSetsStrict_RefusesWhatOnlySloppyModeAllows()
+    {
+        const string value = "${{ var package = 1; package }}";
+        JavaScriptExpressionLanguageOptions strict = new()
+        {
+            ConfigureEngine = engineOptions => engineOptions.Strict(),
+        };
+
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(value, strict);
+
+        Assert.Equal("Unexpected strict mode reserved word (<anonymous>:1:5)", exception.InnerException?.Message);
+        Assert.Equal(1, TestEvaluator.EvaluateString(value)?.GetValue<int>());
+    }
+
+    [Fact]
     public void Evaluate_ConfigureEngineSetsTimeZone_ReplacesUtc()
     {
         TimeZoneInfo plusFive = TimeZoneInfo.CreateCustomTimeZone("Plus5", TimeSpan.FromHours(5), "Plus5", "Plus5");

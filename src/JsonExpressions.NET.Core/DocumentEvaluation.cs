@@ -1,19 +1,32 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Runs each expression of one document and builds the result.
+/// Goes through one document within its time limit, runs each expression and builds the result.
 /// </summary>
-internal sealed class DocumentEvaluation : DocumentWalk
+internal sealed class DocumentEvaluation
 {
-    private readonly int _maxOutputLength;
+    private readonly IExpressionLanguage _language;
+
+    private readonly DocumentDeadline _deadline;
+
+    // Only there when the caller gave the document as valid JSON text.
+    private readonly StringsAsWritten? _stringsAsWritten;
 
     private readonly ExpressionContext _expressionContext;
 
+    private readonly int _maxOutputLength;
+
+    private readonly DocumentPath _path = new();
+
     private long _outputLength;
+
+    private int _stringCount;
 
     public DocumentEvaluation(
         IExpressionLanguage language,
@@ -21,14 +34,73 @@ internal sealed class DocumentEvaluation : DocumentWalk
         StringsAsWritten? stringsAsWritten,
         ExpressionContext context,
         int maxOutputLength)
-        : base(language, deadline, stringsAsWritten)
     {
-        _maxOutputLength = maxOutputLength;
+        _language = language;
+        _deadline = deadline;
+        _stringsAsWritten = stringsAsWritten;
         _expressionContext = context;
+        _maxOutputLength = maxOutputLength;
     }
 
-    protected override JsonNode? VisitMarkers(string value, int stringIndex)
+    public JsonNode? EvaluateNode(JsonNode? node)
     {
+        if (_path.Depth == JsonLimits.MaxDepth && node is JsonObject or JsonArray)
+        {
+            throw CreateInvalidValueException($"is nested more than {JsonLimits.MaxDepth} levels deep.");
+        }
+
+        return node switch
+        {
+            null => null,
+            JsonObject jsonObject => EvaluateObject(jsonObject),
+            JsonArray jsonArray => EvaluateArray(jsonArray),
+            JsonValue jsonValue when TryGetString(jsonValue, out string? value)
+                => EvaluateString(jsonValue, value),
+            JsonValue jsonValue when jsonValue.GetValueKind() is JsonValueKind.Object or JsonValueKind.Array
+                => throw CreateInvalidValueException(
+                    "wraps a .NET object that is written as a JSON object or array, so markers in it cannot be "
+                    + "evaluated. Build it with JsonSerializer.SerializeToNode instead."),
+            _ => node.DeepClone(),
+        };
+    }
+
+    private JsonObject EvaluateObject(JsonObject source)
+    {
+        JsonObject result = new(source.Options);
+        using IEnumerator<KeyValuePair<string, JsonNode?>> properties = ReadProperties(source);
+        while (properties.MoveNext())
+        {
+            (string name, JsonNode? value) = properties.Current;
+            _path.Enter(name);
+            result.Add(name, EvaluateNode(value));
+            _path.Leave();
+        }
+
+        return result;
+    }
+
+    private JsonArray EvaluateArray(JsonArray source)
+    {
+        JsonArray result = new(source.Options);
+        foreach (JsonNode? item in source)
+        {
+            _path.Enter(result.Count);
+            result.Add(EvaluateNode(item));
+            _path.Leave();
+        }
+
+        return result;
+    }
+
+    private JsonNode? EvaluateString(JsonValue node, string value)
+    {
+        int stringIndex = _stringCount++;
+
+        if (!JsonExpressionEvaluator.ContainsExpression(value))
+        {
+            return node.DeepClone();
+        }
+
         IReadOnlyList<StringValueSegment> segments = Parse(value, stringIndex);
 
         if (segments is [{ IsExpression: true } wholeValue])
@@ -47,9 +119,31 @@ internal sealed class DocumentEvaluation : DocumentWalk
 
     private T EvaluateExpression<T>(string expression, Func<JsonNode?, (T Value, int Length)> convert)
     {
-        (T Value, int Length) output = Run(
-            expression,
-            token => convert(Language.Evaluate(expression, _expressionContext, token)));
+        ThrowIfCanceledOrPastDeadline(expression);
+
+        (T Value, int Length) output;
+        try
+        {
+            output = convert(_language.Evaluate(expression, _expressionContext, _deadline.Token));
+        }
+        catch (Exception exception) when (_deadline.CallerToken.IsCancellationRequested)
+        {
+            // With the token of the caller: the language has another one, whose source is disposed once the evaluation
+            // ends.
+            throw new OperationCanceledException("The expression was cancelled.", exception, _deadline.CallerToken);
+        }
+        catch (Exception) when (_deadline.IsPassed)
+        {
+            throw CreateTimeoutException(expression);
+        }
+        catch (Exception exception)
+        {
+            throw CreateLanguageException(expression, exception);
+        }
+
+        // A language can ignore the token, and a document must not succeed after its time is over.
+        ThrowIfCanceledOrPastDeadline(expression);
+
         _outputLength += output.Length;
 
         if (_outputLength > _maxOutputLength)
@@ -60,17 +154,135 @@ internal sealed class DocumentEvaluation : DocumentWalk
         return output.Value;
     }
 
+    private void ThrowIfCanceledOrPastDeadline(string expression)
+    {
+        _deadline.CallerToken.ThrowIfCancellationRequested();
+
+        if (_deadline.IsPassed)
+        {
+            throw CreateTimeoutException(expression);
+        }
+    }
+
+    private JsonExpressionException CreateLanguageException(string expression, Exception exception)
+    {
+        string path = _path.ToString();
+
+        return new JsonExpressionException(
+            $"The expression at '{path}' failed in the '{_language.Name}' language.",
+            path,
+            expression,
+            _language.Name,
+            exception);
+    }
+
+    private JsonExpressionException CreateTimeoutException(string expression)
+    {
+        string path = _path.ToString();
+        string message = $"The document did not finish within {_deadline.Timeout}.";
+
+        return new JsonExpressionException(
+            $"{message} It stopped at the '{_language.Name}' expression at '{path}'.",
+            path,
+            expression,
+            _language.Name,
+            new TimeoutException(message));
+    }
+
     private JsonExpressionException CreateOutputTooLongException(string expression)
     {
-        string path = Path.ToString();
+        string path = _path.ToString();
 
         return new JsonExpressionException(
             $"The document's expressions produced more than {_maxOutputLength} characters, the "
-            + $"MaxOutputLength limit. It stopped at the '{Language.Name}' expression at '{path}'.",
+            + $"MaxOutputLength limit. It stopped at the '{_language.Name}' expression at '{path}'.",
             path,
             expression,
-            Language.Name,
+            _language.Name,
             new InvalidOperationException($"The output is longer than the limit of {_maxOutputLength} characters."));
+    }
+
+    private JsonException CreateInvalidValueException(string problem)
+    {
+        string path = _path.ToString();
+
+        return new JsonException(
+            $"The value at '{path}' {problem}",
+            path,
+            lineNumber: null,
+            bytePositionInLine: null);
+    }
+
+    private IReadOnlyList<StringValueSegment> Parse(string value, int stringIndex)
+    {
+        try
+        {
+            IReadOnlyList<StringValueSegment>? segments = _stringsAsWritten is null
+                ? null
+                : StringValueParser.ParseAsLanguageReads(value, _language)
+                    ?? ParseAsWritten(_stringsAsWritten, stringIndex);
+
+            return segments ?? StringValueParser.Parse(value, _language);
+        }
+        catch (InvalidMarkerException exception)
+        {
+            string path = _path.ToString();
+
+            throw new JsonExpressionException(
+                $"The value at '{path}' has invalid expression syntax. {exception.Message}",
+                path,
+                value,
+                language: null,
+                innerException: null);
+        }
+        catch (Exception exception)
+        {
+            throw CreateLanguageException(value, exception);
+        }
+    }
+
+    // JSON has read the backslashes of the code, for example \n as a line break, and the language cannot read the
+    // result. So the string is read as it is written, between its own quotes, if every marker then has an end.
+    private IReadOnlyList<StringValueSegment>? ParseAsWritten(StringsAsWritten stringsAsWritten, int stringIndex)
+    {
+        string json = $"\"{stringsAsWritten.Read(stringIndex)}\"";
+        JsonRewrite asWritten = new(json);
+
+        if (MarkersAsWritten.Read(json, _language, asWritten) >= 0)
+        {
+            return null;
+        }
+
+        // The string again, with the code written as JSON.
+        string value = JsonNode.Parse(asWritten.GetText())!.GetValue<string>();
+
+        return StringValueParser.ParseAsLanguageReads(value, _language);
+    }
+
+    // A parsed string is decoded on its first read, so an undecodable one surfaces only here.
+    private bool TryGetString(JsonValue node, [NotNullWhen(true)] out string? value)
+    {
+        try
+        {
+            return node.TryGetValue(out value);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw JsonText.CreateNotDecodableException("The string", _path.ToString(), exception);
+        }
+    }
+
+    // A parsed object decodes all its property names on first access.
+    private IEnumerator<KeyValuePair<string, JsonNode?>> ReadProperties(JsonObject node)
+    {
+        try
+        {
+            return node.GetEnumerator();
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw JsonText.CreateNotDecodableException("A property name in the object", _path.ToString(), exception);
+        }
     }
 
     // A result from another tree or from a variable is copied: moving it would change the app's data.
@@ -82,7 +294,7 @@ internal sealed class DocumentEvaluation : DocumentWalk
         }
 
         // Before DeepClone, which recurses without a limit: writing stops at 64 levels.
-        int length = Encoding.UTF8.GetCharCount(JsonText.Write(result, Path.Depth));
+        int length = Encoding.UTF8.GetCharCount(JsonText.Write(result, _path.Depth));
         bool isShared = result.Parent is not null
             || _expressionContext.Variables.Values.Contains(result, ReferenceEqualityComparer.Instance);
 

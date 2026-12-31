@@ -11,7 +11,7 @@ namespace JsonExpressions.NET;
 /// The variables that expressions can read. A context never changes.
 /// </summary>
 /// <remarks>
-/// The values are not copied. Do not change a node after you give it to a context.
+/// The values are not copied. Do not change a node while an evaluation runs.
 /// </remarks>
 public sealed class ExpressionContext
 {

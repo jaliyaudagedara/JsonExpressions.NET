@@ -45,6 +45,7 @@ public sealed class JavaScriptLibrary
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="path"/> or the file is empty.</exception>
     /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The app may not read the file.</exception>
     public static JavaScriptLibrary FromFile(string path)
     {
         string text = File.ReadAllText(path);

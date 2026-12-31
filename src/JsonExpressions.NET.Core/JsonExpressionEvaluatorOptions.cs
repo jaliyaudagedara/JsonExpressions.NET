@@ -9,10 +9,10 @@ namespace JsonExpressions.NET;
 public sealed class JsonExpressionEvaluatorOptions
 {
     /// <summary>
-    /// Gets or sets the time that evaluating or validating one document may take. The default is 30 seconds.
+    /// Gets or sets the time that evaluating one document may take. The default is 30 seconds.
     /// </summary>
     /// <remarks>
-    /// Use <see cref="Timeout.InfiniteTimeSpan"/> for no limit. Taking longer throws a
+    /// Use <see cref="Timeout.InfiniteTimeSpan"/> for no limit. An evaluation that takes longer throws a
     /// <see cref="JsonExpressionException"/>. A C# expression can't be stopped: the exception comes when it ends.
     /// </remarks>
     public TimeSpan DocumentTimeout { get; set; } = TimeSpan.FromSeconds(30);
