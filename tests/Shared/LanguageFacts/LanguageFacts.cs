@@ -73,16 +73,9 @@ public abstract partial class LanguageFacts<TLibrary>
         return Assert.Throws<JsonExpressionException>(() => Evaluate(expression, context));
     }
 
-    // The language checks its code when it is built. Every language names what it refuses in the same words, and
-    // the inner exception, which is returned, has the cause.
     private Exception BuildExpectingRefused(string kind, string name, LanguageCode<TLibrary> code)
     {
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => Build(code));
-
-        Assert.Equal($"{DisplayName} cannot use the {kind} '{name}'.", exception.Message);
-        Assert.NotNull(exception.InnerException);
-
-        return exception.InnerException;
+        return SharedFacts.ExpectRefused(DisplayName, kind, name, () => Build(code));
     }
 
     private JsonExpressionEvaluator CreateEvaluator(LanguageCode<TLibrary>? code = null)

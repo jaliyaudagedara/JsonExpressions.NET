@@ -180,6 +180,27 @@ public sealed class SafetyTests
         Assert.True(stopwatch.Elapsed < TestEvaluator.GenerousBound, $"Took {stopwatch.Elapsed}.");
     }
 
+    // Jint checks every constraint once in 10,000 steps of a built-in function. These are fewer, and all of them take
+    // far longer than GenerousBound.
+    [Fact]
+    public void Evaluate_LongBuiltInCall_IsBoundedByExpressionTimeout()
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ExpressionTimeout = TimeSpan.FromMilliseconds(300),
+            MaxMemoryBytes = TestEvaluator.MuchMemory,
+        };
+        Stopwatch stopwatch = Stopwatch.StartNew();
+
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ var rows = new Array(1000).fill(new Array(1000).fill(1)); "
+                + "new Array(5000).fill(rows).forEach(Function.prototype.call.bind(rows.join)) }}",
+            options);
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.True(stopwatch.Elapsed < TestEvaluator.GenerousBound, $"Took {stopwatch.Elapsed}.");
+    }
+
     [Fact]
     public void Evaluate_ConfigureEngineSetsRegexTimeout_StopsAtThatTimeout()
     {

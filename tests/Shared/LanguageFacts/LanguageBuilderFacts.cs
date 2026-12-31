@@ -21,11 +21,6 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     where TLanguage : class, IExpressionLanguage
     where TBuilder : class, IExpressionLanguageBuilder
 {
-    private const int MaxResultLength = 20;
-
-    // A string that every language writes as longer than MaxResultLength.
-    private const string LongResult = "\"0123456789012345678901234567890123456789\"";
-
     private const string ThreadsDocumentJson =
         """
         {
@@ -67,12 +62,6 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     private static string BuilderIsClosed =>
         "The builder has built its language, so nothing more can be added to it. Start a new builder from that "
         + $"language, as in new {typeof(TBuilder).Name}(language).";
-
-    // How the names of the language's types start, such as CSharp.
-    private static string LanguagePrefix => typeof(TLanguage).Name.Replace(
-        "ExpressionLanguage",
-        string.Empty,
-        StringComparison.Ordinal);
 
     private LanguageCode<TLibrary> Twice => NoCode.WithFunctions("twice", Texts.Twice);
 
@@ -596,17 +585,17 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     [Fact]
     public void Build_LimitOfTheBaseLanguage_AppliesToTheNewLanguage()
     {
-        TLanguage baseLanguage = Create(Twice, MaxResultLength);
+        TLanguage baseLanguage = Create(Twice, SharedFacts.MaxResultLength);
 
         TLanguage withFunction = Build(baseLanguage, Answer);
         TLanguage withLibrary = Build(baseLanguage, Shop);
 
         Assert.Equal("84", Evaluate(withFunction, "twice(answer())"));
         Assert.Equal("42", Evaluate(withLibrary, "shop.twice(21)"));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(baseLanguage, LongResult));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(withFunction, LongResult));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(withLibrary, LongResult));
-        Assert.Equal(LongResult, Evaluate(Build(Create(Twice), Answer), LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(baseLanguage, SharedFacts.LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(withFunction, SharedFacts.LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(withLibrary, SharedFacts.LongResult));
+        Assert.Equal(SharedFacts.LongResult, Evaluate(Build(Create(Twice), Answer), SharedFacts.LongResult));
     }
 
     // Every language gives the same list, with the names of the parameters, so a member that one builder gets and
@@ -624,7 +613,7 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
             "new(Language:ExpressionLanguageOptions options)",
         ];
 
-        string[] members = PublicMembers.Describe(typeof(TBuilder), LanguagePrefix);
+        string[] members = PublicMembers.Describe(typeof(TBuilder), SharedFacts.GetLanguagePrefix<TLanguage>());
 
         Assert.Equal(expected, members.Except(BuilderMembersOfThisLanguageOnly));
         Assert.Empty(BuilderMembersOfThisLanguageOnly.Except(members));
@@ -662,7 +651,7 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
             "new(Language:ExpressionLanguageOptions options)",
         ];
 
-        Assert.Equal(expected, PublicMembers.Describe(typeof(TLanguage), LanguagePrefix));
+        Assert.Equal(expected, PublicMembers.Describe(typeof(TLanguage), SharedFacts.GetLanguagePrefix<TLanguage>()));
     }
 
     /// <summary>
@@ -798,16 +787,9 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         return result?.ToJsonString() ?? "null";
     }
 
-    // Build has no argument to blame, so the exception is not one of an argument. The inner exception, which is
-    // returned, has the cause.
     private Exception ExpectRefused(string kind, string name, Action build)
     {
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(build);
-
-        Assert.Equal($"{DisplayName} cannot use the {kind} '{name}'.", exception.Message);
-        Assert.NotNull(exception.InnerException);
-
-        return exception.InnerException;
+        return SharedFacts.ExpectRefused(DisplayName, kind, name, build);
     }
 
     private void ExpectNameTakenInLanguage(string kind, string name, string takenBy, Action build)
