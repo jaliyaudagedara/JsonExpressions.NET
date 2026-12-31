@@ -48,7 +48,7 @@ public static class JsonExpressionServiceCollectionExtensions
         services.TryAddSingleton(static provider => new JsonExpressionEvaluator<TLanguage>(
             provider.GetRequiredService<TLanguage>(),
             provider.GetRequiredService<IOptions<JsonExpressionEvaluatorOptions>>().Value));
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<RegisteredLanguage, RegisteredLanguage<TLanguage>>(
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IRegisteredLanguage, RegisteredLanguage<TLanguage>>(
             static _ => new RegisteredLanguage<TLanguage>()));
         services.TryAddSingleton(GetEvaluatorOfTheOnlyLanguage);
 
@@ -57,7 +57,7 @@ public static class JsonExpressionServiceCollectionExtensions
 
     private static JsonExpressionEvaluator GetEvaluatorOfTheOnlyLanguage(IServiceProvider services)
     {
-        RegisteredLanguage[] languages = [.. services.GetServices<RegisteredLanguage>()];
+        IRegisteredLanguage[] languages = [.. services.GetServices<IRegisteredLanguage>()];
 
         if (languages.Length == 1)
         {

@@ -21,7 +21,7 @@ internal sealed class DocumentEvaluation
     // The strings of the JSON text, when the document is valid JSON text that the caller gave.
     private readonly TypedStrings? _typedStrings;
 
-    private readonly ExpressionContext _context;
+    private readonly ExpressionContext _expressionContext;
 
     private readonly CancellationToken _callerToken;
 
@@ -50,7 +50,7 @@ internal sealed class DocumentEvaluation
         _maxOutputLength = maxOutputLength;
         _timeProvider = timeProvider;
         _typedStrings = typedStrings;
-        _context = context;
+        _expressionContext = context;
         _callerToken = callerToken;
         _evaluationToken = evaluationToken;
         _startTimestamp = timeProvider.GetTimestamp();
@@ -138,7 +138,7 @@ internal sealed class DocumentEvaluation
         (T Value, int Length) output;
         try
         {
-            JsonNode? result = _language.Evaluate(expression, _context, _evaluationToken);
+            JsonNode? result = _language.Evaluate(expression, _expressionContext, _evaluationToken);
             output = convert(result);
         }
         catch (OperationCanceledException exception) when (_callerToken.IsCancellationRequested)
@@ -315,7 +315,7 @@ internal sealed class DocumentEvaluation
         // Before DeepClone, which recurses without a limit: writing stops at 64 levels.
         int length = Encoding.UTF8.GetCharCount(JsonText.Write(result, _path.Depth));
         bool isShared = result.Parent is not null
-            || _context.Variables.Values.Contains(result, ReferenceEqualityComparer.Instance);
+            || _expressionContext.Variables.Values.Contains(result, ReferenceEqualityComparer.Instance);
 
         return (isShared ? result.DeepClone() : result, length);
     }
@@ -336,9 +336,9 @@ internal sealed class DocumentEvaluation
     // A string that wraps a .NET type, such as a DateTime, is read back from its JSON, so it has no quotes.
     private static string DecodeJsonString(JsonValue value)
     {
-        Utf8JsonReader reader = new(JsonText.Write(value));
-        reader.Read();
+        Utf8JsonReader jsonReader = new(JsonText.Write(value));
+        jsonReader.Read();
 
-        return reader.GetString() ?? string.Empty;
+        return jsonReader.GetString() ?? string.Empty;
     }
 }

@@ -40,8 +40,8 @@ internal sealed class ResultSerializer
         }
 
         LengthLimitedBuffer buffer = new(_maxLength, cancellationToken);
-        using Utf8JsonWriter writer = new(buffer, _writerOptions);
-        new ResultWriter(writer, buffer).Write(value);
+        using Utf8JsonWriter jsonWriter = new(buffer, _writerOptions);
+        new ResultWriter(jsonWriter, buffer).Write(value);
 
         return JsonNode.Parse(buffer.WrittenSpan, documentOptions: _documentOptions);
     }

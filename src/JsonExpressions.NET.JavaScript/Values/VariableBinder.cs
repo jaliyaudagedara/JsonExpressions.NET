@@ -91,9 +91,9 @@ internal sealed class VariableBinder
         _jsonBuffer.ResetWrittenCount();
         try
         {
-            using (Utf8JsonWriter writer = new(_jsonBuffer))
+            using (Utf8JsonWriter jsonWriter = new(_jsonBuffer))
             {
-                node.WriteTo(writer);
+                node.WriteTo(jsonWriter);
             }
 
             return JsonDocument.Parse(_jsonBuffer.WrittenMemory, _documentOptions);

@@ -390,13 +390,11 @@ public sealed class JsonExpressionValueTests
     {
         JsonExpressionValue? missing = _order["note"];
         decimal? five = 5;
+        Func<decimal?> convertToNumber = () => missing;
+        Func<bool?> convertToBoolean = () => missing;
 
-        Assert.Equal(
-            NullError,
-            Assert.Throws<InvalidOperationException>(() => { decimal? number = missing; }).Message);
-        Assert.Equal(
-            NullError,
-            Assert.Throws<InvalidOperationException>(() => { bool? boolean = missing; }).Message);
+        Assert.Equal(NullError, Assert.Throws<InvalidOperationException>(() => convertToNumber()).Message);
+        Assert.Equal(NullError, Assert.Throws<InvalidOperationException>(() => convertToBoolean()).Message);
         Assert.Equal(NullError, Assert.Throws<InvalidOperationException>(() => missing < five).Message);
     }
 

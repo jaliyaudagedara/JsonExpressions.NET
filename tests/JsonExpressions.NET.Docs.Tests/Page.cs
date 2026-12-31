@@ -39,9 +39,7 @@ internal sealed partial class Page
     private Page(string path)
     {
         string[] lines = File.ReadAllLines(System.IO.Path.Combine(Root, path));
-        string? ofFolder = path.StartsWith("docs/javascript/", StringComparison.Ordinal) ? JavaScript
-            : path.StartsWith("docs/csharp/", StringComparison.Ordinal) ? CSharp
-            : null;
+        string? ofFolder = LanguageOfFolder(path);
         Language = ofFolder;
         string? language = null;
         IReadOnlyList<string>? header = null;
@@ -86,10 +84,7 @@ internal sealed partial class Page
 
             if (heading.Success)
             {
-                bool isJavaScript = line.Contains(JavaScript, StringComparison.Ordinal);
-                language = isJavaScript == line.Contains(CSharp, StringComparison.Ordinal) ? null
-                    : isJavaScript ? JavaScript
-                    : CSharp;
+                language = LanguageOfHeading(line);
                 Anchors.Add(Anchor(heading.Groups[1].Value));
             }
             else if (start.Success)
@@ -164,6 +159,29 @@ internal sealed partial class Page
     public static IReadOnlyList<string> Cells(string row)
     {
         return [.. CellEndPattern().Split(row.Trim().Trim('|')).Select(cell => cell.Trim().Replace(@"\|", "|"))];
+    }
+
+    private static string? LanguageOfFolder(string path)
+    {
+        if (path.StartsWith("docs/javascript/", StringComparison.Ordinal))
+        {
+            return JavaScript;
+        }
+
+        return path.StartsWith("docs/csharp/", StringComparison.Ordinal) ? CSharp : null;
+    }
+
+    private static string? LanguageOfHeading(string line)
+    {
+        bool isJavaScript = line.Contains(JavaScript, StringComparison.Ordinal);
+        bool isCSharp = line.Contains(CSharp, StringComparison.Ordinal);
+
+        if (isJavaScript == isCSharp)
+        {
+            return null;
+        }
+
+        return isJavaScript ? JavaScript : CSharp;
     }
 
     private static string Anchor(string heading)

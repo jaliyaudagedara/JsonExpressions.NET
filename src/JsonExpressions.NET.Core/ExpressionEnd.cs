@@ -17,7 +17,9 @@ internal static class ExpressionEnd
     public static int Find(IExpressionLanguage language, string text, int start)
     {
         // The language gets a short copy first: a lexer can cost as much as all the text that comes after the marker.
-        for (int length = FirstCopyLength; ; length *= CopyGrowth)
+        int length = FirstCopyLength;
+
+        while (true)
         {
             bool isWholeText = length >= text.Length - start;
             string code = isWholeText ? text[start..] : text.Substring(start, length);
@@ -32,6 +34,8 @@ internal static class ExpressionEnd
             {
                 return -1;
             }
+
+            length *= CopyGrowth;
         }
     }
 
@@ -42,68 +46,41 @@ internal static class ExpressionEnd
     public static int FindDefault(ReadOnlySpan<char> code)
     {
         int depth = 0;
-        char? quote = null;
-        bool isEscaped = false;
-        bool isClosing = false;
+        int index = 0;
 
-        for (int index = 0; index < code.Length; index++)
+        while (index < code.Length)
         {
-            char character = code[index];
-
-            if (isEscaped)
+            switch (code[index])
             {
-                isEscaped = false;
-                continue;
-            }
-
-            if (quote is not null)
-            {
-                if (character == '\\')
-                {
-                    isEscaped = true;
-                }
-                else if (character == quote)
-                {
-                    quote = null;
-                }
-
-                continue;
-            }
-
-            if (isClosing)
-            {
-                if (character == '}')
-                {
-                    return index - 1;
-                }
-
-                // The brace before this character closed one that the expression never opened.
-                isClosing = false;
-                depth--;
-            }
-
-            if (character is '\'' or '"' or '`')
-            {
-                quote = character;
-            }
-            else if (character == '{')
-            {
-                depth++;
-            }
-            else if (character == '}')
-            {
-                if (depth == 0)
-                {
-                    isClosing = true;
-                }
-                else
-                {
+                case '\'' or '"' or '`':
+                    index = FindClosingQuote(code, index);
+                    break;
+                case '{':
+                    depth++;
+                    break;
+                case '}' when depth == 0 && code[index..].StartsWith(StringValueParser.MarkerEnd):
+                    return index;
+                case '}':
                     depth--;
-                }
+                    break;
             }
+
+            index++;
         }
 
         return -1;
+    }
+
+    private static int FindClosingQuote(ReadOnlySpan<char> code, int openingQuote)
+    {
+        int index = openingQuote + 1;
+
+        while (index < code.Length && code[index] != code[openingQuote])
+        {
+            index += code[index] == '\\' ? 2 : 1;
+        }
+
+        return index;
     }
 
     private static int Check(int end, string code, IExpressionLanguage language)

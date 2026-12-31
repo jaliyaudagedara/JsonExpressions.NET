@@ -36,14 +36,14 @@ internal sealed class ResultWriter
         encoderShouldEmitUTF8Identifier: false,
         throwOnInvalidBytes: true);
 
-    private readonly Utf8JsonWriter _writer;
+    private readonly Utf8JsonWriter _jsonWriter;
 
     private readonly LengthLimitedBuffer? _buffer;
 
     // Without the buffer, for a value inside an app's class, the length is checked only after a value is written.
-    public ResultWriter(Utf8JsonWriter writer, LengthLimitedBuffer? buffer = null)
+    public ResultWriter(Utf8JsonWriter jsonWriter, LengthLimitedBuffer? buffer = null)
     {
-        _writer = writer;
+        _jsonWriter = jsonWriter;
         _buffer = buffer;
     }
 
@@ -53,7 +53,7 @@ internal sealed class ResultWriter
         switch (value)
         {
             case null:
-                _writer.WriteNullValue();
+                _jsonWriter.WriteNullValue();
                 break;
             case JsonExpressionValue data:
                 Write(data.Node);
@@ -72,7 +72,7 @@ internal sealed class ResultWriter
                 break;
             case byte[] bytes:
                 _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
-                _writer.WriteBase64StringValue(bytes);
+                _jsonWriter.WriteBase64StringValue(bytes);
                 break;
             case IEnumerable when HasOwnConverter(value.GetType()):
                 WriteOther(value);
@@ -91,7 +91,7 @@ internal sealed class ResultWriter
                 break;
         }
 
-        _writer.Flush();
+        _jsonWriter.Flush();
     }
 
     /// <summary>
@@ -122,13 +122,13 @@ internal sealed class ResultWriter
     {
         string name = GetName(key);
         CheckText(name);
-        _writer.WritePropertyName(name);
+        _jsonWriter.WritePropertyName(name);
     }
 
     private void WriteText(string text)
     {
         CheckText(text);
-        _writer.WriteStringValue(text);
+        _jsonWriter.WriteStringValue(text);
     }
 
     private void CheckText(string text)
@@ -152,47 +152,47 @@ internal sealed class ResultWriter
         }
         else
         {
-            value.WriteTo(_writer);
+            value.WriteTo(_jsonWriter);
         }
     }
 
     private void WriteJsonObject(JsonObject jsonObject)
     {
-        _writer.WriteStartObject();
+        _jsonWriter.WriteStartObject();
         foreach ((string name, JsonNode? value) in jsonObject)
         {
             WriteProperty(name, value);
         }
 
-        _writer.WriteEndObject();
+        _jsonWriter.WriteEndObject();
     }
 
     private void WriteArray(IEnumerable items)
     {
-        _writer.WriteStartArray();
+        _jsonWriter.WriteStartArray();
         foreach (object? item in items)
         {
             Write(item);
         }
 
-        _writer.WriteEndArray();
+        _jsonWriter.WriteEndArray();
     }
 
     private void WriteDictionary(IDictionary dictionary)
     {
-        _writer.WriteStartObject();
+        _jsonWriter.WriteStartObject();
         foreach (DictionaryEntry entry in dictionary)
         {
             WriteProperty(entry.Key, entry.Value);
         }
 
-        _writer.WriteEndObject();
+        _jsonWriter.WriteEndObject();
     }
 
     // For a dictionary such as ExpandoObject, which has only the generic interface.
     private void WritePairs(IEnumerable pairs)
     {
-        _writer.WriteStartObject();
+        _jsonWriter.WriteStartObject();
         foreach (object pair in pairs)
         {
             Type type = pair.GetType();
@@ -201,7 +201,7 @@ internal sealed class ResultWriter
                 type.GetProperty(nameof(KeyValuePair<,>.Value))!.GetValue(pair));
         }
 
-        _writer.WriteEndObject();
+        _jsonWriter.WriteEndObject();
     }
 
     private void WriteProperty(object key, object? value)
@@ -222,25 +222,25 @@ internal sealed class ResultWriter
         else if (type == typeof(object))
         {
             // System.Text.Json would give it back to ResultConverter.
-            _writer.WriteStartObject();
-            _writer.WriteEndObject();
+            _jsonWriter.WriteStartObject();
+            _jsonWriter.WriteEndObject();
         }
         else
         {
-            JsonSerializer.Serialize(_writer, value, type, JsonOptions.Write);
+            JsonSerializer.Serialize(_jsonWriter, value, type, JsonOptions.Write);
         }
     }
 
     private void WriteProperties(object value, Type type)
     {
-        _writer.WriteStartObject();
+        _jsonWriter.WriteStartObject();
 
         foreach (PropertyInfo property in type.GetProperties())
         {
             WriteProperty(property.Name, property.GetValue(value));
         }
 
-        _writer.WriteEndObject();
+        _jsonWriter.WriteEndObject();
     }
 
     // JSON has no number for NaN or for an infinity.
