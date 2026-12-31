@@ -41,20 +41,20 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData("order.items[1].price", "4.50")]
     [InlineData("order.items[0].quantity", "2")]
     [InlineData("store.shippingFee", "6.00")]
-    [InlineData("customer.name", "\"Ana\"")]
+    [InlineData("customer.name", "\"John Doe\"")]
     [InlineData("order.items[1]", """{"sku":"NB-02","name":"notebook","price":4.50,"quantity":1}""")]
     [InlineData(
         "order.items",
         """[{"sku":"PEN-01","name":"pen","price":10.10,"quantity":2},{"sku":"NB-02","name":"notebook","price":4.50,"quantity":1}]""")]
-    [InlineData("customer", """{"name":"Ana","email":"ana@example.com","storeCredit":"42.5"}""")]
+    [InlineData("customer", """{"name":"John Doe","email":"john.doe@example.com","storeCredit":"42.5"}""")]
     [InlineData("order.items[0].quantity + 1", "3")]
     [InlineData("order.items[0].quantity * order.items[1].quantity", "2")]
     [InlineData("order.items[0].quantity > order.items[1].quantity", "true")]
     [InlineData("store.freeShippingOver > order.items[0].price", "true")]
     [InlineData("order.items[0].sku == \"PEN-01\"", "true")]
-    [InlineData("customer.name == \"Bo\" ? \"yes\" : \"no\"", "\"no\"")]
-    [InlineData("customer.name + \"!\"", "\"Ana!\"")]
-    [InlineData("customer.name + order.items[0].quantity", "\"Ana2\"")]
+    [InlineData("customer.name == \"Jane Doe\" ? \"yes\" : \"no\"", "\"no\"")]
+    [InlineData("customer.name + \"!\"", "\"John Doe!\"")]
+    [InlineData("customer.name + order.items[0].quantity", "\"John Doe2\"")]
     [InlineData("order[\"id\"]", "12345678901234567890")]
     [InlineData("order.items[0][\"sku\"]", "\"PEN-01\"")]
     [InlineData("order.giftOptions", "\"{\\u0022wrap\\u0022:\\u0022paper\\u0022,\\u0022fee\\u0022:2}\"")]
@@ -91,7 +91,7 @@ public abstract partial class LanguageFacts<TLibrary>
         JsonNode? customer = JsonNode.Parse(
             """
             {
-                "name": "Ana"
+                "name": "John Doe"
             }
             """);
         ExpressionContext context = new ExpressionContext()

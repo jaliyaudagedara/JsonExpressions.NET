@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using JsonExpressions.NET.Shared;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace JsonExpressions.NET.CSharp.Compiling;
@@ -13,6 +14,24 @@ namespace JsonExpressions.NET.CSharp.Compiling;
 /// </summary>
 internal sealed class CompilationScope
 {
+    // Without Microsoft.CSharp, so that dynamic does not compile: its cache of types would keep assemblies loaded.
+    /// <summary>
+    /// The assemblies whose types all text can name.
+    /// </summary>
+    public static readonly ImmutableArray<Assembly> DefaultAssemblies =
+    [
+        typeof(object).Assembly,
+        Assembly.Load("System.Runtime"),
+        typeof(SortedSet<>).Assembly,
+        typeof(Enumerable).Assembly,
+        typeof(Uri).Assembly,
+        typeof(BigInteger).Assembly,
+        typeof(Regex).Assembly,
+        typeof(JsonSerializer).Assembly,
+        typeof(SHA256).Assembly,
+        typeof(JsonExpressionValue).Assembly,
+    ];
+
     private const string UsingKind = "using";
 
     private static readonly ImmutableArray<string> _defaultNamespaces =
@@ -26,24 +45,6 @@ internal sealed class CompilationScope
         "System.Text.Json.Nodes",
         "System.Text.RegularExpressions",
         SourceNames.PackageName,
-    ];
-
-    /// <summary>
-    /// The assemblies whose types all text can name.
-    /// </summary>
-    // Without Microsoft.CSharp, so that dynamic does not compile: its cache of types would keep assemblies loaded.
-    public static readonly ImmutableArray<Assembly> DefaultAssemblies =
-    [
-        typeof(object).Assembly,
-        Assembly.Load("System.Runtime"),
-        typeof(SortedSet<>).Assembly,
-        typeof(Enumerable).Assembly,
-        typeof(Uri).Assembly,
-        typeof(BigInteger).Assembly,
-        typeof(Regex).Assembly,
-        typeof(JsonSerializer).Assembly,
-        typeof(SHA256).Assembly,
-        typeof(JsonExpressionValue).Assembly,
     ];
 
     // Those that were added to the default ones.
@@ -111,7 +112,8 @@ internal sealed class CompilationScope
         // This check alone keeps other text than a name out of the generated source.
         if (!name.Split('.').All(SyntaxFacts.IsValidIdentifier))
         {
-            throw CodeErrors.CreateRefusedException(
+            throw BuilderErrors.CreateRefusedException(
+                CSharpExpressionLanguage.LanguageName,
                 UsingKind,
                 name,
                 "A using is the name of a namespace alone, such as System.Numerics.");
@@ -119,7 +121,11 @@ internal sealed class CompilationScope
 
         if (CompileThread.Run(() => FindUsingError(name)) is { } error)
         {
-            throw CodeErrors.CreateRefusedException(UsingKind, name, error);
+            throw BuilderErrors.CreateRefusedException(
+                CSharpExpressionLanguage.LanguageName,
+                UsingKind,
+                name,
+                error.ToException());
         }
     }
 

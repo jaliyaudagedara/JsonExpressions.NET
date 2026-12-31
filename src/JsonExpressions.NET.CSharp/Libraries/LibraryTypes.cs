@@ -47,7 +47,8 @@ internal sealed class LibraryTypes
             // A dictionary can give a null library.
             if (type is null)
             {
-                throw CodeErrors.CreateRefusedException(
+                throw BuilderErrors.CreateRefusedException(
+                    CSharpExpressionLanguage.LanguageName,
                     LanguageMessages.LibraryKind,
                     name,
                     LanguageMessages.LibraryIsNull);
@@ -55,7 +56,8 @@ internal sealed class LibraryTypes
 
             if (!type.IsVisible || !type.IsTypeDefinition || type.IsGenericTypeDefinition)
             {
-                throw CodeErrors.CreateRefusedException(
+                throw BuilderErrors.CreateRefusedException(
+                    CSharpExpressionLanguage.LanguageName,
                     LanguageMessages.LibraryKind,
                     name,
                     $"The type '{type}' cannot be a library. Use a public class that is not generic. If it is nested, "

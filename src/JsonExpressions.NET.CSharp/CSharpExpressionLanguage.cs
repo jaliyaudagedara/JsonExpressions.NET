@@ -55,7 +55,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxResultLength);
 
         _resultSerializer = new ResultSerializer(options.MaxResultLength);
-        _code = CompiledCode.Empty;
+        _code = CompiledCode.Default;
     }
 
     private CSharpExpressionLanguage(ResultSerializer resultSerializer, CompiledCode code)
@@ -72,6 +72,9 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     /// </summary>
     internal int CompileCount => _compileCount;
 
+    /// <summary>
+    /// Gets the assembly with the functions that were added last.
+    /// </summary>
     internal Assembly? FunctionsAssembly => _code.Functions.Assemblies.LastOrDefault();
 
     /// <summary>
@@ -86,8 +89,8 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     internal CSharpExpressionLanguage With(
         IReadOnlyList<string> usings,
         IReadOnlyList<Assembly> references,
-        CSharpFunction[] functions,
-        KeyValuePair<string, Type>[] libraries)
+        IReadOnlyList<CSharpFunction> functions,
+        IReadOnlyList<KeyValuePair<string, Type>> libraries)
     {
         CompiledCode code = _code.With(usings, references, functions, libraries);
 
@@ -113,7 +116,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
 
         try
         {
-            CompiledExpression compiled = GetRunnable(expression, context.Variables.ContainsKey, cancellationToken);
+            CompiledExpression compiled = GetCompiled(expression, context.Variables.ContainsKey, cancellationToken);
 
             // A running expression cannot be stopped. Writing its result asks the token again.
             return Run(compiled, context, cancellationToken);
@@ -135,7 +138,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
 
         try
         {
-            GetRunnable(expression, variableNames.Contains, cancellationToken);
+            GetCompiled(expression, variableNames.Contains, cancellationToken);
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
         {
@@ -144,41 +147,28 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     }
 
     /// <exception cref="ArgumentException">A variable has the name of a function or a library.</exception>
+    /// <exception cref="InvalidOperationException">The expression does not compile.</exception>
     internal CompiledExpression GetCompiled(
         string text,
         Func<string, bool> isVariable,
         CancellationToken cancellationToken)
     {
-        _code.ThrowIfNameOfVariable(isVariable);
+        _code.CheckVariableNames(isVariable);
 
         ParsedExpression expression = _parsedExpressions.GetOrAdd(
             text,
-            ParsedExpression.ParseMethodBody,
+            ExpressionParser.ParseMethodBody,
             cancellationToken);
-        List<string> variableNames =
-        [
-            .. expression.Identifiers.Where(isVariable).Order(StringComparer.Ordinal),
-        ];
-
-        return _compiledExpressions.GetOrAdd(
+        List<string> variableNames = [.. expression.Identifiers.Where(isVariable)];
+        CompiledExpression compiled = _compiledExpressions.GetOrAdd(
             new ExpressionKey(text, string.Join(',', variableNames)),
             _ => Compile(expression, variableNames, cancellationToken),
             cancellationToken);
-    }
-
-    /// <exception cref="InvalidOperationException">The expression does not compile.</exception>
-    private CompiledExpression GetRunnable(
-        string text,
-        Func<string, bool> isVariable,
-        CancellationToken cancellationToken)
-    {
-        CompiledExpression compiled = GetCompiled(text, isVariable, cancellationToken);
 
         // The caches ask the token only for what they do not have yet.
         cancellationToken.ThrowIfCancellationRequested();
-        compiled.ThrowIfFailed();
 
-        return compiled;
+        return compiled.Error is null ? compiled : throw compiled.Error.ToException();
     }
 
     private CompiledExpression Compile(

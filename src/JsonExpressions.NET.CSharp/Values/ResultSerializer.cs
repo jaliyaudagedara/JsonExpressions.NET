@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp.Values;
 
@@ -10,19 +11,16 @@ namespace JsonExpressions.NET.CSharp.Values;
 /// </summary>
 internal sealed class ResultSerializer
 {
-    // The depth Core allows for a document.
-    public const int MaxDepth = 64;
-
     private static readonly JsonWriterOptions _writerOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        MaxDepth = MaxDepth,
+        MaxDepth = JsonLimits.MaxDepth,
     };
 
     private static readonly JsonDocumentOptions _documentOptions = new()
     {
         AllowDuplicateProperties = false,
-        MaxDepth = MaxDepth,
+        MaxDepth = JsonLimits.MaxDepth,
     };
 
     private readonly int _maxLength;

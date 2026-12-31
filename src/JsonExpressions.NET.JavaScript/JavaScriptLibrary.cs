@@ -8,7 +8,7 @@ namespace JsonExpressions.NET.JavaScript;
 /// A JavaScript library: the text of one UMD or CommonJS file. ES modules don't work.
 /// </summary>
 /// <remarks>
-/// It is thread-safe. Create each library once, because its text is parsed then.
+/// It is thread-safe. Create each library once and reuse it: its text is parsed only once.
 /// </remarks>
 public sealed class JavaScriptLibrary
 {

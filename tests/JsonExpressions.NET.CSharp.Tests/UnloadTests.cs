@@ -139,7 +139,7 @@ public sealed class UnloadTests
     {
         for (int number = 0; number < CSharpExpressionLanguage.CacheCapacity; number++)
         {
-            Compile(language, $"{number} {number}");
+            Record.Exception(() => Compile(language, $"{number} {number}"));
         }
     }
 }

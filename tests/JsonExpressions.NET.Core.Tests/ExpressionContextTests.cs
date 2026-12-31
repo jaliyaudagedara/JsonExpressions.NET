@@ -20,7 +20,7 @@ public sealed class ExpressionContextTests
     {
         [nameof(ExpressionContext.WithJson)] = (context, name) => context.WithJson(name, "{}"),
         [nameof(ExpressionContext.WithNode)] = (context, name) => context.WithNode(name, new JsonObject()),
-        [nameof(ExpressionContext.WithString)] = (context, name) => context.WithString(name, "Ana"),
+        [nameof(ExpressionContext.WithString)] = (context, name) => context.WithString(name, "John Doe"),
     };
 
     public static TheoryData<string> Methods => [.. _methods.Keys];
@@ -66,7 +66,7 @@ public sealed class ExpressionContextTests
     [Theory]
     [InlineData("""{"firstName":"John"}""")]
     [InlineData("[1,2]")]
-    [InlineData("\"Ana\"")]
+    [InlineData("\"John Doe\"")]
     [InlineData("10.10")]
     [InlineData("1e999")]
     [InlineData("true")]
@@ -100,7 +100,7 @@ public sealed class ExpressionContextTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("Ana")]
+    [InlineData("John Doe")]
     [InlineData("""{ "a": 1, }""")]
     [InlineData("""{ "a": 1, "a": 2 }""")]
     [InlineData("""{ "\ud800": 1 }""")]
@@ -150,7 +150,7 @@ public sealed class ExpressionContextTests
     }
 
     [Theory]
-    [InlineData("Ana")]
+    [InlineData("John Doe")]
     [InlineData("")]
     [InlineData("true")]
     [InlineData("""{ "a": 1 }""")]

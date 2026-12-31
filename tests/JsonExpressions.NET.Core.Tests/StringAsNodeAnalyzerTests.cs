@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace JsonExpressions.NET.Core.Tests;
 
-public class StringAsNodeAnalyzerTests
+public sealed class StringAsNodeAnalyzerTests
 {
     private const string ContextMessage =
         "A string can be JSON or plain text. Use WithJson for JSON text, or WithString for plain text.";
@@ -68,8 +68,8 @@ public class StringAsNodeAnalyzerTests
     [InlineData("""context.WithNode("customer", node);""")]
     [InlineData("""context.WithNode("customer", new JsonObject());""")]
     [InlineData("""context.WithNode("customer", null);""")]
-    [InlineData("""context.WithNode("customer", JsonValue.Create("Ana"));""")]
-    [InlineData("""context.WithNode("customer", (JsonNode)"Ana");""")]
+    [InlineData("""context.WithNode("customer", JsonValue.Create("John Doe"));""")]
+    [InlineData("""context.WithNode("customer", (JsonNode)"John Doe");""")]
     [InlineData("""context.WithNode("taxRate", 0.15);""")]
     [InlineData("""context.WithNode("customer", flag ? node : new JsonObject());""")]
     [InlineData("""context.WithNode("customer", node ?? JsonNode.Parse(flag ? text : "{}"));""")]
@@ -79,13 +79,13 @@ public class StringAsNodeAnalyzerTests
     [InlineData("""evaluator.ValidateNode(node, ["order"]);""")]
     [InlineData("""evaluator.ValidateJson("{}", ["order"]);""")]
     [InlineData("""evaluator.EvaluateJson("{}", context);""")]
-    [InlineData("""new JsonArray().Add("Ana");""")]
+    [InlineData("""new JsonArray().Add("John Doe");""")]
     [InlineData("""WithNode("customer", "{}");""")]
     [InlineData("""new OtherLibrary.ExpressionContext().WithNode("customer", "{}");""")]
     [InlineData("""new OtherLibrary.JsonExpressionEvaluator().EvaluateNode("{}", context);""")]
-    [InlineData("""JsonNode name = "Ana";""")]
+    [InlineData("""JsonNode name = "John Doe";""")]
     [InlineData("""JsonNode json = JsonNode.Parse("{}")!; context.WithNode("customer", json);""")]
-    [InlineData("""JsonNode json = (JsonNode)"Ana"; context.WithNode("customer", json);""")]
+    [InlineData("""JsonNode json = (JsonNode)"John Doe"; context.WithNode("customer", json);""")]
     [InlineData("""JsonNode? json = null; context.WithNode("customer", json);""")]
     [InlineData("""JsonNode? json = null; context.WithNode("customer", json); json = "{}";""")]
     [InlineData("""JsonNode? json = flag ? text : node; context.WithNode("customer", json);""")]
@@ -98,7 +98,7 @@ public class StringAsNodeAnalyzerTests
     [InlineData("""Read(out JsonNode? json); context.WithNode("customer", json);""")]
     [InlineData("""foreach (JsonNode? json in new JsonArray()) { context.WithNode("customer", json); }""")]
     [InlineData("""if (node is JsonNode json) { context.WithNode("customer", json); }""")]
-    [InlineData("""JsonNode json = "Ana"; new OtherLibrary.ExpressionContext().WithNode("customer", json);""")]
+    [InlineData("""JsonNode json = "John Doe"; new OtherLibrary.ExpressionContext().WithNode("customer", json);""")]
     public async Task Call_OfAnyOtherKind_IsFine(string call)
     {
         Assert.Empty(await AnalyzeAsync(call));
@@ -125,14 +125,14 @@ public class StringAsNodeAnalyzerTests
 
             namespace OtherLibrary
             {
-                public class ExpressionContext
+                public sealed class ExpressionContext
                 {
                     public void WithNode(string name, JsonNode? node)
                     {
                     }
                 }
 
-                public class JsonExpressionEvaluator
+                public sealed class JsonExpressionEvaluator
                 {
                     public void EvaluateNode(JsonNode? node, object context)
                     {

@@ -2,17 +2,15 @@ using System.Buffers;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Reads and writes JSON text, and holds the depth limit of a document.
+/// Reads and writes JSON text.
 /// </summary>
 internal static class JsonText
 {
-    // The default depth of System.Text.Json, so EvaluateJson and EvaluateNode accept and return the same documents.
-    public const int MaxDepth = 64;
-
     // The text goes into a string value, which is escaped when it is written: a second escape here would stay in it.
     private static readonly JsonWriterOptions _writerOptions = new()
     {
@@ -64,12 +62,12 @@ internal static class JsonText
     /// <param name="depth">The number of objects and arrays that the node will be inside.</param>
     public static ReadOnlySpan<byte> Write(JsonNode node, int depth = 0)
     {
-        int remainingDepth = MaxDepth - depth;
+        int remainingDepth = JsonLimits.MaxDepth - depth;
 
         // The writer reads a MaxDepth of 0 as its own default of 1,000.
         if (remainingDepth == 0 && node.GetValueKind() is JsonValueKind.Object or JsonValueKind.Array)
         {
-            throw new InvalidOperationException($"The result is nested more than {MaxDepth} levels deep.");
+            throw new InvalidOperationException($"The result is nested more than {JsonLimits.MaxDepth} levels deep.");
         }
 
         ArrayBufferWriter<byte> buffer = new();

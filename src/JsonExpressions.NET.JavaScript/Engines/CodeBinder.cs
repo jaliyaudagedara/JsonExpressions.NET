@@ -16,7 +16,11 @@ internal sealed class CodeBinder
         _engine = engine;
     }
 
-    public LibraryFailures LibraryFailures { get; } = new();
+    /// <summary>
+    /// Gets the exceptions of libraries that failed to load. They name their library already, and have the same type as
+    /// those of Jint.
+    /// </summary>
+    public HashSet<Exception> LibraryFailures { get; } = [];
 
     // Every function is created before any name is set, so creating one never depends on the order of the names.
     public void Bind(PreparedCode code)

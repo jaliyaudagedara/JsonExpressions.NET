@@ -95,7 +95,7 @@ public sealed class ErrorTests
             StringComparison.Ordinal);
         Assert.StartsWith(
             "CS4034 at 1:12: ",
-            TestEvaluator.BuildExpectingRefusedFunction(function, "f").Message,
+            TestEvaluator.BuildExpectingRefused(function, SharedFacts.FunctionKind, "f").Message,
             StringComparison.Ordinal);
         Assert.Equal(
             "2",
@@ -153,15 +153,15 @@ public sealed class ErrorTests
     // C# only warns about these, but nobody would see that.
     [Theory]
     [InlineData(
-        "getText() == \"Ana\"",
+        "getText() == \"John Doe\"",
         "CS0252 at 1:{0}: Possible unintended reference comparison; to get a value comparison, cast the left hand side to "
         + "type 'string'")]
     [InlineData(
-        "\"Ana\" != getText()",
+        "\"John Doe\" != getText()",
         "CS0253 at 1:{0}: Possible unintended reference comparison; to get a value comparison, cast the right hand side "
         + "to type 'string'")]
     [InlineData(
-        "JsonExpressionValue.FromNode(\"Ana\") == getText()",
+        "JsonExpressionValue.FromNode(\"John Doe\") == getText()",
         "CS0253 at 1:{0}: Possible unintended reference comparison; to get a value comparison, cast the right hand side "
         + "to type 'JsonExpressionValue'")]
     [InlineData(
@@ -183,7 +183,7 @@ public sealed class ErrorTests
         "CS0652 at 1:{0}: Comparison to integral constant is useless; the constant is outside the range of type 'byte'")]
     public void Evaluate_ResultIsAlwaysTheSame_Fails(string code, string expected)
     {
-        const string getText = "object () => \"Ana\"";
+        const string getText = "object () => \"John Doe\"";
         TestCode functions = new TestCode().WithFunctions("getText", getText);
 
         Assert.Equal(
@@ -191,7 +191,10 @@ public sealed class ErrorTests
             TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(code, functions).Message);
         Assert.Equal(
             GetExpected("() => "),
-            TestEvaluator.BuildExpectingRefusedFunction(functions.WithFunctions("f", $"() => {code}"), "f").Message);
+            TestEvaluator.BuildExpectingRefused(
+                functions.WithFunctions("f", $"() => {code}"),
+                SharedFacts.FunctionKind,
+                "f").Message);
 
         string GetExpected(string textBefore)
         {
@@ -200,8 +203,8 @@ public sealed class ErrorTests
     }
 
     [Theory]
-    [InlineData("(string)getText() == \"Ana\"", "true")]
-    [InlineData("getText().Equals(\"Ana\")", "true")]
+    [InlineData("(string)getText() == \"John Doe\"", "true")]
+    [InlineData("getText().Equals(\"John Doe\")", "true")]
     [InlineData("getText() == null", "false")]
     [InlineData("order.missing == null", "true")]
     [InlineData("order.items[0].quantity == null", "false")]
@@ -210,7 +213,7 @@ public sealed class ErrorTests
     public void Evaluate_ComparisonThatCanDiffer_Works(string expression, string expected)
     {
         ExpressionContext context = TestShop.CreateContext();
-        TestCode code = new TestCode().WithFunctions("getText", "object () => \"Ana\"");
+        TestCode code = new TestCode().WithFunctions("getText", "object () => \"John Doe\"");
 
         Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
     }
@@ -307,10 +310,10 @@ public sealed class ErrorTests
 
         Assert.Equal(
             $"CS9135 at 1:41: {ConstantOfJsonExpressionValueExpected}",
-            TestEvaluator.BuildExpectingRefusedFunction(pattern, "IsTwo").Message);
+            TestEvaluator.BuildExpectingRefused(pattern, SharedFacts.FunctionKind, "IsTwo").Message);
         Assert.Equal(
             $"CS9174 at 1:14: {CannotInitializeObject}",
-            TestEvaluator.BuildExpectingRefusedFunction(collection, "Numbers").Message);
+            TestEvaluator.BuildExpectingRefused(collection, SharedFacts.FunctionKind, "Numbers").Message);
     }
 
     [Theory]

@@ -31,7 +31,7 @@ public abstract partial class LanguageFacts<TLibrary>
     }
 
     [Fact]
-    public void EvaluateJson_ExpressionOnSeveralLinesFails_ThrowsWithPathAndTheExpressionAsTyped()
+    public void EvaluateJson_ExpressionOnSeveralLinesFails_ThrowsWithPathAndTheExpressionAsWritten()
     {
         string json =
             """

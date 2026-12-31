@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// An expression could not be evaluated. <see cref="Exception.InnerException"/> has the cause.
+/// An expression failed, or a document passed a limit. <see cref="Exception.InnerException"/> has the cause.
 /// </summary>
 /// <remarks>
 /// The inner exception can contain values of variables. The message of this exception does not.
@@ -14,14 +14,7 @@ namespace JsonExpressions.NET;
     Justification = "Only the evaluator constructs the type, always with a path and an expression.")]
 public sealed class JsonExpressionException : Exception
 {
-    /// <summary>
-    /// Creates the exception.
-    /// </summary>
-    /// <param name="message">The message. Do not put the value of a variable in it.</param>
-    /// <param name="path">The JSON path of the string with the expression.</param>
-    /// <param name="expression">The expression, or the whole string for a syntax error.</param>
-    /// <param name="language">The name of the language, or <see langword="null"/> for a syntax error.</param>
-    /// <param name="innerException">The cause, if any.</param>
+    // Do not put the value of a variable in the message.
     internal JsonExpressionException(
         string message,
         string path,

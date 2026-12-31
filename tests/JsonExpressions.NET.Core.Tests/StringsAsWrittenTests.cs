@@ -4,15 +4,15 @@ namespace JsonExpressions.NET.Core.Tests;
 
 /// <summary>
 /// Valid JSON with code that the language cannot read after JSON has read its backslashes: EvaluateJson then reads that
-/// string as it is typed. The language of these tests cannot read a line feed or a tab.
+/// string as it is written. The language of these tests cannot read a line feed or a tab.
 /// </summary>
-public sealed class StringsAsTypedTests
+public sealed class StringsAsWrittenTests
 {
     [Theory]
     [InlineData("""{ "a": "${{ f('\n') }}" }""", "f('\\n')")]
     [InlineData("""{ "a": "${{ f('\\') + '\t' }}" }""", "f('\\\\') + '\\t'")]
     [InlineData("""{ "a": "${{ f(\u0027\n\u0027) }}" }""", "f(\\u0027\\n\\u0027)")]
-    public void EvaluateJson_CodeThatTheLanguageCannotReadAsJson_IsTakenAsTyped(string json, string expectedExpression)
+    public void EvaluateJson_CodeThatTheLanguageCannotReadAsJson_IsTakenAsWritten(string json, string expectedExpression)
     {
         EndFindingLanguage language = CreateLanguage();
 
@@ -22,7 +22,7 @@ public sealed class StringsAsTypedTests
     }
 
     [Fact]
-    public void EvaluateJson_CodeThatTheLanguageReadsAsJson_IsNotTakenAsTyped()
+    public void EvaluateJson_CodeThatTheLanguageReadsAsJson_IsNotTakenAsWritten()
     {
         EndFindingLanguage language = CreateLanguage();
 
@@ -32,7 +32,7 @@ public sealed class StringsAsTypedTests
     }
 
     [Fact]
-    public void EvaluateJson_StringTakenAsTyped_KeepsTheRulesOfJsonAroundItsMarkers()
+    public void EvaluateJson_StringTakenAsWritten_KeepsTheRulesOfJsonAroundItsMarkers()
     {
         EndFindingLanguage language = CreateLanguage();
 
@@ -48,9 +48,9 @@ public sealed class StringsAsTypedTests
         Assert.Equal("say \"hi\"\n<f('\\n')> A <g('\\\\')>\t", result!["a"]!.GetValue<string>());
     }
 
-    // The fourth string is the one that is read as typed, whatever the strings and names before it look like.
+    // The fourth string is the one that is read as written, whatever the strings and names before it look like.
     [Fact]
-    public void EvaluateJson_SeveralStringsAndNames_TakesAsTypedOnlyTheStringThatTheLanguageCannotRead()
+    public void EvaluateJson_SeveralStringsAndNames_TakesAsWrittenOnlyTheStringThatTheLanguageCannotRead()
     {
         EndFindingLanguage language = CreateLanguage();
 
@@ -76,9 +76,9 @@ public sealed class StringsAsTypedTests
         Assert.Equal("<c('\\n')>", result!["b"]![1]!["${{ c }}"]!.GetValue<string>());
     }
 
-    // As typed, the second marker has no end, so the string is read as JSON, where the language reports its own error.
+    // As written, the second marker has no end, so the string is read as JSON, where the language reports its own error.
     [Fact]
-    public void EvaluateJson_StringWithAMarkerThatHasNoEndAsTyped_IsReadAsJsonByItsQuotesAndBraces()
+    public void EvaluateJson_StringWithAMarkerThatHasNoEndAsWritten_IsReadAsJsonByItsQuotesAndBraces()
     {
         EndFindingLanguage language = CreateLanguage();
 
@@ -122,7 +122,7 @@ public sealed class StringsAsTypedTests
         Assert.Equal(["f('\n')", "g('\t')"], language.Calls);
     }
 
-    // As JSON, as typed, and as JSON once more before its quotes and braces are counted.
+    // As JSON, as written, and as JSON once more before its quotes and braces are counted.
     [Fact]
     public void EvaluateJson_ManyStringsThatTheLanguageCannotReadEitherWay_GivesTheLanguageEachStringThreeTimes()
     {

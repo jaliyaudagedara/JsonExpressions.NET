@@ -50,8 +50,9 @@ internal sealed class EngineConfiguration
 
     public int MaxResultLength { get; }
 
-    public void Apply(Options engineOptions, OperationDeadlineConstraint deadline)
+    public Options CreateOptions(OperationDeadlineConstraint deadline)
     {
+        Options engineOptions = new();
         engineOptions
             .MaxStatements(_maxStatements)
             .LimitMemory(_maxMemoryBytes)
@@ -75,5 +76,7 @@ internal sealed class EngineConfiguration
         // Jint knows the first by its type, and checks it between the steps of a built-in function too.
         engineOptions.Constraint(deadline);
         engineOptions.Constraint(new EveryStatementDeadline(deadline));
+
+        return engineOptions;
     }
 }

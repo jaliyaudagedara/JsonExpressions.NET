@@ -38,6 +38,23 @@ public sealed partial class JsonExpressionValue :
         ? ReadText(Node.AsValue())
         : throw CreateWrongKindException("a string");
 
+    private JsonArray ArrayNode => _kind == JsonValueKind.Array
+        ? Node.AsArray()
+        : throw CreateWrongKindException("an array");
+
+    private string NumberText => _kind == JsonValueKind.Number
+        ? Node.ToJsonString()
+        : throw CreateWrongKindException("a number");
+
+    private JsonNumber ExactNumber => JsonNumber.Parse(NumberText);
+
+    private bool Boolean => _kind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => throw CreateWrongKindException("a boolean"),
+    };
+
     /// <summary>
     /// Gets a property of an object, or <see langword="null"/> when it is missing.
     /// </summary>
@@ -224,23 +241,6 @@ public sealed partial class JsonExpressionValue :
             : throw CreateWrongKindException("an object");
     }
 
-    private JsonArray ArrayNode => _kind == JsonValueKind.Array
-        ? Node.AsArray()
-        : throw CreateWrongKindException("an array");
-
-    private string NumberText => _kind == JsonValueKind.Number
-        ? Node.ToJsonString()
-        : throw CreateWrongKindException("a number");
-
-    private JsonNumber ExactNumber => JsonNumber.Parse(NumberText);
-
-    private bool Boolean => _kind switch
-    {
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => throw CreateWrongKindException("a boolean"),
-    };
-
     private decimal ParseNumber()
     {
         decimal number;
@@ -264,6 +264,24 @@ public sealed partial class JsonExpressionValue :
         }
 
         return number;
+    }
+
+    private IEnumerable<JsonExpressionValue?> Items()
+    {
+        return ArrayNode.Select(FromNode);
+    }
+
+    private InvalidOperationException CreateFormatException(string format)
+    {
+        string advice = _kind == JsonValueKind.String ? " For a date, use To<DateTimeOffset>() first." : string.Empty;
+
+        return new InvalidOperationException(
+            $"The format '{format}' is for a number, but the value is {Describe(_kind)}.{advice}");
+    }
+
+    private InvalidOperationException CreateWrongKindException(string expected)
+    {
+        return new InvalidOperationException($"The value is {Describe(_kind)}, not {expected}.");
     }
 
     private static JsonExpressionValue Require(JsonExpressionValue? value)
@@ -317,24 +335,6 @@ public sealed partial class JsonExpressionValue :
             JsonValueKind.Number => "a number",
             _ => "a boolean",
         };
-    }
-
-    private IEnumerable<JsonExpressionValue?> Items()
-    {
-        return ArrayNode.Select(FromNode);
-    }
-
-    private InvalidOperationException CreateFormatException(string format)
-    {
-        string advice = _kind == JsonValueKind.String ? " For a date, use To<DateTimeOffset>() first." : string.Empty;
-
-        return new InvalidOperationException(
-            $"The format '{format}' is for a number, but the value is {Describe(_kind)}.{advice}");
-    }
-
-    private InvalidOperationException CreateWrongKindException(string expected)
-    {
-        return new InvalidOperationException($"The value is {Describe(_kind)}, not {expected}.");
     }
 
     private static InvalidOperationException CreateNothingBeforeException(string action, string name)

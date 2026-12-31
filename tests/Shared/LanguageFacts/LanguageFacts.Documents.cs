@@ -5,10 +5,10 @@ namespace JsonExpressions.NET.Tests;
 public abstract partial class LanguageFacts<TLibrary>
 {
     [Theory]
-    [InlineData("Thanks for your order, ${{ customer.name }}", "Thanks for your order, Ana")]
-    [InlineData("${{ customer.name }}, your order is ${{ order.id }}.", "Ana, your order is 12345678901234567890.")]
+    [InlineData("Thanks for your order, ${{ customer.name }}", "Thanks for your order, John Doe")]
+    [InlineData("${{ customer.name }}, your order is ${{ order.id }}.", "John Doe, your order is 12345678901234567890.")]
     [InlineData("${{ order.items[0].price }} x ${{ order.items[0].quantity }}", "10.10 x 2")]
-    [InlineData("${{ order.items[0].name }} + ' ' + ${{ customer.name }}", "pen + ' ' + Ana")]
+    [InlineData("${{ order.items[0].name }} + ' ' + ${{ customer.name }}", "pen + ' ' + John Doe")]
     [InlineData("Gift: ${{ order.items[0].quantity > 5 }}, phone: ${{ customer.phone }}", "Gift: false, phone: ")]
     [InlineData(
         "Second: ${{ order.items[1] }}",
@@ -50,7 +50,7 @@ public abstract partial class LanguageFacts<TLibrary>
             """
             {
                 "orderId": 12345678901234567890,
-                "subject": "Order for Ana",
+                "subject": "Order for John Doe",
                 "status": "confirmed",
                 "copies": 3,
                 "gift": false,
@@ -118,7 +118,7 @@ public abstract partial class LanguageFacts<TLibrary>
             """
             {
                 "first": "pen",
-                "subject": "Order 12345678901234567890 for Ana",
+                "subject": "Order 12345678901234567890 for John Doe",
                 "lines": [
                     2,
                     {
@@ -136,7 +136,7 @@ public abstract partial class LanguageFacts<TLibrary>
     [Fact]
     public void EvaluateJson_QuoteInAVariable_StaysInsideItsValue()
     {
-        const string name = "Ana\", \"vip\": \"yes";
+        const string name = "John Doe\", \"vip\": \"yes";
         string json =
             """
             {

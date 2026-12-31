@@ -43,7 +43,8 @@ internal static class DelegateFunctions
             // The type that C# makes for a lambda is not public either, and only this message says what to do about it.
             if (!type.IsVisible)
             {
-                throw CodeErrors.CreateRefusedException(
+                throw BuilderErrors.CreateRefusedException(
+                    CSharpExpressionLanguage.LanguageName,
                     LanguageMessages.FunctionKind,
                     name,
                     $"The function has the type '{type}', which is not public or has a type argument that is not "

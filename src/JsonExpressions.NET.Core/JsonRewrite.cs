@@ -24,18 +24,21 @@ internal sealed class JsonRewrite
     }
 
     /// <summary>
-    /// Gets the new text, which is the caller's own string when nothing was replaced.
+    /// Gives the new text, which is the caller's own string when nothing was replaced.
     /// </summary>
-    public string Text => _rewritten is null
-        ? _json
-        : string.Concat(_rewritten.ToString(), _json.AsSpan(_copiedLength));
+    public string GetText()
+    {
+        return _rewritten is null
+            ? _json
+            : string.Concat(_rewritten.ToString(), _json.AsSpan(_copiedLength));
+    }
 
     /// <summary>
     /// Replaces a part of the caller's text. Each part must come after the one before it.
     /// </summary>
     public void Replace(int start, int length, string replacement)
     {
-        _rewritten ??= new StringBuilder(_json.Length + 16);
+        _rewritten ??= new StringBuilder(_json.Length);
         _rewritten.Append(_json, _copiedLength, start - _copiedLength);
         _anchors.Add((start, _rewritten.Length));
         _rewritten.Append(replacement);
@@ -56,7 +59,7 @@ internal sealed class JsonRewrite
         }
 
         (long callerLineNumber, long callerBytePositionInLine) =
-            PositionOf(ToCallerIndex(IndexAt(Text, lineNumber, bytePositionInLine)));
+            PositionOf(ToCallerIndex(IndexAt(GetText(), lineNumber, bytePositionInLine)));
 
         if (callerLineNumber == lineNumber && callerBytePositionInLine == bytePositionInLine)
         {

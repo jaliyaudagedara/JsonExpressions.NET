@@ -19,8 +19,6 @@ public sealed class LanguageBuilderTests
 
     private const string SlowMatch = "/(a+)+$/.test('a'.repeat(40)+'!')";
 
-    private const string SlowLibrary = "var start = Date.now(); while (Date.now() - start < 300) {} exports.value = 1;";
-
     private static string Twice => JavaScriptTexts.Facts.Twice;
 
     [Fact]
@@ -160,7 +158,7 @@ public sealed class LanguageBuilderTests
             .WithLibraries("first", JavaScriptLibrary.FromText("throw new Error();"))
             .WithLibraries("third", JavaScriptLibrary.FromText("throw new Error();"));
 
-        TestEvaluator.BuildExpectingRefusedLibrary(code, "first");
+        TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "first");
     }
 
     // The library that is read fails, so it is the one that is named, not the one that reads it.
@@ -171,7 +169,7 @@ public sealed class LanguageBuilderTests
             .WithLibraries("first", JavaScriptLibrary.FromText("exports.value = second.value;"))
             .WithLibraries("second", JavaScriptLibrary.FromText("throw new Error();"));
 
-        TestEvaluator.BuildExpectingRefusedLibrary(code, "second");
+        TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "second");
     }
 
     [Fact]
@@ -200,7 +198,7 @@ public sealed class LanguageBuilderTests
             ConfigureEngine = engineOptions => engineOptions.Strict(),
         };
 
-        Exception cause = TestEvaluator.BuildExpectingRefusedFunction(code, "last", strict);
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "last", strict);
         Assert.Equal(
             "Duplicate parameter name not allowed in this context (1:18)",
             Assert.IsType<SyntaxErrorException>(cause).Message);
@@ -224,10 +222,12 @@ public sealed class LanguageBuilderTests
 
     // The time limit is the expression timeout when that is the longer one.
     [Fact]
-    public void Build_ExpressionTimeoutLongerThanTheShortestTimeLimit_AllowsThatLong()
+    public void Build_ExpressionTimeoutLongerThanTheShortestCodeCheckTimeout_AllowsThatLong()
     {
         JavaScriptExpressionLanguageOptions options = WithoutOtherLimits(TimeSpan.FromSeconds(30));
-        TestCode code = new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(SlowLibrary));
+        TestCode code = new TestCode().WithLibraries(
+            "shop",
+            JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
 
         JavaScriptExpressionLanguage language = code.BuildLanguage(
             new JavaScriptExpressionLanguage(options, TimeSpan.FromMilliseconds(50)));
@@ -245,12 +245,13 @@ public sealed class LanguageBuilderTests
         TimeSpan expressionTimeout = TimeSpan.FromMilliseconds(200);
         JavaScriptExpressionLanguageOptions options = WithoutOtherLimits(expressionTimeout);
 
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(
+        Exception cause = TestEvaluator.BuildExpectingRefused(
             TestCode.Create(kind, "work", text),
+            kind,
+            "work",
             options);
 
-        Assert.Equal($"JavaScript cannot use the {kind} 'work'.", failure.Message);
-        RegexMatchTimeoutException timeout = Assert.IsType<RegexMatchTimeoutException>(failure.InnerException);
+        RegexMatchTimeoutException timeout = Assert.IsType<RegexMatchTimeoutException>(cause);
         Assert.Equal(expressionTimeout, timeout.MatchTimeout);
     }
 
@@ -259,10 +260,10 @@ public sealed class LanguageBuilderTests
     [InlineData(SharedFacts.LibraryKind, EndlessLoop)]
     public void Build_CodeRunsTooManyStatements_ThrowsNamingIt(string kind, string text)
     {
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(TestCode.Create(kind, "work", text));
+        TestCode code = TestCode.Create(kind, "work", text);
 
-        Assert.Equal($"JavaScript cannot use the {kind} 'work'.", failure.Message);
-        Assert.IsType<StatementsCountOverflowException>(failure.InnerException);
+        Assert.IsType<StatementsCountOverflowException>(
+            TestEvaluator.BuildExpectingRefused(code, kind, "work"));
     }
 
     // Loading one of these takes over 100 statements, so three together are well past the limit.
@@ -297,7 +298,7 @@ public sealed class LanguageBuilderTests
         TestCode code = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText("var a = []; for (;;) a.push('x'.repeat(1000));"));
 
-        Exception cause = TestEvaluator.BuildExpectingRefusedLibrary(code, "shop", options);
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop", options);
         Assert.IsType<MemoryLimitExceededException>(cause);
     }
 
@@ -307,7 +308,7 @@ public sealed class LanguageBuilderTests
         TestCode code = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText("(function f() { return f() + 1; })();"));
 
-        Exception cause = TestEvaluator.BuildExpectingRefusedLibrary(code, "shop");
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop");
         Assert.IsType<RecursionDepthOverflowException>(cause);
     }
 
@@ -381,10 +382,10 @@ public sealed class LanguageBuilderTests
     private static InvalidOperationException BuildExpectingTimeLimit(
         TestCode code,
         JavaScriptExpressionLanguageOptions options,
-        TimeSpan shortestTimeLimit)
+        TimeSpan shortestCodeCheckTimeout)
     {
-        JavaScriptExpressionLanguage language = new(options, shortestTimeLimit);
+        JavaScriptExpressionLanguage language = new(options, shortestCodeCheckTimeout);
 
-        return TestEvaluator.BuildExpectingTimeLimit(() => code.BuildLanguage(language), shortestTimeLimit);
+        return TestEvaluator.BuildExpectingTimeLimit(() => code.BuildLanguage(language), shortestCodeCheckTimeout);
     }
 }

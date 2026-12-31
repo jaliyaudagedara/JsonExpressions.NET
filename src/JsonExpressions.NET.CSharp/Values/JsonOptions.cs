@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp.Values;
 
@@ -30,7 +31,7 @@ internal static class JsonOptions
 
         // One more than the writer of a result allows. System.Text.Json compares the depth with this before it writes
         // any value, also a number, so with the same limit it would refuse a value inside the last level.
-        MaxDepth = ResultSerializer.MaxDepth + 1,
+        MaxDepth = JsonLimits.MaxDepth + 1,
         Converters =
         {
             new ResultConverter(),

@@ -9,7 +9,6 @@ using Jint;
 using Jint.Constraints;
 using Jint.Native;
 using Jint.Runtime;
-using JsonExpressions.NET.JavaScript.Errors;
 
 namespace JsonExpressions.NET.JavaScript.Values;
 
@@ -89,7 +88,9 @@ internal sealed class VariableBinder
         catch (Exception exception)
         {
             // Any type: a value can wrap a .NET object, whose converters run here.
-            throw VariableErrors.CreateCannotBindException(name, exception);
+            throw new ArgumentException(
+                $"{JavaScriptExpressionLanguage.LanguageName} cannot use the variable '{name}'.",
+                exception);
         }
     }
 

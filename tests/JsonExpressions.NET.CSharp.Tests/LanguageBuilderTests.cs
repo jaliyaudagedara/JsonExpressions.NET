@@ -94,13 +94,17 @@ public sealed class LanguageBuilderTests
     {
         CSharpExpressionLanguage baseLanguage = new TestCode().WithFunctions("twice", "(int x) => x * 2").BuildLanguage();
 
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            () => new CSharpExpressionLanguageBuilder(baseLanguage).AddFunctions("broken", "() => twice(1, 2)").Build());
+        TestCode code = new TestCode().WithFunctions("broken", "() => twice(1, 2)");
 
-        Assert.Equal(TestEvaluator.RefusedFunction("broken"), exception.Message);
+        Exception cause = SharedFacts.ExpectRefused(
+            "C#",
+            SharedFacts.FunctionKind,
+            "broken",
+            () => code.BuildLanguage(baseLanguage));
+
         Assert.Equal(
             "CS1501 at 1:7: No overload for method 'twice' takes 2 arguments",
-            exception.InnerException!.Message);
+            cause.Message);
     }
 
     [Fact]
@@ -268,12 +272,11 @@ public sealed class LanguageBuilderTests
             builder.AddFunctions("f", "() => 1").AddFunctions("f", () => 2);
         }
 
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => builder.Build());
+        Exception cause = SharedFacts.ExpectRefused("C#", SharedFacts.FunctionKind, "f", () => builder.Build());
 
-        Assert.Equal(TestEvaluator.RefusedFunction("f"), exception.Message);
         Assert.Equal(
             "The builder has a function with the name 'f' twice. Give one of them another name.",
-            Assert.IsType<ArgumentException>(exception.InnerException).Message);
+            Assert.IsType<ArgumentException>(cause).Message);
     }
 
     // It is found with everything else that a delegate's type can have wrong, so AddFunctions refuses only null.
@@ -301,10 +304,9 @@ public sealed class LanguageBuilderTests
 
                 Assert.Same(builder, builder.AddFunctions("f", function));
 
-                InvalidOperationException exception = Assert.Throws<InvalidOperationException>(builder.Build);
-                ArgumentException cause = Assert.IsType<ArgumentException>(exception.InnerException);
+                ArgumentException cause = Assert.IsType<ArgumentException>(
+                    SharedFacts.ExpectRefused("C#", SharedFacts.FunctionKind, "f", () => builder.Build()));
 
-                Assert.Equal(TestEvaluator.RefusedFunction("f"), exception.Message);
                 Assert.Equal($"The function has the type '{function.GetType()}'{notPublic}", cause.Message);
                 Assert.Null(cause.ParamName);
             });
@@ -319,7 +321,8 @@ public sealed class LanguageBuilderTests
 
         Assert.Equal(
             "The builder has a function with the name 'answer' too. Give one of them another name.",
-            Assert.IsType<ArgumentException>(TestEvaluator.BuildExpectingRefusedLibrary(code, "answer")).Message);
+            Assert.IsType<ArgumentException>(
+                TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "answer")).Message);
     }
 
     // Whatever the order in which they were added.
@@ -331,7 +334,7 @@ public sealed class LanguageBuilderTests
             .WithFunctions("y", "() => (")
             .WithFunctions("x", () => 1);
 
-        TestEvaluator.BuildExpectingRefusedFunction(code, "y");
+        TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "y");
     }
 
     // C# needs the libraries to know whether the text of such a function is right.
@@ -342,7 +345,7 @@ public sealed class LanguageBuilderTests
             .WithLibraries("shop", typeof(List<>))
             .WithFunctions("f", "() => nope");
 
-        TestEvaluator.BuildExpectingRefusedLibrary(code, "shop");
+        TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop");
     }
 
     [Fact]

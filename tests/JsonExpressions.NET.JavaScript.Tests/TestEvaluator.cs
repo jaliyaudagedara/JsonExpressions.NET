@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
 
@@ -25,6 +26,9 @@ internal static class TestEvaluator
 
     public const string BusyLoopFor300Milliseconds =
         "${{ var start = Date.now(); while (Date.now() - start < 300) {} 1 }}";
+
+    public const string LibraryThatLoadsFor300Milliseconds =
+        "var start = Date.now(); while (Date.now() - start < 300) {} exports.value = 1;";
 
     public static JsonNode? EvaluateString(
         string value,
@@ -84,77 +88,27 @@ internal static class TestEvaluator
     }
 
     /// <summary>
-    /// Gives the message of the exception for a function that JavaScript cannot use.
+    /// Builds a language with a function, a library or a using that JavaScript cannot use, and gives the cause.
     /// </summary>
-    public static string RefusedFunction(string name)
-    {
-        return $"JavaScript cannot use the function '{name}'.";
-    }
-
-    /// <summary>
-    /// Gives the message of the exception for a library that JavaScript cannot use.
-    /// </summary>
-    public static string RefusedLibrary(string name)
-    {
-        return $"JavaScript cannot use the library '{name}'.";
-    }
-
-    /// <summary>
-    /// Builds a language with a function that JavaScript cannot use, and gives the cause.
-    /// </summary>
-    public static Exception BuildExpectingRefusedFunction(
+    public static Exception BuildExpectingRefused(
         TestCode code,
+        string kind,
         string name,
         JavaScriptExpressionLanguageOptions? options = null)
     {
-        InvalidOperationException exception = BuildExpectingFailure(code, options);
-
-        Assert.Equal(RefusedFunction(name), exception.Message);
-
-        return exception.InnerException!;
+        return SharedFacts.ExpectRefused("JavaScript", kind, name, () => code.BuildLanguage(options));
     }
 
-    /// <summary>
-    /// Builds a language with a library that JavaScript cannot use, and gives the cause.
-    /// </summary>
-    public static Exception BuildExpectingRefusedLibrary(
-        TestCode code,
-        string name,
-        JavaScriptExpressionLanguageOptions? options = null)
-    {
-        InvalidOperationException exception = BuildExpectingFailure(code, options);
-
-        Assert.Equal(RefusedLibrary(name), exception.Message);
-
-        return exception.InnerException!;
-    }
-
-    /// <summary>
-    /// Builds a language whose functions or libraries JavaScript cannot use, and gives the exception, which always has
-    /// the cause as its inner exception.
-    /// </summary>
-    public static InvalidOperationException BuildExpectingFailure(
-        TestCode code,
-        JavaScriptExpressionLanguageOptions? options = null)
-    {
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            () => code.BuildLanguage(options));
-
-        Assert.NotNull(exception.InnerException);
-
-        return exception;
-    }
-
-    // The check of new code has a time limit that is never shorter than shortestTimeLimit, whatever the expression
-    // timeout is. So it ends after that time, and long before the limit that an app gets.
-    public static InvalidOperationException BuildExpectingTimeLimit(Func<object> create, TimeSpan shortestTimeLimit)
+    // The check of new code has a time limit that is never shorter than shortestCodeCheckTimeout, whatever the
+    // expression timeout is. So it ends after that time, and long before the limit that an app gets.
+    public static InvalidOperationException BuildExpectingTimeLimit(Func<object> create, TimeSpan shortestCodeCheckTimeout)
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
 
         InvalidOperationException failure = Assert.Throws<InvalidOperationException>(create);
 
         Assert.IsType<TimeoutException>(failure.InnerException);
-        Assert.InRange(stopwatch.Elapsed, shortestTimeLimit, GenerousBound);
+        Assert.InRange(stopwatch.Elapsed, shortestCodeCheckTimeout, GenerousBound);
 
         return failure;
     }

@@ -2,7 +2,6 @@ using Acornima.Ast;
 using Jint;
 using Jint.Constraints;
 using Jint.Native;
-using JsonExpressions.NET.JavaScript.Errors;
 using JsonExpressions.NET.JavaScript.Parsing;
 using JsonExpressions.NET.Shared;
 
@@ -32,8 +31,7 @@ internal sealed class CodeCheck
         KeyValuePair<string, string>[] functions,
         KeyValuePair<string, JavaScriptLibrary>[] libraries)
     {
-        Options engineOptions = new();
-        _configuration.Apply(engineOptions, _deadline);
+        Options engineOptions = _configuration.CreateOptions(_deadline);
         using Engine engine = new(engineOptions);
         CodeBinder binder = new(engine);
 
@@ -77,7 +75,8 @@ internal sealed class CodeCheck
             // A dictionary can give a null text.
             if (string.IsNullOrWhiteSpace(text))
             {
-                throw CodeErrors.CreateRefusedException(
+                throw BuilderErrors.CreateRefusedException(
+                    JavaScriptExpressionLanguage.LanguageName,
                     LanguageMessages.FunctionKind,
                     name,
                     LanguageMessages.FunctionHasNoText);
@@ -106,7 +105,8 @@ internal sealed class CodeCheck
             // A dictionary can give a null library.
             if (library is null)
             {
-                throw CodeErrors.CreateRefusedException(
+                throw BuilderErrors.CreateRefusedException(
+                    JavaScriptExpressionLanguage.LanguageName,
                     LanguageMessages.LibraryKind,
                     name,
                     LanguageMessages.LibraryIsNull);
@@ -135,7 +135,11 @@ internal sealed class CodeCheck
         }
         catch (Exception exception) when (!binder.LibraryFailures.Contains(exception))
         {
-            throw CodeErrors.CreateRefusedException(kind, name, exception);
+            throw BuilderErrors.CreateRefusedException(
+                JavaScriptExpressionLanguage.LanguageName,
+                kind,
+                name,
+                exception);
         }
     }
 }

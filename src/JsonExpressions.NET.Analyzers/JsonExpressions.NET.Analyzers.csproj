@@ -14,7 +14,6 @@
   <ItemGroup>
     <!-- The Roslyn of the first .NET 10 SDK, whatever RoslynVersion is: an older compiler can't load a newer one. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="5.0.0" PrivateAssets="all" />
-    <PackageReference Include="MinVer" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>

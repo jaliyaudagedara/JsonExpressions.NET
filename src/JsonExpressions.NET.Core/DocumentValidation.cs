@@ -13,13 +13,10 @@ internal sealed class DocumentValidation : DocumentWalk
 
     public DocumentValidation(
         IExpressionLanguage language,
-        TimeSpan timeout,
-        TimeProvider timeProvider,
-        TypedStrings? typedStrings,
-        IReadOnlySet<string> variableNames,
-        CancellationToken callerToken,
-        CancellationToken validationToken)
-        : base(language, timeout, timeProvider, typedStrings, callerToken, validationToken)
+        DocumentDeadline deadline,
+        StringsAsWritten? stringsAsWritten,
+        IReadOnlySet<string> variableNames)
+        : base(language, deadline, stringsAsWritten)
     {
         _variableNames = variableNames;
     }
@@ -31,8 +28,7 @@ internal sealed class DocumentValidation : DocumentWalk
 
     protected override JsonNode? VisitMarkers(string value, int stringIndex)
     {
-        IReadOnlyList<StringValueSegment> segments = [];
-        CollectError(() => segments = Parse(value, stringIndex));
+        IReadOnlyList<StringValueSegment> segments = CollectError(() => Parse(value, stringIndex)) ?? [];
 
         IEnumerable<string> expressions = segments
             .Where(segment => segment.IsExpression)
@@ -54,17 +50,19 @@ internal sealed class DocumentValidation : DocumentWalk
         return true;
     }
 
-    private void CollectError(Action step)
+    private T? CollectError<T>(Func<T> step)
     {
         try
         {
-            step();
+            return step();
         }
         catch (JsonExpressionException exception)
         {
             // The time limit gives this exception too, and is not a mistake of the expression.
             ThrowIfCanceledOrPastDeadline(exception.Expression);
             _errors.Add(new JsonExpressionError(exception));
+
+            return default;
         }
     }
 }

@@ -18,9 +18,7 @@ internal sealed class BuilderNames(
     {
         if (FindProblem(kind, name) is string problem)
         {
-            throw new InvalidOperationException(
-                LanguageMessages.CannotUse(language, kind, name),
-                new ArgumentException(problem));
+            throw BuilderErrors.CreateRefusedException(language, kind, name, problem);
         }
 
         _kinds.Add(name, kind);

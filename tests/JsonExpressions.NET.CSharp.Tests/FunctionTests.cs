@@ -89,8 +89,8 @@ public sealed class FunctionTests
     [InlineData("(params int[] numbers) => numbers.Sum()", "f(1, 2, 3)", "6")]
     [InlineData("(int _) => _ + 1", "f(2)", "3")]
     [InlineData("(string @class) => @class + \"!\"", "f(\"a\")", "\"a!\"")]
-    [InlineData("(JsonExpressionValue value) => value.name.ToString().ToUpper()", "f(customer)", "\"ANA\"")]
-    [InlineData("(JsonExpressionValue value) => value", "f(customer).name", "\"Ana\"")]
+    [InlineData("(JsonExpressionValue value) => value.name.ToString().ToUpper()", "f(customer)", "\"JOHN DOE\"")]
+    [InlineData("(JsonExpressionValue value) => value", "f(customer).name", "\"John Doe\"")]
     [InlineData("(int x) => x > 0 ? x : (int?)null", "f(0) ?? 5", "5")]
     [InlineData("(string x) => x == \"\" ? default(DateTime?) : DateTime.Parse(x)", "f(\"2026-01-02\")?.Year", "2026")]
     [InlineData("(JsonExpressionValue i) => (i.name, half: i.price / 2)", "f(order.items[0]).half", "5.05")]
@@ -195,13 +195,12 @@ public sealed class FunctionTests
             .WithFunctions("f", text)
             .WithFunctions("g", "(int n) => n == 0 ? 0 : f(n - 1) + 1");
 
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(code);
+        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f");
 
-        Assert.Equal(TestEvaluator.RefusedFunction("f"), failure.Message);
         Assert.Equal(
             "Error at 1:1: C# cannot find the return type of functions that call themselves or each other: "
             + $"{expectedNames}. Write the type before the parameters, such as int (int n) => n.",
-            Assert.IsType<InvalidOperationException>(failure.InnerException).Message);
+            Assert.IsType<InvalidOperationException>(cause).Message);
     }
 
     [Theory]
@@ -237,10 +236,12 @@ public sealed class FunctionTests
     [InlineData("(int x) => new[] { new { x } }.ToList().GetEnumerator()", NoTypeName)]
     public void Build_FunctionTextFails_ThrowsNamingTheFunction(string text, string expected)
     {
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(WithFunctions("double", text));
+        Exception cause = TestEvaluator.BuildExpectingRefused(
+            WithFunctions("double", text),
+            SharedFacts.FunctionKind,
+            "double");
 
-        Assert.Equal(TestEvaluator.RefusedFunction("double"), failure.Message);
-        Assert.Equal(expected, Assert.IsType<InvalidOperationException>(failure.InnerException).Message);
+        Assert.Equal(expected, Assert.IsType<InvalidOperationException>(cause).Message);
     }
 
     // C# finds this one only when it writes the assembly, which has no positions of the text.
@@ -253,7 +254,7 @@ public sealed class FunctionTests
 
         Assert.StartsWith(
             "CS4007: ",
-            TestEvaluator.BuildExpectingRefusedFunction(code, "f").Message,
+            TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f").Message,
             StringComparison.Ordinal);
     }
 
@@ -277,11 +278,11 @@ public sealed class FunctionTests
     public void Build_FunctionNotValidCSharp_ShowsNoGeneratedName(string text)
     {
         TestCode code = WithFunctions("f", text).WithFunctions("twice", "(int x) => x * 2");
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(code);
 
-        Assert.Contains("'f'", failure.Message, StringComparison.Ordinal);
-        Assert.Matches("^CS[0-9]+ at 1:[0-9]+: ", failure.InnerException!.Message);
-        Assert.DoesNotContain("ξ", failure.InnerException.Message, StringComparison.Ordinal);
+        string message = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f").Message;
+
+        Assert.Matches("^CS[0-9]+ at 1:[0-9]+: ", message);
+        Assert.DoesNotContain("ξ", message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -312,20 +313,20 @@ public sealed class FunctionTests
     [InlineData("a", "b", "int (int x) => nope")]
     public void Build_CalledFunctionFails_NamesThatOne(string caller, string called, string text)
     {
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(
-            WithFunctions(caller, $"(int x) => {called}(x)").WithFunctions(called, text));
+        TestCode code = WithFunctions(caller, $"(int x) => {called}(x)").WithFunctions(called, text);
 
-        Assert.Equal(TestEvaluator.RefusedFunction(called), failure.Message);
+        TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, called);
     }
 
     [Theory]
     [MemberData(nameof(ReservedNames.All), MemberType = typeof(ReservedNames))]
     public void Build_ReservedFunctionName_ThrowsNamingTheFunction(string name)
     {
-        InvalidOperationException failure = TestEvaluator.BuildExpectingFailure(WithFunctions(name, "() => 1"));
+        TestCode code = WithFunctions(name, "() => 1");
 
-        Assert.Equal(TestEvaluator.RefusedFunction(name), failure.Message);
-        Assert.Equal($"The name '{name}' is reserved in C#.", failure.InnerException!.Message);
+        Assert.Equal(
+            $"The name '{name}' is reserved in C#.",
+            TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, name).Message);
     }
 
     [Theory]
@@ -348,10 +349,10 @@ public sealed class FunctionTests
     }
 
     [Theory]
-    [InlineData("customer.name.ToString()", "\"Ana\"")]
-    [InlineData("customer.name.Equals(\"Ana\")", "true")]
+    [InlineData("customer.name.ToString()", "\"John Doe\"")]
+    [InlineData("customer.name.Equals(\"John Doe\")", "true")]
     [InlineData("object.Equals(1, 1)", "true")]
-    [InlineData("customer?.name?.ToString()", "\"Ana\"")]
+    [InlineData("customer?.name?.ToString()", "\"John Doe\"")]
     [InlineData("new { Equals = 1 }", """{"Equals":1}""")]
     [InlineData("new[] { 1 }.Select(ToString => ToString + 1)", "[2]")]
     [InlineData("((Func<int>)(() => { int Equals(int x) => x; return Equals(3); }))()", "3")]

@@ -67,7 +67,9 @@ public sealed class ExpressionContext
     /// <param name="name">
     /// The letters A to Z and a to z, digits and <c>_</c>. It can't start with a digit.
     /// </param>
-    /// <param name="node">The node. A number or a boolean works too. For JSON text, use <see cref="WithJson"/>.</param>
+    /// <param name="node">
+    /// The node. A number, a boolean or a date works too. For JSON text, use <see cref="WithJson"/>.
+    /// </param>
     /// <returns>A new context.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">

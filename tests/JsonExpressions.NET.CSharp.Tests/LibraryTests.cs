@@ -138,7 +138,10 @@ public sealed class LibraryTests
         Assert.Equal(
             $"The type '{type}' cannot be a library. Use a public class that is not generic. If it is nested, every "
             + "class around it must be public too.",
-            TestEvaluator.BuildExpectingRefusedLibrary(new TestCode().WithLibraries("shop", type), "shop").Message);
+            TestEvaluator.BuildExpectingRefused(
+                new TestCode().WithLibraries("shop", type),
+                SharedFacts.LibraryKind,
+                "shop").Message);
     }
 
     [Theory]
@@ -160,7 +163,7 @@ public sealed class LibraryTests
         Assert.Equal(
             $"The name '{name}' is reserved in C#.",
             TestEvaluator
-                .BuildExpectingRefusedLibrary(new TestCode().WithLibraries(name, _answer), name)
+                .BuildExpectingRefused(new TestCode().WithLibraries(name, _answer), SharedFacts.LibraryKind, name)
                 .Message);
     }
 
@@ -202,10 +205,10 @@ public sealed class LibraryTests
     public void Evaluate_LanguagesWithAnotherLibraryUnderOneName_EachGivesItsOwnResult()
     {
         TestCode answer = new TestCode().WithLibraries("shop", _answer);
-        TestCode counter = new TestCode().WithLibraries("shop", typeof(Zero));
+        TestCode zero = new TestCode().WithLibraries("shop", typeof(Zero));
 
         Assert.Equal("42", TestEvaluator.Evaluate("shop.Get()", answer));
-        Assert.Equal("0", TestEvaluator.Evaluate("shop.Get()", counter));
+        Assert.Equal("0", TestEvaluator.Evaluate("shop.Get()", zero));
     }
 
     public enum Size
