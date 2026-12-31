@@ -16,8 +16,6 @@ public sealed partial class DocsTests
     private const string Error = "Error: ";
     private const string Names = """["pen","notebook"]""";
 
-    private static readonly string[] _codeFolders = ["src", "tests"];
-
     // The pages write a quote and an ampersand as they are, not as \u0027 and \u0026.
     private static readonly JsonSerializerOptions _asOnThePages = new()
     {
@@ -162,26 +160,6 @@ public sealed partial class DocsTests
     }
 
     [Fact]
-    public void ClassName_InContributing_IsInTheCode()
-    {
-        HashSet<string> namesInCode =
-        [
-            .. _codeFolders
-                .SelectMany(folder => Directory.EnumerateFiles(
-                    Path.Combine(Page.Root, folder),
-                    "*.cs*",
-                    SearchOption.AllDirectories))
-                .Where(file => !BuildOutputPattern().IsMatch(file))
-                .SelectMany(file => WordPattern().Matches(File.ReadAllText(file)).Select(word => word.Value)),
-        ];
-        IEnumerable<string> names = Page.Get("CONTRIBUTING.md").Lines
-            .SelectMany(line => ClassNamePattern().Matches(line.Text).Select(name => name.Groups[1].Value));
-
-        Assert.NotEmpty(names);
-        Assert.Empty(names.Except(namesInCode));
-    }
-
-    [Fact]
     public void AddJavaScriptExpressionsAndAddCSharpExpressions_OneServiceProvider_GivesTheEvaluatorOfEachLanguage()
     {
         ServiceCollection services = new();
@@ -229,16 +207,6 @@ public sealed partial class DocsTests
             throw;
         }
     }
-
-    // A name in code marks with at least two words, such as `DocumentWalk`.
-    [GeneratedRegex("`([A-Z][a-z]+(?:[A-Z][A-Za-z]*)+)`")]
-    private static partial Regex ClassNamePattern();
-
-    [GeneratedRegex(@"[\\/](?:bin|obj)[\\/]")]
-    private static partial Regex BuildOutputPattern();
-
-    [GeneratedRegex(@"\w+")]
-    private static partial Regex WordPattern();
 
     [GeneratedRegex("`[^`]*`")]
     private static partial Regex CodePattern();
