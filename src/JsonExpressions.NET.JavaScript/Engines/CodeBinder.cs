@@ -21,13 +21,18 @@ internal sealed class CodeBinder
     // Every function is created before any name is set, so creating one never depends on the order of the names.
     public void Bind(PreparedCode code)
     {
+        SetNames(CreateFunctions(code), code.Libraries);
+    }
+
+    public List<KeyValuePair<string, JsValue>> CreateFunctions(PreparedCode code)
+    {
         List<KeyValuePair<string, JsValue>> functions = new(code.Functions.Count);
         foreach ((string name, Prepared<Script> script) in code.Functions)
         {
             functions.Add(new(name, CreateFunction(script)));
         }
 
-        SetNames(functions, code.Libraries);
+        return functions;
     }
 
     /// <summary>

@@ -14,11 +14,6 @@ internal static class LibraryParser
     // Ends a trailing comment first.
     private const string Suffix = "\n})";
 
-    private static readonly ModulePreparationOptions _moduleOptions = new()
-    {
-        StaticAnalysis = false,
-    };
-
     /// <exception cref="ParseErrorException">The text has a syntax error.</exception>
     /// <exception cref="InvalidOperationException">The text is an ES module.</exception>
     /// <exception cref="ScriptPreparationException">The text is nested deeper than Jint allows.</exception>
@@ -46,7 +41,7 @@ internal static class LibraryParser
     {
         try
         {
-            Prepared<Module> module = Engine.PrepareModule(text, options: _moduleOptions);
+            Prepared<Module> module = Engine.PrepareModule(text);
 
             return module.Program?.Body.Any(node => node is ImportDeclaration or ExportDeclaration) ?? false;
         }

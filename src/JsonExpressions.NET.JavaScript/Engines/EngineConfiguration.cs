@@ -72,6 +72,7 @@ internal sealed class EngineConfiguration
         _configureEngine?.Invoke(engineOptions);
 
         // After the callback, so that it cannot remove the time limit or the cancellation.
+        // Jint knows the first by its type, and checks it between the steps of a built-in function too.
         engineOptions.Constraint(deadline);
         engineOptions.Constraint(new EveryStatementDeadline(deadline));
     }

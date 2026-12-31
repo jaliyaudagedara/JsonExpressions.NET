@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace JsonExpressions.NET.Shared;
 
 /// <summary>
@@ -15,18 +13,17 @@ internal sealed class BuilderNames(
 {
     private readonly Dictionary<string, string> _kinds = new(StringComparer.Ordinal);
 
-    public bool TryAdd(string kind, string name, [NotNullWhen(false)] out string? problem)
+    /// <exception cref="InvalidOperationException">The name is not valid, reserved or taken.</exception>
+    public void Add(string kind, string name)
     {
-        problem = FindProblem(kind, name);
-
-        if (problem is not null)
+        if (FindProblem(kind, name) is string problem)
         {
-            return false;
+            throw new InvalidOperationException(
+                LanguageMessages.CannotUse(language, kind, name),
+                new ArgumentException(problem));
         }
 
         _kinds.Add(name, kind);
-
-        return true;
     }
 
     private string? FindProblem(string kind, string name)

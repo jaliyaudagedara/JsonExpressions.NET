@@ -63,12 +63,12 @@ internal sealed class CompiledCode
         BuilderNames names = new(CSharpExpressionLanguage.LanguageName, ObjectMembers.Names.Contains, FindKind);
         foreach (CSharpFunction function in functions)
         {
-            AddName(names, LanguageMessages.FunctionKind, function.Name);
+            names.Add(LanguageMessages.FunctionKind, function.Name);
         }
 
         foreach ((string name, _) in libraries)
         {
-            AddName(names, LanguageMessages.LibraryKind, name);
+            names.Add(LanguageMessages.LibraryKind, name);
         }
 
         LibraryTypes libraryTypes = Libraries.With(libraries);
@@ -86,14 +86,6 @@ internal sealed class CompiledCode
         if (name is not null)
         {
             throw new ArgumentException(LanguageMessages.VariableHasNameOf(kind, name));
-        }
-    }
-
-    private static void AddName(BuilderNames names, string kind, string name)
-    {
-        if (!names.TryAdd(kind, name, out string? problem))
-        {
-            throw CodeErrors.CreateRefusedException(kind, name, problem);
         }
     }
 

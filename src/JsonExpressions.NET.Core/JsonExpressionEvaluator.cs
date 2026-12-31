@@ -154,11 +154,6 @@ public class JsonExpressionEvaluator
                     exception);
             }
 
-            if (!asWritten.IsChanged)
-            {
-                throw;
-            }
-
             document = Parse(asWritten);
         }
 
