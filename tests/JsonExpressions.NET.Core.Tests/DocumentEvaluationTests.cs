@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace JsonExpressions.NET.Core.Tests;
 
-public sealed class DocumentWalkTests
+public sealed class DocumentEvaluationTests
 {
     private const string UndecodableStringValue =
         """

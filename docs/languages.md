@@ -1,6 +1,12 @@
 # Writing a language
 
-A language is a class that implements `IExpressionLanguage`, from the `JsonExpressions.NET.Core` package. This one reads a variable and gives its text in upper case:
+A language is a class that implements `IExpressionLanguage`, from the `JsonExpressions.NET.Core` package:
+
+```shell
+dotnet add package JsonExpressions.NET.Core --prerelease
+```
+
+This one reads a variable and gives its text in upper case:
 
 ```csharp
 using System.Text.Json.Nodes;
@@ -20,16 +26,6 @@ public sealed class UpperCaseLanguage : IExpressionLanguage
         }
 
         return JsonValue.Create(value?.ToString().ToUpperInvariant());
-    }
-
-    public void Validate(string expression, IReadOnlySet<string> variableNames, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (!variableNames.Contains(expression))
-        {
-            throw new KeyNotFoundException("The context has no variable with this name.");
-        }
     }
 }
 ```
@@ -67,7 +63,6 @@ To register it in the services of your app, call `services.AddJsonExpressions(se
 - Don't change the context or the variables.
 - Return a new node, or `null` for a JSON null.
 - Throw an exception if the expression fails. The app gets it as the inner exception of a `JsonExpressionException`.
-- `Validate` checks an expression without running it. Throw an exception if it has a mistake, and never refuse an expression that `Evaluate` can run.
 - Stop when the cancellation token is cancelled, and throw an `OperationCanceledException`. The app gets one too, or a `JsonExpressionException` if the time limit has passed.
 - `GetValue<double>()` can lose digits of a number. Its JSON text has all of them: `value.ToJsonString()`.
 

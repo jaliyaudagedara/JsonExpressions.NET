@@ -20,7 +20,6 @@ Both apps have the same samples, in the same order. Only JavaScript has the last
 | Name | What it shows | JavaScript | C# |
 |---|---|---|---|
 | `evaluating` | The three evaluate methods and cancellation | [EvaluatingSample.cs](JsonExpressions.NET.Samples.JavaScript/EvaluatingSample.cs) | [EvaluatingSample.cs](JsonExpressions.NET.Samples.CSharp/EvaluatingSample.cs) |
-| `validating` | Finding mistakes without running the expressions. In C# also a name that doesn't exist | [ValidatingSample.cs](JsonExpressions.NET.Samples.JavaScript/ValidatingSample.cs) | [ValidatingSample.cs](JsonExpressions.NET.Samples.CSharp/ValidatingSample.cs) |
 | `evaluator-options` | A limit for one evaluation with `JsonExpressionEvaluatorOptions` | [JsonExpressionEvaluatorOptionsSample.cs](JsonExpressions.NET.Samples.JavaScript/JsonExpressionEvaluatorOptionsSample.cs) | [JsonExpressionEvaluatorOptionsSample.cs](JsonExpressions.NET.Samples.CSharp/JsonExpressionEvaluatorOptionsSample.cs) |
 | `context` | A method for each kind of value, and one context for many documents | [ContextSample.cs](JsonExpressions.NET.Samples.JavaScript/ContextSample.cs) | [ContextSample.cs](JsonExpressions.NET.Samples.CSharp/ContextSample.cs) |
 | `syntax` | When a result keeps its type, several statements with a comment, reading variables, and `ContainsExpression` | [SyntaxSample.cs](JsonExpressions.NET.Samples.JavaScript/SyntaxSample.cs) | [SyntaxSample.cs](JsonExpressions.NET.Samples.CSharp/SyntaxSample.cs) |

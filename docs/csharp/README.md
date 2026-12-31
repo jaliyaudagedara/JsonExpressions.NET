@@ -155,5 +155,6 @@ The [exception](../errors.md) has the cause as its inner exception:
 |---|---|
 | `InvalidOperationException` | The expression doesn't compile. The message is from the C# compiler, with the line and column in the expression |
 | `InvalidOperationException` | A value is null, missing or of another type, or the result can't be JSON, such as a function without `()` |
+| `NullReferenceException`, `ArgumentNullException` | A value or an array is null or missing. Check the names of the properties |
 | `ArgumentException` | A variable has the name of a function or a library |
 | Any other | The expression threw it |

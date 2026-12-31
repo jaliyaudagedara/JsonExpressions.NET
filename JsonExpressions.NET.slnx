@@ -103,7 +103,6 @@
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.SeveralLines.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.Snippets.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageFacts.Threads.cs" />
-    <File Path="tests/Shared/LanguageFacts/LanguageFacts.Validation.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageServicesFacts.cs" />
     <File Path="tests/Shared/LanguageFacts/LanguageTexts.cs" />
     <File Path="tests/Shared/LanguageFacts/PublicMembers.cs" />

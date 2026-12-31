@@ -19,7 +19,7 @@ For a first example, see the [quick start](../README.md#quick-start).
 |---|---|
 | [Syntax](syntax.md) | Writing `${{ }}` |
 | [Context](context.md) | Passing variables to expressions |
-| [Evaluating](evaluating.md) | Evaluating and validating a document or a string, time limit, cancellation |
+| [Evaluating](evaluating.md) | Evaluating a document or a string, testing it, time limit, cancellation |
 | [Functions and libraries](functions-and-libraries.md) | Adding your own functions and libraries, also while your app runs |
 | [Errors](errors.md) | Finding out why an expression failed |
 | [Security](security.md) | Who may write expressions |

@@ -110,10 +110,9 @@ The [exception](../errors.md) has the cause as its inner exception:
 |---|---|
 | `JavaScriptException` of Jint | The expression threw an error, or is not valid JavaScript |
 | `PromiseRejectedException` of Jint | The expression gave a `Promise` that was rejected |
-| `SyntaxErrorException` of Acornima, the parser of Jint | The expression is not valid JavaScript, when you [validate](../evaluating.md#validating) it |
 | `InvalidOperationException` | Its result can't be JSON, such as a function without `()` |
 | `ArgumentException` | A variable has a [reserved name](#names), or the name of a function or a library |
 
-If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The line is counted from 1, in the expression, and the column from 0.
+If Jint knows the line and column of the error, they are in the `Location` of the `JavaScriptException`. The line is counted from 1, in the expression, function or library that failed. In an expression, the column is counted from 0.
 
 For the exceptions of the limits, see [Options](options.md).

@@ -3,7 +3,6 @@ using JsonExpressions.NET.Samples.Shared;
 
 SampleRunner samples = new SampleRunner()
     .Add("evaluating", EvaluatingSample.Run)
-    .Add("validating", ValidatingSample.Run)
     .Add("evaluator-options", JsonExpressionEvaluatorOptionsSample.Run)
     .Add("context", ContextSample.Run)
     .Add("syntax", SyntaxSample.Run)

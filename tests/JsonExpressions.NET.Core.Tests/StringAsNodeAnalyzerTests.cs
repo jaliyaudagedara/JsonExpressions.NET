@@ -15,9 +15,6 @@ public sealed class StringAsNodeAnalyzerTests
     private const string EvaluatorMessage =
         "A string can be JSON or plain text. Use EvaluateJson for JSON text, or EvaluateString for plain text.";
 
-    private const string ValidationMessage =
-        "A string can be JSON or plain text. Use ValidateJson for JSON text, or ValidateString for plain text.";
-
     private static readonly MetadataReference[] _references =
     [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -39,8 +36,6 @@ public sealed class StringAsNodeAnalyzerTests
     [InlineData("""context.WithNode("customer", flag switch { true => text, _ => node });""", "text", ContextMessage)]
     [InlineData("""evaluator.EvaluateNode("{}", context);""", "\"{}\"", EvaluatorMessage)]
     [InlineData("""typedEvaluator.EvaluateNode(text, context);""", "text", EvaluatorMessage)]
-    [InlineData("""evaluator.ValidateNode("{}", ["order"]);""", "\"{}\"", ValidationMessage)]
-    [InlineData("""typedEvaluator.ValidateNode(text, ["order"]);""", "text", ValidationMessage)]
     [InlineData("""JsonNode json = "{}"; context.WithNode("customer", json);""", "json", ContextMessage)]
     [InlineData("""JsonNode? json = text; context.WithNode("customer", json);""", "json", ContextMessage)]
     [InlineData("""JsonNode json = "{}"; evaluator.EvaluateNode(json, context);""", "json", EvaluatorMessage)]
@@ -76,8 +71,6 @@ public sealed class StringAsNodeAnalyzerTests
     [InlineData("""context.WithJson("customer", "{}").WithString("name", text);""")]
     [InlineData("""evaluator.EvaluateNode(node, context);""")]
     [InlineData("""evaluator.EvaluateNode(null, context);""")]
-    [InlineData("""evaluator.ValidateNode(node, ["order"]);""")]
-    [InlineData("""evaluator.ValidateJson("{}", ["order"]);""")]
     [InlineData("""evaluator.EvaluateJson("{}", context);""")]
     [InlineData("""new JsonArray().Add("John Doe");""")]
     [InlineData("""WithNode("customer", "{}");""")]

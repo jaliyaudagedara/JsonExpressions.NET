@@ -81,10 +81,6 @@ public abstract partial class LanguageFacts<TLibrary>
         JsonExpressionEvaluator evaluator = new(language);
         ExpressionContext context = SnippetContext.Create();
         string alone = ToJson(language.Evaluate(code, context, TestToken));
-
-        // Code that runs is never reported.
-        language.Validate(code, context.Variables.Keys.ToHashSet(StringComparer.Ordinal), TestToken);
-
         List<string> expected = [];
         List<string> actual = [];
 
