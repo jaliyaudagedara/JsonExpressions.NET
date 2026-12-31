@@ -20,6 +20,14 @@ internal static class AssemblyLoader
         return assembly;
     }
 
+    /// <summary>
+    /// Whether <see cref="Load"/> loaded an assembly.
+    /// </summary>
+    public static bool HasLoaded(Assembly assembly)
+    {
+        return AssemblyLoadContext.GetLoadContext(assembly) is ExpressionLoadContext;
+    }
+
     // Otherwise the runtime makes the machine code on the caller's thread, which can have too little stack for long text.
     private static void PrepareMethods(Assembly assembly)
     {

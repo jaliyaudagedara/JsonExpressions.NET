@@ -145,7 +145,7 @@ A variable or a property with the name of a C# keyword needs an `@`, such as `@c
 
 - The first use of an expression compiles it, so it is slow. After that it is fast. A language keeps the last 2,000 different expressions.
 - Pass values that change as variables of the [context](../context.md), not in the text: `price * rate` is compiled once, but `price * 0.15m` and `price * 0.2m` are two expressions.
-- To give an object, return `new { ... }` itself, not its text from `JsonSerializer.Serialize`. Each different expression that writes such a text uses some memory until your app ends.
+- To give an object, return `new { ... }` itself, without `JsonSerializer`. Each different expression that gives a `new { ... }` to `JsonSerializer`, or to a generic class of your own such as `Page<T>`, uses some memory until your app ends.
 
 ## Errors
 
