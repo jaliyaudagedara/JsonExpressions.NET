@@ -22,13 +22,13 @@ internal static class ValidatingSample
             """, ["customer", "order"]);
         foreach (JsonExpressionError error in errors)
         {
-            Console.WriteLine($"{error.Path}: {error.Exception?.Message ?? error.Message}");
+            Console.WriteLine($"{error.Path}: {error.Message}");
         }
 
         OutputHelpers.Heading("ValidateString: C# also finds a name that does not exist");
         foreach (JsonExpressionError error in _evaluator.ValidateString("${{ custmer.name }}", ["customer"]))
         {
-            Console.WriteLine($"{error.Path}: {error.Exception?.Message ?? error.Message}");
+            Console.WriteLine($"{error.Path}: {error.Message}");
         }
     }
 }

@@ -59,7 +59,9 @@ A name that is used twice is an error too. Its inner exception is an `ArgumentEx
 
 ## Text that is not JSON
 
-`EvaluateJson`, `ValidateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. In a document, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines). If a brace or quote in that code is not closed, the exception has the line and the position of its `${{`, counted from 0. Its inner exception is the first error in the JSON. That can be the real cause, such as a comma too many.
+`EvaluateJson`, `ValidateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. In a document, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines).
+
+If a brace or quote in that code is not closed, the exception has the line and the position of its `${{`, counted from 0. Look at the inner exception too. It is the first error in the JSON, and can be the real cause, such as a comma too many.
 
 For a single string, use `EvaluateString`, `ValidateString` or `WithString`.
 
@@ -73,11 +75,6 @@ expressionContext.WithNode("customer", """{ "name": "John Doe" }""");
 error JSONEXPR001: A string can be JSON or plain text. Use WithJson for JSON text, or WithString for plain text.
 ```
 
-C# would make this one string, and `customer.name` would find nothing. So say which one you mean:
-
-| You have | Context | Evaluating | Validating |
-|---|---|---|---|
-| JSON text | `WithJson` | `EvaluateJson` | `ValidateJson` |
-| Plain text | `WithString` | `EvaluateString` | `ValidateString` |
+C# would make this one string, and `customer.name` would find nothing. So use the methods that end with `Json` for JSON text, and those that end with `String` for plain text.
 
 The check is a C# analyzer in the package, so it doesn't run if your app turns analyzers off. It also doesn't see a string that became a `JsonNode` in another method, a property or a dictionary. For JSON text, use `JsonNode.Parse(json)` there.

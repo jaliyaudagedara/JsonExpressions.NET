@@ -61,14 +61,17 @@ Every value is a [`JsonExpressionValue`](json-expression-value.md). Use a dot fo
 | `${{ order.items[0].name }}` | `"pen"` |
 | `${{ order.items.Count() }}` | `2` |
 | `${{ order.items.Where(item => item.price > 5).Select(item => item.name) }}` | `["pen"]` |
-| `${{ order.items.Any(item => item.name == "pen") }}` | `true`. For an array, `Contains` doesn't work |
+| `${{ order.items.Any(item => item.name == "pen") }}` | `true` |
+| `${{ order.items.Select(item => (string)item.name).Contains("pen") }}` | `true` |
 | `${{ customer.name.ToString().ToUpper() }}` | `"JOHN DOE"` |
 | `${{ customer["first name"] }}` | `"John"` |
 | `${{ order.items[0].price * 2 }}` | `20.20` |
 
-To call a method of `string`, such as `ToUpper`, write `ToString()` first.
+To call a method of `string`, such as `ToUpper`, write `ToString()` first. Without it, the error is often about `MemoryExtensions` or `Span`.
 
-A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`: `order.items[0].price * 0.9m`.
+A property with the name of a C# keyword needs an `@`: `order.@class`.
+
+A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`: `order.items[0].price * 0.9m`. C# can't multiply a `decimal` with a `double`, such as `0.9`.
 
 ## Null and missing properties
 
@@ -114,6 +117,8 @@ The compiler doesn't know what is in your data. It converts a value by itself on
 | `${{ (decimal)order.items[0].price is > 5 }}` | `true` |
 | `${{ (string)customer.name switch { "John Doe" => 1, _ => 2 } }}` | `1` |
 
+If the error says that a call is ambiguous, C# can't choose between several methods with that name. Convert the value to the type you want: for an array of texts `order.tags`, write `string.Join(", ", order.tags.To<string[]>())`.
+
 ## Your own code
 
 | To | Use |
@@ -125,11 +130,11 @@ The compiler doesn't know what is in your data. It converts a value by itself on
 
 ## Errors
 
-If an expression doesn't compile, the inner exception of the [`JsonExpressionException`](../errors.md) has the message of the C# compiler, with the line and column in the expression. If an expression throws an exception, that one is the inner exception.
+If an expression doesn't compile, the inner exception of the [`JsonExpressionException`](../errors.md) has the message of the C# compiler, with the line and column in the expression. If an expression throws an exception, that one is the inner exception. A variable with the name of a function or a library gives an `ArgumentException`.
 
 ## Good to know
 
 - `dynamic` doesn't work, and `await` works only inside an `async` lambda or local function.
 - The first use of an expression compiles it, so it is slow. After that it is fast.
 - Pass values that change as variables of the [context](../context.md), not in the text: `price * rate` is compiled once, but `price * 0.15m` and `price * 0.2m` are two expressions.
-- To give an object, return `new { ... }` itself, not the text from `JsonSerializer.Serialize(new { ... })`. That keeps some memory for each different expression until your app ends.
+- To give an object, return `new { ... }` itself, not its text from `JsonSerializer.Serialize`. Each different expression that writes such a text uses some memory until your app ends.

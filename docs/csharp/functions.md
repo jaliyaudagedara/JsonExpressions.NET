@@ -44,7 +44,7 @@ With the [example data](../example-data.md):
 
 ## Parameters
 
-Use `decimal`, `string` or `bool` for a single value. Use `JsonExpressionValue` for an object or an array.
+Use `decimal`, `string` or `bool` for a single value. For another type, such as `int`, the expression [needs a cast](README.md#when-you-need-a-cast). Use `JsonExpressionValue` for an object or an array.
 
 To get a class of your app from a `JsonExpressionValue`, call [`To<T>()`](json-expression-value.md#tot):
 

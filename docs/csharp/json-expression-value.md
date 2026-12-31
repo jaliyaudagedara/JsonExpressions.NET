@@ -18,7 +18,7 @@ To use it in an expression, see [Reading data](README.md#reading-data), [Null an
 
 For a class of your app, such as [`LineItem`](references-and-usings.md), the property `price` in the JSON fills `Price`. If an expression gives such an object as its result, the JSON has the names of the class, such as `Price`.
 
-For dates, use `DateTimeOffset`. `DateTime` can change the time to the time zone of the machine.
+For dates, use `DateTimeOffset`, also to compare or sort them. `DateTime` can change the time to the time zone of the machine.
 
 ## Changing data
 
@@ -46,3 +46,5 @@ The `JsonNode` is a copy, so your data stays the same.
 ## In the code of your app
 
 A [lambda or a method of your app](functions.md) can take a `JsonExpressionValue`. The C# compiler of your app doesn't know the properties of your data, so write `item["price"]` instead of `item.price`.
+
+To call such a method in a test, create the value with `JsonExpressionValue.FromNode(node)`.

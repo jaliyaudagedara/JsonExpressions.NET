@@ -60,7 +60,7 @@ ExpressionContext expressionContext = new ExpressionContext()
 JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 ```
 
-In C#, only the language differs:
+In C#, create the evaluator with the C# language:
 
 ```csharp
 using JsonExpressions.NET;

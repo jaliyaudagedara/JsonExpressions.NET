@@ -17,6 +17,8 @@ For C# expressions, use a `CSharpExpressionLanguage`. The result is a new `JsonN
 
 If an expression fails, they throw a [`JsonExpressionException`](errors.md).
 
+To get a class of your app or a single value from the result, use the methods of `System.Text.Json`, such as `result.Deserialize<OrderSummary>(JsonSerializerOptions.Web)` or `result["total"].GetValue<decimal>()`.
+
 Create one evaluator and reuse it. It is thread-safe. Don't change the document or the variables while it runs.
 
 ## Validating
@@ -34,7 +36,7 @@ IReadOnlyList<JsonExpressionError> errors = evaluator.ValidateJson("""
 
 foreach (JsonExpressionError error in errors)
 {
-    Console.WriteLine($"{error.Path}: {error.Exception?.Message ?? error.Message}");
+    Console.WriteLine($"{error.Path}: {error.Message}");
 }
 ```
 
@@ -45,7 +47,7 @@ $.firstPrice: Unexpected end of input (<anonymous>:1:22)
 $.email: Unexpected end of input (<anonymous>:1:17)
 ```
 
-For a `JsonNode`, use `ValidateNode`, and for a single string, `ValidateString`. You get at most one mistake for each expression. If a `${{` is not closed, or has nothing in it, there is no `Exception`, and the `Message` says what is wrong. Text that is not JSON throws a [`JsonException`](errors.md#text-that-is-not-json).
+For a `JsonNode`, use `ValidateNode`, and for a single string, `ValidateString`. If you have a context, pass `expressionContext.Variables.Keys` as the names. You get at most one mistake for each expression. Text that is not JSON throws a [`JsonException`](errors.md#text-that-is-not-json).
 
 **An empty list means that no mistake was found. An expression can still fail when it runs.** What is found depends on the language:
 
@@ -57,6 +59,10 @@ For a `JsonNode`, use `ValidateNode`, and for a single string, `ValidateString`.
 | A property that isn't in your data | `customer.nme` | Not found | Not found |
 
 C# compiles the expressions to validate them. If you then evaluate them with the same evaluator, they are already compiled.
+
+## Testing a document
+
+Evaluate it with example data, and compare the result with the JSON you expect: `JsonNode.DeepEquals(result, JsonNode.Parse(expectedJson))`.
 
 ## Options
 

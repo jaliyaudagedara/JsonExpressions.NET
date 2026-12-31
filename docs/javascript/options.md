@@ -14,8 +14,8 @@ These options are limits for one expression:
 | Option | Default | What it limits | Inner exception |
 |---|---|---|---|
 | `ExpressionTimeout` | 2 seconds | Its time | `TimeoutException` |
-| `MaxStatements` | 100,000 | The number of statements it runs | `StatementsCountOverflowException` of Jint |
-| `MaxMemoryBytes` | 32 MiB | Its memory, approximately | `MemoryLimitExceededException` of Jint |
+| `MaxStatements` | 1,000,000 | The number of statements it runs. Each call of a function counts too, also in `map` and `sort` | `StatementsCountOverflowException` of Jint |
+| `MaxMemoryBytes` | 32 MiB | Its memory, approximately, with the variables it reads | `MemoryLimitExceededException` of Jint |
 | `MaxRecursionDepth` | 256 | How deep a function can call itself | `RecursionDepthOverflowException` of Jint |
 | `MaxResultLength` | 4,194,304 characters | The length of its result | `InvalidOperationException` |
 
