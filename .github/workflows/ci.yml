@@ -73,9 +73,8 @@ jobs:
         if: runner.os == 'Linux'
         run: dotnet pack -c Release --no-build -o artifacts
 
-      # Directory.Build.targets makes this dependency exact through an internal NuGet target, which a NuGet
-      # update could break without any error.
-      - name: Check each language package depends on exactly its own Core version
+      # Directory.Build.targets sets this through an internal NuGet target, which an update could break without an error.
+      - name: Check the Core versions that each language package accepts
         if: runner.os == 'Linux'
         run: |
           checked=0
@@ -85,8 +84,13 @@ jobs:
             fi
             nuspec="$(unzip -p "$package" '*.nuspec')"
             version="$(grep -oP '(?<=<version>)[^<]+' <<< "$nuspec")"
-            if ! grep -qF "<dependency id=\"JsonExpressions.NET.Core\" version=\"[$version]\"" <<< "$nuspec"; then
-              echo "::error::$package must depend on JsonExpressions.NET.Core [$version]."
+            IFS=. read -r major minor _ <<< "$version"
+            range="[$version, $major.$((minor + 1)).0)"
+            if [[ "$version" == *-* ]]; then
+              range="[$version]"
+            fi
+            if ! grep -qF "<dependency id=\"JsonExpressions.NET.Core\" version=\"$range\"" <<< "$nuspec"; then
+              echo "::error::$package must depend on JsonExpressions.NET.Core $range."
               exit 1
             fi
             checked=$((checked + 1))

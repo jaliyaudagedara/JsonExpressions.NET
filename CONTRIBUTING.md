@@ -83,6 +83,8 @@ The build checks most of the style, including explicit types instead of `var`. C
 
 A version on nuget.org can never be replaced, so publish a beta first, such as `v0.3.0-beta.1`. Install it in a separate app and check that the README's quick start works. If it needs a fix, publish `beta.2`. Then tag the final version.
 
+A patch release, such as 0.3.1, never changes the API of `JsonExpressions.NET.Core`, because a language package also accepts later patches of it.
+
 For each release, beta or final:
 
 1. Merge the changes to `main`.
