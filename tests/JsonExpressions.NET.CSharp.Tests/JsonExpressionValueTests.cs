@@ -300,6 +300,9 @@ public sealed class JsonExpressionValueTests
             "The value is an object, not an array.",
             Assert.Throws<InvalidOperationException>(() => _order[0]).Message);
         Assert.Equal(
+            "The value is an object, not an array.",
+            Assert.Throws<InvalidOperationException>(() => _order[-1]).Message);
+        Assert.Equal(
             "The value is a string, not an array.",
             Assert.Throws<InvalidOperationException>(() => _order["status"]![^1]).Message);
         Assert.Equal(
@@ -312,6 +315,7 @@ public sealed class JsonExpressionValueTests
     public void Indexer_PositionOutsideArray_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => _order["items"]![2]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => _order["items"]![-1]);
         Assert.Throws<ArgumentOutOfRangeException>(() => _order["items"]![^3]);
     }
 
