@@ -64,6 +64,7 @@ public sealed class BindingAndConversionTests
     [Theory]
     [InlineData("new Date(order.placedAt)", "\"2026-12-22T09:30:00.000Z\"")]
     [InlineData("({ f: () => 1, u: undefined, k: 1 })", """{"k":1}""")]
+    [InlineData("({ total: new Map([['pen', 2]]) })", """{"total":{}}""")]
     [InlineData("undefined", "null")]
     public void Evaluate_Expression_GivesWhatJsonStringifyGives(string expression, string expectedJson)
     {
@@ -79,7 +80,7 @@ public sealed class BindingAndConversionTests
     [InlineData("${{ ['\\ud800'] }}")]
     public void Evaluate_ResultWithUnpairedSurrogate_Throws(string value)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(value);
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(value);
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
@@ -103,7 +104,7 @@ public sealed class BindingAndConversionTests
             .WithJson("order", "{}")
             .WithNode("total", new JsonArray(double.NaN));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ total }}",
             expressionContext: expressionContext);
 
@@ -117,11 +118,12 @@ public sealed class BindingAndConversionTests
     [InlineData("Promise.resolve(() => 1)")]
     public void Evaluate_ResultIsFunction_Throws(string expression)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
-            "${{ " + expression + " }}",
-            expressionContext: TestEvaluator.WithJson("data", DataJson));
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure("${{ " + expression + " }}");
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Equal(
+            "The result is a function, which cannot be written as JSON. Add () to call it.",
+            exception.InnerException.Message);
     }
 
     [Theory]
@@ -212,7 +214,7 @@ public sealed class BindingAndConversionTests
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ 10n ** 20000n }}");
 
         InvalidOperationException failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
@@ -287,9 +289,10 @@ public sealed class BindingAndConversionTests
     [InlineData("undefined")]
     [InlineData("__proto__")]
     [InlineData("class")]
+    [InlineData("with")]
     public void Evaluate_VariableNameReservedInJavaScript_ThrowsNamingTheVariable(string name)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ 1 }}",
             expressionContext: new ExpressionContext()
                 .WithNode(name, 1));
@@ -309,7 +312,7 @@ public sealed class BindingAndConversionTests
             ConfigureEngine = _ => Interlocked.Increment(ref calls),
         };
 
-        TestEvaluator.EvaluateExpectingFailure(
+        TestEvaluator.EvaluateStringExpectingFailure(
             "${{ 1 }}",
             options,
             new ExpressionContext()
@@ -356,7 +359,7 @@ public sealed class BindingAndConversionTests
         ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", LargeOrder());
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ const items = order; items.length }}",
             options,
             expressionContext);
@@ -378,7 +381,7 @@ public sealed class BindingAndConversionTests
         ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", JsonValue.Create(slowWrite));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             TestEvaluator.BusyLoopFor300Milliseconds.Replace("${{", "${{ order;", StringComparison.Ordinal),
             options,
             expressionContext);
@@ -418,7 +421,7 @@ public sealed class BindingAndConversionTests
             .WithNode("order", JsonValue.Create(slowWrite))
             .WithNode("customer", JsonValue.Create(slowWrite));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ [order, customer] }}",
             options,
             expressionContext);

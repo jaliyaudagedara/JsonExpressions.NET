@@ -68,5 +68,51 @@ internal static class CSharpSnippets
         """,
     ];
 
+    // Short ones, which are added to each other.
+    private static readonly string[] _parts =
+    [
+        """
+        "a }} b"
+        """,
+        """
+        "say \"hi\""
+        """,
+        """
+        '\''.ToString()
+        """,
+        """
+        '\u0027'.ToString()
+        """,
+        """
+        '\\'.ToString()
+        """,
+        """
+        '"'.ToString()
+        """,
+        """
+        "\\"
+        """,
+        """
+        @"C:\"
+        """,
+        """
+        $"{4 / 2}}}"
+        """,
+        """"
+        """a "b" c"""
+        """",
+        """
+        "</p>"
+        """,
+        """
+        "a/b".Split('/').Length
+        """,
+        """
+        /* }} */ 1
+        """,
+    ];
+
+    public static TheoryData<string> Parts => [.. _parts];
+
     public static TheoryData<string> All => [.. _all];
 }

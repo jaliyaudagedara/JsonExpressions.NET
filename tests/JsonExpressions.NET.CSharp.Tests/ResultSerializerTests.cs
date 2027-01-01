@@ -211,10 +211,11 @@ public sealed class ResultSerializerTests
         foreach (object value in values)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            Assert.Throws<InvalidOperationException>(
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
                 () => resultSerializer.Serialize(value, TestContext.Current.CancellationToken));
 
             Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1_000_000);
+            Assert.Equal("The result is longer than the limit of 1000 characters of JSON.", exception.Message);
         }
     }
 

@@ -125,6 +125,61 @@ internal static class JavaScriptSnippets
         """,
     ];
 
+    // Short ones, which are added to each other.
+    private static readonly string[] _parts =
+    [
+        """
+        "a }} b"
+        """,
+        """
+        'it\'s'
+        """,
+        """
+        "C:\\temp"
+        """,
+        """
+        '</p>'
+        """,
+        """
+        '\n'
+        """,
+        """
+        `${ 4 / 2 }}}`
+        """,
+        """
+        /<\/i>/.test('a</i>')
+        """,
+        """
+        'a</i>b'.replace(/<\/i|b/g, '')
+        """,
+        """
+        'a</b>'.replace(/<\/(b)/g, '$1')
+        """,
+        """
+        '</</'.replace(/</g, '&lt;')
+        """,
+        """
+        /[/"]/.test(text)
+        """,
+        """
+        'a/b'.split(/\//).length
+        """,
+        """
+        /\d+/.test(text)
+        """,
+        """
+        /* }} */ 1
+        """,
+        """
+        (text.length / 2)
+        """,
+        """
+        path.split("\\").length
+        """,
+    ];
+
+    public static TheoryData<string> Parts => [.. _parts];
+
     public static TheoryData<string> All => [.. _all];
 
     public static TheoryData<string> FollowJsonOnOneLine => [.. _followJsonOnOneLine];

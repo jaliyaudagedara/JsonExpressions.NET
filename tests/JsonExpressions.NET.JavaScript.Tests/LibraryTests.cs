@@ -207,7 +207,7 @@ public sealed class LibraryTests
             TestCode testCode = new TestCode()
                 .WithLibraries("shop", library);
 
-            JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
                 "${{ shop.isMatch('a'.repeat(40) + '!') }}",
                 testCode.BuildLanguage(options));
 
@@ -284,7 +284,7 @@ public sealed class LibraryTests
                 "shop",
                 JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ shop.value }}",
             testCode.BuildLanguage(options));
 
@@ -303,7 +303,7 @@ public sealed class LibraryTests
 
         JavaScriptExpressionLanguage language = BuildLanguage(TestEvaluator.CreateLibraryThatAllocates(16), options);
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ shop.value }}", language);
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure("${{ shop.value }}", language);
         Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
         Assert.Equal("1", Evaluate("1", language));
     }
@@ -429,7 +429,7 @@ public sealed class LibraryTests
         TestCode testCode = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText(loop + " exports.a = 1;"));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ " + expression.Replace("LOOP", loop, StringComparison.Ordinal) + " }}",
             testCode.BuildLanguage(options));
 
@@ -535,7 +535,7 @@ public sealed class LibraryTests
         JavaScriptExpressionLanguage language,
         ExpressionContext expressionContext)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ " + expression + " }}",
             language,
             expressionContext);
@@ -564,7 +564,7 @@ public sealed class LibraryTests
 
         Assert.All(_catchingExpressions, expression =>
         {
-            JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
                 "${{ " + expression + " }}",
                 withLibrary,
                 _inExpression);

@@ -17,7 +17,13 @@ public sealed class TimeoutTests
     public void EvaluateJson_TimeoutDuringSecondExpression_ThrowsWithItsPath()
     {
         FakeLanguage language = new(blockOnCall: 2);
-        JsonExpressionEvaluator evaluator = new(language, WithEvaluationTimeout(TimeSpan.FromSeconds(2)));
+
+        // Its time never passes, so only the timer of the token can end the evaluation.
+        ManualTimeProvider timeProvider = new();
+        JsonExpressionEvaluator evaluator = new(
+            language,
+            WithEvaluationTimeout(TimeSpan.FromSeconds(2)),
+            timeProvider);
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
             () => evaluator.EvaluateJson(

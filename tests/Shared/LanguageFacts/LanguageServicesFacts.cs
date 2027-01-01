@@ -159,6 +159,17 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     }
 
     [Fact]
+    public void Add_OptionsThatTheAppConfiguresAfterTheCall_WinOverThoseOfTheCall()
+    {
+        ServiceCollection services = new();
+        Add(services, options => SetMaxResultLength(options, SharedFacts.MaxResultLength));
+        services.Configure<TOptions>(options => SetMaxResultLength(options, SharedFacts.LongResult.Length));
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
+
+        Assert.Equal(SharedFacts.LongResult, Evaluate(serviceProvider, SharedFacts.LongResult));
+    }
+
+    [Fact]
     public void Add_EveryMethodWithANullArgument_ThrowsArgumentNullExceptionAndAddsNothing()
     {
         Assert.All(

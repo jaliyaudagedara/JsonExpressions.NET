@@ -16,7 +16,7 @@ public sealed class ErrorTests
     [InlineData("Promise.reject(new Error('Out of stock'))", typeof(PromiseRejectedException))]
     public void Evaluate_ExpressionFails_InnerExceptionIsWhatWasThrown(string expression, Type expectedType)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ " + expression + " }}");
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure("${{ " + expression + " }}");
 
         Assert.IsType(expectedType, exception.InnerException);
         Assert.Contains("Out of stock", exception.InnerException?.Message, StringComparison.Ordinal);
@@ -25,7 +25,7 @@ public sealed class ErrorTests
     [Fact]
     public void Evaluate_ErrorOnTheFirstLine_HasItsPositionInTheExpression()
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ 1 + nope }}");
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure("${{ 1 + nope }}");
 
         JavaScriptException error = Assert.IsType<JavaScriptException>(exception.InnerException);
         Assert.Equal(Position.From(1, 4), error.Location.Start);

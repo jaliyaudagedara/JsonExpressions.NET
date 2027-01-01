@@ -220,6 +220,28 @@ public sealed class ExpressionTests
                 .Message);
     }
 
+    // Each time, other names are missing, although the names that are there have the same letters.
+    [Fact]
+    public void Evaluate_SameTextWithOtherVariables_ReportsTheNameThatIsMissing()
+    {
+        CSharpExpressionLanguage language = new();
+
+        string withTwoNames = TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(
+            "a + b + ab",
+            language,
+            new ExpressionContext()
+                .WithNode("a", 1)
+                .WithNode("b", 2)).Message;
+        string withOneName = TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(
+            "a + b + ab",
+            language,
+            new ExpressionContext()
+                .WithNode("ab", 3)).Message;
+
+        Assert.Contains("1:9", withTwoNames, StringComparison.Ordinal);
+        Assert.Contains("1:1", withOneName, StringComparison.Ordinal);
+    }
+
     // The char and the nint have no conversion of their own. The methods of Math take several number types.
     [Theory]
     [InlineData("(float)order.items[0].price", "10.1")]

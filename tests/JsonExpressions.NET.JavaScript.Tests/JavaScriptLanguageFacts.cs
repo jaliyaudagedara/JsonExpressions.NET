@@ -31,6 +31,13 @@ public sealed class JavaScriptLanguageFacts : LanguageFacts<JavaScriptLibrary>
         AssertSameHoweverWrittenOrSaved(code, followsJsonOnOneLine: true);
     }
 
+    [Theory]
+    [MemberData(nameof(JavaScriptSnippets.Parts), MemberType = typeof(JavaScriptSnippets))]
+    public void Evaluate_SnippetBeforeEachOther_GivesTheSameHoweverItIsWrittenOrSaved(string code)
+    {
+        Assert.All(JavaScriptSnippets.Parts, other => AssertSameHoweverWrittenOrSaved($"{code} + {other.Data}"));
+    }
+
     protected override IExpressionLanguage Build(LanguageCode<JavaScriptLibrary> languageCode)
     {
         return new JavaScriptExpressionLanguageBuilder()

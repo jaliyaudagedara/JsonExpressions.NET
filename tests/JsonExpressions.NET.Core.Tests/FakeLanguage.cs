@@ -37,7 +37,8 @@ internal sealed class FakeLanguage : IExpressionLanguage
 
         if (Calls.Count == _blockOnCall)
         {
-            cancellationToken.WaitHandle.WaitOne();
+            // With a limit, so that a token that is never cancelled fails the test instead of blocking it.
+            cancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(30));
             cancellationToken.ThrowIfCancellationRequested();
         }
 

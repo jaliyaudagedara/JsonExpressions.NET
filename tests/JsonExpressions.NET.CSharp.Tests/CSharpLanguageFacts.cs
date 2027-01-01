@@ -24,6 +24,13 @@ public sealed class CSharpLanguageFacts : LanguageFacts<Type>
         AssertSameHoweverWrittenOrSaved(code);
     }
 
+    [Theory]
+    [MemberData(nameof(CSharpSnippets.Parts), MemberType = typeof(CSharpSnippets))]
+    public void Evaluate_SnippetBeforeEachOther_GivesTheSameHoweverItIsWrittenOrSaved(string code)
+    {
+        Assert.All(CSharpSnippets.Parts, other => AssertSameHoweverWrittenOrSaved($"{code} + {other.Data}"));
+    }
+
     protected override IExpressionLanguage Build(LanguageCode<Type> languageCode)
     {
         return new CSharpExpressionLanguageBuilder()

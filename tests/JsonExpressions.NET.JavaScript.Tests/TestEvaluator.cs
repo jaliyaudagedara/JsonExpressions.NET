@@ -69,7 +69,7 @@ internal static class TestEvaluator
         return evaluator.EvaluateJson(json, expressionContext, TestContext.Current.CancellationToken);
     }
 
-    public static JsonExpressionException EvaluateExpectingFailure(
+    public static JsonExpressionException EvaluateStringExpectingFailure(
         string value,
         JavaScriptExpressionLanguageOptions? options = null,
         ExpressionContext? expressionContext = null)
@@ -77,7 +77,7 @@ internal static class TestEvaluator
         return Assert.Throws<JsonExpressionException>(() => EvaluateString(value, options, expressionContext));
     }
 
-    public static JsonExpressionException EvaluateExpectingFailure(
+    public static JsonExpressionException EvaluateStringExpectingFailure(
         string value,
         JavaScriptExpressionLanguage language,
         ExpressionContext? expressionContext = null)
