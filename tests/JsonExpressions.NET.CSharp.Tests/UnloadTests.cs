@@ -21,21 +21,26 @@ public sealed class UnloadTests
     [InlineData("KeyValuePair.Create(\"a\", new {{ number = {0} }})")]
     [InlineData("new[] {{ new {{ number = {0} }} }}.ToList()")]
     [InlineData("new[] {{ new {{ number = {0} }} }}.ToDictionary(item => item.number)")]
+    [InlineData(
+        "new Dictionary<object, int> {{ [new {{ number = {0} }}] = 1 }}",
+        typeof(InvalidOperationException))]
     [InlineData("new[] {{ new {{ number = {0} }} }}.ToLookup(item => item.number)")]
     [InlineData("new[] {{ new {{ number = {0} }} }}.GroupBy(item => item.number).First()")]
     [InlineData("new holder {{ Value = new {{ number = {0} }} }}")]
     [InlineData("new holder {{ Value = new[] {{ new {{ number = {0} }} }}.ToList() }}")]
     [InlineData("new holder {{ Value = new[] {{ new {{ number = {0} }} }}.ToDictionary(item => item.number) }}")]
     [InlineData("new holder {{ Value = new[] {{ new[] {{ new {{ number = {0} }} }}.ToList() }} }}")]
-    [InlineData("order.items.Select(item => item.price > 5 ? item.price : throw new FormatException(\"{0}\"))")]
+    [InlineData(
+        "order.items.Select(item => item.price > 5 ? item.price : throw new FormatException(\"{0}\"))",
+        typeof(FormatException))]
     [InlineData("order.items.Select(f).Select(read => read() + {0})")]
-    public void Evaluate_ManyOtherExpressionsLater_UnloadsTheFirstOnes(string format)
+    public void Evaluate_ManyOtherExpressionsLater_UnloadsTheFirstOnes(string format, Type? expectedFailure = null)
     {
         CSharpExpressionLanguage language = new TestCode()
             .WithLibraries("holder", typeof(ResultSerializerTests.Holder))
             .WithFunctions("f", "(JsonExpressionValue item) => (Func<JsonExpressionValue>)(() => item.price)")
             .BuildLanguage();
-        List<WeakReference> contexts = EvaluateDifferent(language, format);
+        List<WeakReference> contexts = EvaluateDifferent(language, format, expectedFailure);
 
         FillCache(language);
 
@@ -147,7 +152,10 @@ public sealed class UnloadTests
 
     // Temporary references stay in the methods that are not inlined, so that none is left in the one that counts.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static List<WeakReference> EvaluateDifferent(CSharpExpressionLanguage language, string format)
+    private static List<WeakReference> EvaluateDifferent(
+        CSharpExpressionLanguage language,
+        string format,
+        Type? expectedFailure)
     {
         List<WeakReference> contexts = [];
         for (int number = 0; number < ExpressionCount; number++)
@@ -155,7 +163,7 @@ public sealed class UnloadTests
             string expression = string.Format(CultureInfo.InvariantCulture, format, number);
             Exception? exception = Record.Exception(() => Evaluate(language, expression));
 
-            Assert.True(exception is null or FormatException, exception?.ToString());
+            Assert.Equal(expectedFailure, exception?.GetType());
             contexts.Add(TrackContext(Compile(language, expression)));
         }
 

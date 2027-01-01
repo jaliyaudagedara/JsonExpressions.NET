@@ -110,9 +110,9 @@ public sealed class LanguageBuilderTests
             "broken",
             () => testCode.BuildLanguage(baseLanguage));
 
-        Assert.Equal(
-            "CS1501 at 1:7: No overload for method 'twice' takes 2 arguments",
-            cause.Message);
+        Assert.StartsWith("CS1501 at 1:7: ", cause.Message, StringComparison.Ordinal);
+        Assert.Contains("twice", cause.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ξ", cause.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -56,15 +56,15 @@ public sealed class SyntaxTests
         "${{ a }; }}",
     ];
 
-    public static TheoryData<string, string> WholeValues => new(_wholeRows);
+    public static TheoryData<string, string> WholeValues => [.. _wholeRows];
 
-    public static TheoryData<string, string> InterpolatedValues => new(_interpolatedRows);
+    public static TheoryData<string, string> InterpolatedValues => [.. _interpolatedRows];
 
-    public static TheoryData<string> MarkedValues => new(_wholeRows.Concat(_interpolatedRows).Select(row => row.Value));
+    public static TheoryData<string> MarkedValues => [.. _wholeRows.Concat(_interpolatedRows).Select(row => row.Value)];
 
-    public static TheoryData<string> LiteralValues => new(_literalRows);
+    public static TheoryData<string> LiteralValues => [.. _literalRows];
 
-    public static TheoryData<string> InvalidValues => new(_invalidRows);
+    public static TheoryData<string> InvalidValues => [.. _invalidRows];
 
     [Theory]
     [MemberData(nameof(WholeValues))]

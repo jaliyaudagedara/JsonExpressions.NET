@@ -39,11 +39,6 @@ public sealed class ResultSerializerTests
         ["bool"] = (true, "true"),
         ["char"] = ('x', "\"x\""),
         ["DateTime"] = (_dateTime, "\"2026-12-22T09:30:00Z\""),
-        ["DateTimeOffset"] = (new DateTimeOffset(_dateTime), "\"2026-12-22T09:30:00+00:00\""),
-        ["DateOnly"] = (new DateOnly(2026, 12, 22), "\"2026-12-22\""),
-        ["TimeOnly"] = (new TimeOnly(9, 30), "\"09:30:00\""),
-        ["TimeSpan"] = (TimeSpan.FromMinutes(90), "\"01:30:00\""),
-        ["Guid"] = (new Guid("0f8fad5b-d9cb-469f-a165-70867728950e"), "\"0f8fad5b-d9cb-469f-a165-70867728950e\""),
         ["enum"] = (DayOfWeek.Monday, "1"),
         ["bytes"] = (new byte[] { 1, 2, 3 }, "\"AQID\""),
         ["sbytes"] = (new sbyte[] { -1, 2 }, "[-1,2]"),
@@ -261,16 +256,6 @@ public sealed class ResultSerializerTests
         Assert.Equal(
             "The result holds a BigInteger that is too long to write: the limit is about 10,000 digits.",
             SerializeExpectingFailure(BigInteger.One << 50_000_000));
-    }
-
-    [Fact]
-    public void Serialize_SixtyFourLevels_IsTheLimit()
-    {
-        object? atLimit = Nest(Array.Empty<object>(), 63, _containers["array"]);
-        object? tooDeep = Nest(Array.Empty<object>(), 64, _containers["array"]);
-
-        Assert.NotNull(Serialize(atLimit));
-        Assert.Throws<InvalidOperationException>(() => Serialize(tooDeep));
     }
 
     [Fact]

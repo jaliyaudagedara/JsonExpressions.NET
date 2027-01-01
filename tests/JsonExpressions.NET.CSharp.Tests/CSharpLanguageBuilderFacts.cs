@@ -56,28 +56,6 @@ public sealed class CSharpLanguageBuilderFacts
             .AddLibraries(libraries);
     }
 
-    protected override CSharpExpressionLanguageBuilder AddFunctionsWithOwnMethod(
-        CSharpExpressionLanguageBuilder builder,
-        string name,
-        string text)
-    {
-        return builder
-            .AddFunctions(name, text);
-    }
-
-    protected override CSharpExpressionLanguageBuilder AddFunctionsWithOwnMethod(
-        CSharpExpressionLanguageBuilder builder,
-        IReadOnlyDictionary<string, string> functions)
-    {
-        return builder
-            .AddFunctions(functions);
-    }
-
-    protected override CSharpExpressionLanguage BuildWithOwnMethod(CSharpExpressionLanguageBuilder builder)
-    {
-        return builder.Build();
-    }
-
     protected override object CreateArgument(Type type)
     {
         return type == typeof(Delegate) ? () => 1 : base.CreateArgument(type);

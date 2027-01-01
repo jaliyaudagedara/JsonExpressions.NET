@@ -52,26 +52,4 @@ public sealed class JavaScriptLanguageBuilderFacts
         return builder
             .AddLibraries(libraries);
     }
-
-    protected override JavaScriptExpressionLanguageBuilder AddFunctionsWithOwnMethod(
-        JavaScriptExpressionLanguageBuilder builder,
-        string name,
-        string text)
-    {
-        return builder
-            .AddFunctions(name, text);
-    }
-
-    protected override JavaScriptExpressionLanguageBuilder AddFunctionsWithOwnMethod(
-        JavaScriptExpressionLanguageBuilder builder,
-        IReadOnlyDictionary<string, string> functions)
-    {
-        return builder
-            .AddFunctions(functions);
-    }
-
-    protected override JavaScriptExpressionLanguage BuildWithOwnMethod(JavaScriptExpressionLanguageBuilder builder)
-    {
-        return builder.Build();
-    }
 }

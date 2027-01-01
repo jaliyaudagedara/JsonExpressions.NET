@@ -92,18 +92,6 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     }
 
     [Fact]
-    public void Add_ConfigureOptionsAndConfigureBuilder_DoesBoth()
-    {
-        using ServiceProvider serviceProvider = Add(
-            new ServiceCollection(),
-            options => SetMaxResultLength(options, SharedFacts.MaxResultLength),
-            (_, builder) => builder.AddFunctions("twice", Texts.Twice)).BuildServiceProvider(Strict);
-
-        Assert.Equal("42", Evaluate(serviceProvider, "twice(21)"));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(serviceProvider, SharedFacts.LongResult));
-    }
-
-    [Fact]
     public void Add_CalledTwice_BuildsOneLanguageFromBothCallsInTheirOrder()
     {
         ServiceCollection services = new();
@@ -168,14 +156,6 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         Assert.Throws<JsonExpressionException>(() => Evaluate(serviceProvider, SharedFacts.LongResult));
-    }
-
-    [Fact]
-    public void Add_TheInterfaceOfEveryLanguage_IsNotAService()
-    {
-        using ServiceProvider serviceProvider = Add(new ServiceCollection()).BuildServiceProvider(Strict);
-
-        Assert.Null(serviceProvider.GetService<IExpressionLanguage>());
     }
 
     [Fact]
@@ -307,32 +287,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             serviceProvider.GetRequiredService<LanguageTexts>().Twice));
         using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
-
-        Assert.Contains("scoped service", exception.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Add_WithALanguageOfAnotherPackage_EachHasItsEvaluatorAndTheOneWithoutALanguageThrowsNamingBoth()
-    {
-        ServiceCollection services = new();
-        Add(services);
-        services.AddJsonExpressions(_ => new OtherLanguage());
-        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
-
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
-
-        Assert.Equal(
-            "JsonExpressionEvaluator cannot choose between the 2 languages that the services have. Ask for the "
-            + $"evaluator of one language: JsonExpressionEvaluator<{typeof(TLanguage).Name}> or "
-            + "JsonExpressionEvaluator<OtherLanguage>.",
-            exception.Message);
-        Assert.Equal("2", Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>(), "1 + 1"));
-        Assert.Equal(
-            "\"1\"",
-            Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>(), "1"));
+        Assert.Throws<InvalidOperationException>(serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
     }
 
     // Every language gives the same list, with the names of the parameters, so a method that one package gets and

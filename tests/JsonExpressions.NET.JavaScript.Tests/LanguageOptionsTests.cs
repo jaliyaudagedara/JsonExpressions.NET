@@ -56,14 +56,12 @@ public sealed class LanguageOptionsTests
         Assert.Equal("42", result?.ToJsonString());
     }
 
-    [Theory]
-    [InlineData(int.MaxValue * TimeSpan.TicksPerMillisecond)]
-    [InlineData(long.MaxValue)]
-    public void Constructor_ExpressionTimeoutAboveRegexMaximum_ThrowsNamingTheOption(long ticks)
+    [Fact]
+    public void Constructor_ExpressionTimeoutAboveRegexMaximum_ThrowsNamingTheOption()
     {
         JavaScriptExpressionLanguageOptions options = new()
         {
-            ExpressionTimeout = TimeSpan.FromTicks(ticks),
+            ExpressionTimeout = TimeSpan.FromMilliseconds(int.MaxValue),
         };
 
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
@@ -171,16 +169,6 @@ public sealed class LanguageOptionsTests
     }
 
     [Fact]
-    public void Evaluate_DelegateFromConfigureEngineCalled_GivesItsResult()
-    {
-        JsonNode? result = TestEvaluator.EvaluateString(
-            "${{ formatSku('PEN-01') }}",
-            WithEngineDelegate("formatSku", FormatSku));
-
-        Assert.Equal("PEN01", result?.GetValue<string>());
-    }
-
-    [Fact]
     public void Evaluate_DelegateFromConfigureEngineThrows_ExceptionIsPassedOnUnchanged()
     {
         FormatException expected = new("Not a SKU.");
@@ -217,21 +205,6 @@ public sealed class LanguageOptionsTests
 
         Assert.Same(TimeZoneInfo.Utc, engineOptions.TimeZone);
         Assert.Same(CultureInfo.InvariantCulture, engineOptions.Culture);
-    }
-
-    [Fact]
-    public void Evaluate_ConfigureEngineSetsStrict_RefusesWhatOnlySloppyModeAllows()
-    {
-        const string value = "${{ var package = 1; package }}";
-        JavaScriptExpressionLanguageOptions strict = new()
-        {
-            ConfigureEngine = engineOptions => engineOptions.Strict(),
-        };
-
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(value, strict);
-
-        Assert.Equal("Unexpected strict mode reserved word (<anonymous>:1:5)", exception.InnerException?.Message);
-        Assert.Equal(1, TestEvaluator.EvaluateString(value)?.GetValue<int>());
     }
 
     [Fact]

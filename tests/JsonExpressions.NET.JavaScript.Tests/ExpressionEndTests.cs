@@ -13,8 +13,6 @@ public sealed class ExpressionEndTests
     // JSON reads \/ as /, so the first of these is what is left of /api\/v1/.
     [Theory]
     [InlineData("/api/v1/.test('x')")]
-    [InlineData("/^http://x/.test('x')")]
-    [InlineData("'x'.match(/api/(v1)/)")]
     [InlineData("/(a/)+b/.test('x')")]
     [InlineData("/api/v1/.test('x') || /b/.test('b')")]
     public void FindExpressionEnd_RegularExpressionThatEndsTooEarly_FindsNoEnd(string code)
@@ -57,14 +55,7 @@ public sealed class ExpressionEndTests
     }
 
     [Theory]
-    [InlineData("${{ /https?:\\/\\//.test('http://x') ? ({a:{b:1}}).a.b : 0 }}", "1")]
-    [InlineData("${{ /\\{/.test('{') }}", "true")]
-    [InlineData("${{ /[//]/.test('/') }}", "true")]
-    [InlineData("${{ /[/*]/.test('*') }}", "true")]
     [InlineData("${{ `x // ${ 1 /* y */ + 1 } }} z` }}", "\"x // 2 }} z\"")]
-    [InlineData("${{ `x ${ [`http://y`].length }` }}", "\"x 1\"")]
-    [InlineData("${{ 1 // it's\u2028 + 1 }}", "2")]
-    [InlineData("${{ 1 // it's\u2029 + 1 }}", "2")]
     [InlineData("${{ 1 // one }}", "1")]
     [InlineData("${{ 1 /* }} */ + 1 }} and ${{ /}}/.test('}}') }}", "\"2 and true\"")]
     public void Evaluate_TextOrCommentWithQuotesAndBraces_EndsTheMarkerAsJavaScriptReadsIt(

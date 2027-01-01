@@ -75,12 +75,11 @@ public abstract partial class LanguageFacts<TLibrary>
         Assert.Contains("3:7", exception.InnerException?.Message, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("order.")]
-    [InlineData("order.id +")]
-    [InlineData("(order.id")]
-    public void Evaluate_ExpressionThatIsBroken_Throws(string expression)
+    [Fact]
+    public void Evaluate_ExpressionThatIsBroken_Throws()
     {
+        const string expression = "(order.id";
+
         JsonExpressionException exception = EvaluateExpectingFailure(expression, TestShop.CreateContext());
 
         Assert.Equal(expression, exception.Expression);

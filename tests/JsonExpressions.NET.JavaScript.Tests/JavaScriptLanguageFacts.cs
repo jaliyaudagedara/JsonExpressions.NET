@@ -10,8 +10,6 @@ public sealed class JavaScriptLanguageFacts : LanguageFacts<JavaScriptLibrary>
 
     protected override JavaScriptLibrary ShopLibrary => JavaScriptLibrary.FromText(JavaScriptTexts.ShopLibrary);
 
-    protected override JavaScriptLibrary BrokenLibrary => JavaScriptLibrary.FromText(SharedFacts.BrokenText);
-
     [Theory]
     [MemberData(nameof(JavaScriptSnippets.All), MemberType = typeof(JavaScriptSnippets))]
     public void FindExpressionEnd_Snippet_FindsTheEndAfterIt(string code)

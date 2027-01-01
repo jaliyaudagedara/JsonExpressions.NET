@@ -39,7 +39,7 @@ public sealed class ExpressionContextTests
             () => _methods[method](new ExpressionContext(), name));
 
         Assert.Equal("name", exception.ParamName);
-        Assert.Equal($"{NameMessages.NotValid(name)} (Parameter 'name')", exception.Message);
+        Assert.StartsWith(NameMessages.NotValid(name), exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]

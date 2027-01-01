@@ -13,8 +13,7 @@ namespace JsonExpressions.NET.Tests;
 /// </para>
 /// <para>
 /// A fact calls the builder through <see cref="IExpressionLanguageBuilder"/> for everything that the interface has.
-/// What it lacks, each language gives as it is in its own builder: its libraries, and its own methods with the names
-/// of the interface, which return the types of the language.
+/// What it lacks, each language gives as it is in its own builder: its libraries.
 /// </para>
 /// </remarks>
 public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
@@ -178,7 +177,6 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         TLanguage baseLanguage = Create(Twice);
 
         Assert.Same(baseLanguage, StartFrom(baseLanguage).Build());
-        Assert.Same(baseLanguage, BuildWithOwnMethod(StartFrom(baseLanguage)));
         Assert.Same(baseLanguage, Build(baseLanguage, NoCode));
         Assert.Equal("42", Evaluate(baseLanguage, "twice(21)"));
     }
@@ -193,7 +191,6 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         IExpressionLanguage language = builder.Build();
 
         Assert.Same(language, builder.Build());
-        Assert.Same(language, BuildWithOwnMethod(builder));
         Assert.Equal("168", Evaluate(language, "shop.twice(twice(answer()))"));
     }
 
@@ -305,23 +302,6 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         ExpectRefused(SharedFacts.FunctionKind, "broken", () => builder.Build());
     }
 
-    [Fact]
-    public void Build_OwnMethods_GiveWhatThoseOfTheInterfaceGive()
-    {
-        const string expression = "twice(answer())";
-
-        IExpressionLanguage throughInterface = Start()
-            .AddFunctions("answer", Texts.Answer)
-            .AddFunctions(Twice.Functions)
-            .Build();
-        TLanguage withOwnMethods = BuildWithOwnMethod(
-            AddFunctionsWithOwnMethod(AddFunctionsWithOwnMethod(Start(), "answer", Texts.Answer), Twice.Functions));
-
-        Assert.IsType<TLanguage>(throughInterface);
-        Assert.Equal("84", Evaluate(throughInterface, expression));
-        Assert.Equal("84", Evaluate(withOwnMethods, expression));
-    }
-
     // What an app writes once for the builder of every language. The builder's own members still follow it.
     [Fact]
     public void AddFunctions_InAnExtensionMethodForEveryBuilder_KeepsTheTypeOfTheBuilder()
@@ -330,7 +310,7 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
 
         TBuilder returned = builder
             .AddAnswer(Texts);
-        TLanguage language = BuildWithOwnMethod(AddLibraries(returned, "shop", ShopLibrary));
+        TLanguage language = BuildLanguage(AddLibraries(returned, "shop", ShopLibrary));
 
         Assert.Same(builder, returned);
         Assert.Equal("84", Evaluate(language, "shop.twice(answer())"));
@@ -736,23 +716,6 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     /// Calls the builder's own <c>AddLibraries</c> with a dictionary.
     /// </summary>
     protected abstract TBuilder AddLibraries(TBuilder builder, IReadOnlyDictionary<string, TLibrary> libraries);
-
-    /// <summary>
-    /// Calls the builder's own <c>AddFunctions</c> with a name and a text, not that of the interface.
-    /// </summary>
-    protected abstract TBuilder AddFunctionsWithOwnMethod(TBuilder builder, string name, string text);
-
-    /// <summary>
-    /// Calls the builder's own <c>AddFunctions</c> with a dictionary, not that of the interface.
-    /// </summary>
-    protected abstract TBuilder AddFunctionsWithOwnMethod(
-        TBuilder builder,
-        IReadOnlyDictionary<string, string> functions);
-
-    /// <summary>
-    /// Calls the builder's own <c>Build</c>, not that of the interface.
-    /// </summary>
-    protected abstract TLanguage BuildWithOwnMethod(TBuilder builder);
 
     /// <summary>
     /// Creates something that an <c>Add</c> method takes for a parameter of the type, and <c>Build</c> can use or

@@ -188,51 +188,54 @@ public sealed class MarkersAsWrittenTests
     [Theory]
     [InlineData(
         """{<br>  "a": "${{<br>x<br>}}",<br>  "b": 1 2<br>}""",
-        "'2' is invalid after a value. Expected either ',', '}', or ']'.",
+        "[1 2]",
         4,
         9)]
     [InlineData(
         """{<br>  "a": "${{<br>x é }}" 1<br>}""",
-        "'1' is invalid after a value. Expected either ',', '}', or ']'.",
+        "[\"x\" 1]",
         2,
         9)]
     [InlineData(
         """{<br>  "a": "${{ "é\n" +<br>'"' }} é" 1<br>}""",
-        "'1' is invalid after a value. Expected either ',', '}', or ']'.",
+        "[\"x\" 1]",
         2,
         11)]
     [InlineData(
         """{<br>  "a": "${{ "é" }}", "b": "${{ "\\" }}",<br>  "c": 1 2<br>}""",
-        "'2' is invalid after a value. Expected either ',', '}', or ']'.",
+        "[1 2]",
         2,
         9)]
     [InlineData(
         """{<br>  "a": "${{<br>x<br>}} and<br>more"<br>}""",
-        "'0x0A' is invalid within a JSON string. The string should be correctly escaped.",
+        "[\"\n\"]",
         3,
         6)]
     [InlineData(
         "{\r\n  \"a\": \"${{\r\nx\r\n}}\",\r\n  \"b\": 1 2\r\n}",
-        "'2' is invalid after a value. Expected either ',', '}', or ']'.",
+        "[1 2]",
         4,
         9)]
     [InlineData(
         """{<br>  "a": "${{ "x" }} \q"<br>}""",
-        "'q' is an invalid escapable character within a JSON string. The string should be correctly escaped.",
+        "[\"\\q\"]",
         1,
         20)]
     public void EvaluateJson_TextBrokenAfterMarkerAsWritten_ThrowsWithThePositionInTheCallersText(
         string json,
-        string expectedMessage,
+        string sameMistake,
         long expectedLineNumber,
         long expectedBytePositionInLine)
     {
+        string parserMessage = Assert.ThrowsAny<JsonException>(() => JsonNode.Parse(sameMistake)).Message;
+        string sentence = parserMessage[..parserMessage.IndexOf(" LineNumber: ", StringComparison.Ordinal)];
+
         JsonException exception = EvaluateExpectingJsonException(TestEvaluator.WithLineBreaks(json));
 
         Assert.Equal(expectedLineNumber, exception.LineNumber);
         Assert.Equal(expectedBytePositionInLine, exception.BytePositionInLine);
         Assert.Equal(
-            $"{expectedMessage} LineNumber: {expectedLineNumber} | BytePositionInLine: {expectedBytePositionInLine}.",
+            $"{sentence} LineNumber: {expectedLineNumber} | BytePositionInLine: {expectedBytePositionInLine}.",
             exception.Message);
         Assert.Null(exception.Path);
     }

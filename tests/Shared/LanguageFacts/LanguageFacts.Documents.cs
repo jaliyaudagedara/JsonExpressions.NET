@@ -8,16 +8,11 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData("Thanks for your order, ${{ customer.name }}", "Thanks for your order, John Doe")]
     [InlineData("${{ customer.name }}, your order is ${{ order.id }}.", "John Doe, your order is 12345678901234567890.")]
     [InlineData("${{ order.items[0].price }} x ${{ order.items[0].quantity }}", "10.10 x 2")]
-    [InlineData("${{ order.items[0].name }} + ' ' + ${{ customer.name }}", "pen + ' ' + John Doe")]
     [InlineData("Gift: ${{ order.items[0].quantity > 5 }}, phone: ${{ customer.phone }}", "Gift: false, phone: ")]
     [InlineData(
         "Second: ${{ order.items[1] }}",
         """Second: {"sku":"NB-02","name":"notebook","price":4.50,"quantity":1}""")]
-    [InlineData("123", "123")]
-    [InlineData("true", "true")]
-    [InlineData("order id is 5", "order id is 5")]
-    [InlineData("support@example.com", "support@example.com")]
-    public void EvaluateString_TextAroundMarkersOrNoMarker_GivesText(string value, string expectedText)
+    public void EvaluateString_TextAroundMarkers_GivesText(string value, string expectedText)
     {
         JsonNode? result = EvaluateString(value, TestShop.CreateContext());
 

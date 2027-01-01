@@ -16,22 +16,7 @@ public class Money
 
     public static decimal Round(decimal value)
     {
-        return Round(value, 2);
-    }
-
-    public static decimal Round(decimal value, int decimals)
-    {
-        return Math.Round(value, decimals, MidpointRounding.AwayFromZero);
-    }
-
-    public static int Count(IEnumerable<JsonExpressionValue> items)
-    {
-        return items.Count();
-    }
-
-    public static decimal Total(IEnumerable<LineItem> items)
-    {
-        return items.Sum(item => item.Price * item.Quantity);
+        return Math.Round(value, 2, MidpointRounding.AwayFromZero);
     }
 
     public static LineItem CreateItem(string name, decimal price, int quantity)
@@ -43,11 +28,5 @@ public class Money
     public static IPAddress ParseAddress(string text)
     {
         return IPAddress.Parse(text);
-    }
-
-    // An expression reads a nested class as money.Tax.
-    public static class Tax
-    {
-        public const decimal Rate = 0.15m;
     }
 }

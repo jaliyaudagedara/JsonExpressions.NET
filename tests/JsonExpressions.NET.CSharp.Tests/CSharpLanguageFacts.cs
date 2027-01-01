@@ -10,8 +10,6 @@ public sealed class CSharpLanguageFacts : LanguageFacts<Type>
 
     protected override Type ShopLibrary => typeof(ShopLibrary);
 
-    protected override Type BrokenLibrary => typeof(List<>);
-
     [Theory]
     [MemberData(nameof(CSharpSnippets.All), MemberType = typeof(CSharpSnippets))]
     public void FindExpressionEnd_Snippet_FindsTheEndAfterIt(string code)
