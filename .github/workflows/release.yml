@@ -26,6 +26,15 @@ jobs:
             exit 1
           fi
 
+      # A version on nuget.org can't be replaced, and its package has the README in it.
+      - name: Check a final version has no install commands for a beta
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          if grep -rn -e --prerelease README.md docs; then
+            echo "::error::Remove --prerelease before the final version."
+            exit 1
+          fi
+
   ci:
     needs: check-tag
     uses: ./.github/workflows/ci.yml

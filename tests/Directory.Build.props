@@ -6,6 +6,8 @@
     <OutputType>Exe</OutputType>
     <AnalysisLevel>10.0-recommended</AnalysisLevel>
     <IsPackable>false</IsPackable>
+    <!-- For a computer without .NET 10. -->
+    <RollForward>Major</RollForward>
     <!-- Tests need no XML docs (CS1591), and test names use Method_State_ExpectedResult (CA1707).
          The documentation file stays on because IDE0005 needs it to run on build. -->
     <NoWarn>$(NoWarn);CS1591;CA1707</NoWarn>
