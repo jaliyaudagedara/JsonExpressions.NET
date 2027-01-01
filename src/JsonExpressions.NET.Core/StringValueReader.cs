@@ -60,7 +60,7 @@ internal sealed class StringValueReader
         string json = $"\"{stringsAsWritten.Read(stringIndex)}\"";
         JsonRewrite jsonRewrite = new(json);
 
-        if (MarkerRewriter.Rewrite(json, _language, jsonRewrite) >= 0)
+        if (MarkerRewriter.Rewrite(json, _language, jsonRewrite, countsQuotesAfterMiss: false) >= 0)
         {
             return null;
         }

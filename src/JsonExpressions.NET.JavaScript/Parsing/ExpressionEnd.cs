@@ -14,6 +14,8 @@ internal static class ExpressionEnd
 
     private const string CloseBrace = "}";
 
+    private const string LineBreaks = "\n\r\u2028\u2029";
+
     // A regular expression is only skipped here: the engine checks it when the expression runs.
     private static readonly TokenizerOptions _tokenizerOptions = new()
     {
@@ -25,13 +27,21 @@ internal static class ExpressionEnd
     {
         Tokenizer tokenizer = new(code, 0, code.Length, SourceType.Script, sourceFile: null, _tokenizerOptions);
         int depth = 0;
-        int slashAfterRegex = -1;
+        int otherRegexEnd = -1;
+        int regexEnd = -1;
 
         try
         {
             while (true)
             {
                 Token token = tokenizer.GetToken();
+
+                if (regexEnd >= 0 && IsCutRegex(code, regexEnd, token))
+                {
+                    return -1;
+                }
+
+                regexEnd = token.Kind == TokenKind.RegExpLiteral ? token.End : -1;
 
                 switch (token.Kind)
                 {
@@ -41,14 +51,14 @@ internal static class ExpressionEnd
                     // JSON reads \b as a backspace, which nobody types there: the code is then read as it is written.
                     case TokenKind.RegExpLiteral when code.AsSpan(token.Start..token.End).Contains('\b'):
                         return -1;
-                    case TokenKind.RegExpLiteral when slashAfterRegex < 0:
-                        slashAfterRegex = FindSlashOnSameLine(code, token.End);
+                    case TokenKind.RegExpLiteral when otherRegexEnd < 0:
+                        otherRegexEnd = FindOtherRegexEnd(code, token);
                         break;
                     case TokenKind.Punctuator when token.Value is OpenBrace or OpenTemplateBrace:
                         depth++;
                         break;
                     case TokenKind.Punctuator when token.Value is CloseBrace && depth == 0:
-                        return IsEnd(code, token, slashAfterRegex) ? token.Start : -1;
+                        return IsEnd(code, token, otherRegexEnd) ? token.Start : -1;
                     case TokenKind.Punctuator when token.Value is CloseBrace:
                         depth--;
                         break;
@@ -61,18 +71,35 @@ internal static class ExpressionEnd
         }
     }
 
-    private static bool IsEnd(string code, Token closeBrace, int slashAfterRegex)
+    // JSON reads \/ as /, so /<\/i>/ becomes /</i>/. On the same line, hardly anything but these follows a regular
+    // expression that is complete.
+    private static bool IsCutRegex(string code, int regexEnd, Token next)
+    {
+        return code.AsSpan(0, code.LastIndexOf('/', regexEnd - 1)).EndsWith('<')
+            && !code.AsSpan(regexEnd..next.Start).ContainsAny(LineBreaks)
+            && next.Kind != TokenKind.EOF
+            && next.Value is not ("." or ")" or "," or ";" or ":" or "]" or "||" or CloseBrace);
+    }
+
+    private static bool IsEnd(string code, Token closeBrace, int otherRegexEnd)
     {
         return code.AsSpan(closeBrace.End).StartsWith('}')
-            && (slashAfterRegex < 0
-                || slashAfterRegex > closeBrace.Start
+            && (otherRegexEnd < 0
+                || otherRegexEnd > closeBrace.Start
                 || IsJavaScript(code[..closeBrace.Start]));
     }
 
-    private static int FindSlashOnSameLine(string code, int start)
+    // Where the regular expression also can end: at a slash that is escaped in it, or at the next one on its line.
+    private static int FindOtherRegexEnd(string code, Token regex)
     {
+        if (code.AsSpan(regex.Start..regex.End).Contains("\\/", StringComparison.Ordinal))
+        {
+            return regex.Start;
+        }
+
+        int start = regex.End;
         ReadOnlySpan<char> rest = code.AsSpan(start);
-        int index = rest.IndexOfAny("/\n\r\u2028\u2029");
+        int index = rest.IndexOfAny("/" + LineBreaks);
 
         return index >= 0 && rest[index] == '/' ? start + index : -1;
     }
