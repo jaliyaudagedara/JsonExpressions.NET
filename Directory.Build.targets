@@ -9,13 +9,17 @@
     </PropertyGroup>
   </Target>
 
-  <!-- A language package is built against one exact Core version, and a newer Core can change
-       IExpressionLanguage, so pack writes a project reference as an exact [x.y.z] dependency instead of the
-       default >= x.y.z. This hooks NuGet's internal _GetProjectReferenceVersions target, which a NuGet update
-       could change, so CI checks the packed nuspec. -->
-  <Target Name="PinProjectReferenceVersions" AfterTargets="_GetProjectReferenceVersions">
+  <!-- A patch never changes the API of Core, so a language package accepts later patches of it: [0.3.1, 0.4.0).
+       A prerelease accepts only its own Core. -->
+  <Target Name="LimitProjectReferenceVersions" AfterTargets="_GetProjectReferenceVersions" DependsOnTargets="MinVer">
+    <PropertyGroup>
+      <_CoreVersionEnd>]</_CoreVersionEnd>
+      <_CoreVersionEnd Condition="'$(MinVerPreRelease)' == '' and '$(MinVerMinor)' != ''">, $(MinVerMajor).$([MSBuild]::Add($(MinVerMinor), 1)).0)</_CoreVersionEnd>
+    </PropertyGroup>
     <ItemGroup>
-      <_ProjectReferencesWithVersions Update="@(_ProjectReferencesWithVersions)" ProjectVersion="[%(ProjectVersion)]" />
+      <_ProjectReferencesWithVersions
+        Update="@(_ProjectReferencesWithVersions)"
+        ProjectVersion="[%(ProjectVersion)$(_CoreVersionEnd)" />
     </ItemGroup>
   </Target>
 
