@@ -83,7 +83,7 @@ public sealed class ExpressionCacheTests
         using ManualResetEventSlim creating = new();
         using ManualResetEventSlim fail = new();
         Task<string> first = Workers.StartThread(() => cache.GetOrAdd("key", FailLater, TestToken));
-        creating.Wait(TestToken);
+        Assert.True(creating.Wait(_timeout, TestToken));
         Task<string> second = Workers.StartThread(() => cache.GetOrAdd("key", _ => "second", TestToken));
 
         await Task.Delay(100, TestToken);
@@ -110,7 +110,7 @@ public sealed class ExpressionCacheTests
         using ManualResetEventSlim finish = new();
         using CancellationTokenSource cancellationTokenSource = new();
         Task<string> creator = Workers.StartThread(() => cache.GetOrAdd("key", CreateLater, TestToken));
-        creating.Wait(TestToken);
+        Assert.True(creating.Wait(_timeout, TestToken));
         Task<string> waiter = Workers.StartThread(() => cache.GetOrAdd(
             "key",
             _ => "waiter",
@@ -143,7 +143,7 @@ public sealed class ExpressionCacheTests
         using ManualResetEventSlim finish = new();
         Thread? waiterThread = null;
         Task<string> creator = Workers.StartThread(() => cache.GetOrAdd("key", CreateLater, TestToken));
-        creating.Wait(TestToken);
+        Assert.True(creating.Wait(_timeout, TestToken));
         Task<string> waiter = Workers.StartThread(WaitForValue);
         Assert.True(SpinWait.SpinUntil(
             () => Volatile.Read(ref waiterThread)?.ThreadState.HasFlag(ThreadState.WaitSleepJoin) == true,
