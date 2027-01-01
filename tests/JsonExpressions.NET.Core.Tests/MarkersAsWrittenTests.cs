@@ -177,6 +177,22 @@ public sealed class MarkersAsWrittenTests
         Assert.Equal(["${{ a }}", "n\\", "${{ \""], result!.AsObject().Select(property => property.Key));
     }
 
+    [Fact]
+    public void EvaluateJson_ListItemAfterAnObject_IsReadForMarkers()
+    {
+        string json =
+            """
+            [
+                {
+                    "a": 1
+                },
+                "${{ "b" }}"
+            ]
+            """;
+
+        Assert.Equal(["\"b\""], EvaluateAndGetExpressions(json));
+    }
+
     [Theory]
     [InlineData("""{<br>  "a": "x<br>y"<br>}""")]
     [InlineData("""{<br>  "a": "${{ x }} and<br>"<br>}""")]
