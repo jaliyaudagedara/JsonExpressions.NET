@@ -180,11 +180,11 @@ internal sealed class ResultSerializer
             : 1;
     }
 
-    // The escapes Jint's serializer writes.
-    private static long QuotedLength(string text)
+    // The escapes Jint's serializer writes. Counts no further than the limit.
+    private long QuotedLength(string text)
     {
         long length = QuotesLength + text.Length;
-        for (int index = 0; index < text.Length; index++)
+        for (int index = 0; index < text.Length && length <= _maxLength; index++)
         {
             char character = text[index];
 
