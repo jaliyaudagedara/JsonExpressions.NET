@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.CSharp.Tests;
@@ -58,5 +59,36 @@ public sealed class ThreadSafetyTests
                 evaluator.EvaluateNode(document, sharedContext, cancellationToken)!.ToJsonString()));
 
         Assert.Equal(1, language.CompileCount);
+    }
+
+    [Fact]
+    public async Task EvaluateJson_SameExpressionWithOtherVariablesAtTheSameTime_ReadsItsOwn()
+    {
+        using Barrier bothRequests = new(2);
+        CSharpExpressionLanguage language = new TestCode()
+            .WithFunctions("waitForOther", () => bothRequests.SignalAndWait(TimeSpan.FromSeconds(30)))
+            .BuildLanguage();
+        JsonExpressionEvaluator evaluator = new(language);
+
+        string?[] results = await Task.WhenAll(
+            Workers.StartThread(() => EvaluateName("John Doe")),
+            Workers.StartThread(() => EvaluateName("Jane Doe")));
+
+        Assert.Equal(["""{"name":"John Doe"}""", """{"name":"Jane Doe"}"""], results);
+
+        string? EvaluateName(string name)
+        {
+            JsonNode? result = evaluator.EvaluateJson(
+                """
+                {
+                    "name": "${{ waitForOther() ? name : null }}"
+                }
+                """,
+                new ExpressionContext()
+                    .WithString("name", name),
+                TestContext.Current.CancellationToken);
+
+            return result?.ToJsonString();
+        }
     }
 }
