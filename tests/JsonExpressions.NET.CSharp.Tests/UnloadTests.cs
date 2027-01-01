@@ -145,7 +145,7 @@ public sealed class UnloadTests
         CSharpExpressionLanguage language = testCode.BuildLanguage();
         List<WeakReference> contexts = [TrackContext(Compile(language, expression))];
         Task<string?> evaluation = Workers.StartThread(() => Evaluate(language, expression));
-        running.Wait(TestContext.Current.CancellationToken);
+        Assert.True(running.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
         FillCache(language);
         int loadedWhileRunning = GarbageCollection.CountAlive(contexts);
