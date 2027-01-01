@@ -69,13 +69,13 @@ internal static class StringValueParser
             }
 
             int expressionStart = markerStart + MarkerStart.Length;
-            int markerEnd = countsQuotes ? -1 : ExpressionEnd.Find(language, value, expressionStart);
+            int markerEnd = countsQuotes ? -1 : MarkerEndFinder.Find(language, value, expressionStart);
 
             if (markerEnd < 0 && countsQuotesAfterMiss)
             {
                 // Asking the language again for each later marker could cost the length of the value each time.
                 countsQuotes = true;
-                int end = ExpressionEnd.FindDefault(value.AsSpan(expressionStart));
+                int end = MarkerEndFinder.FindDefault(value.AsSpan(expressionStart));
                 markerEnd = end < 0 ? -1 : expressionStart + end;
             }
 

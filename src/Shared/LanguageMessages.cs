@@ -13,6 +13,11 @@ internal static class LanguageMessages
 
     public const string LibraryIsNull = "The library is null.";
 
+    /// <summary>
+    /// What is wrong with a function as the result or inside it, to say after "The result is" or "The result holds".
+    /// </summary>
+    public const string FunctionProblem = "a function, which cannot be written as JSON. Add () to call it.";
+
     public static string NameNotValid(string name)
     {
         return $"'{name}' is not a valid name. Use an ASCII letter or '_', followed by ASCII letters, digits or "

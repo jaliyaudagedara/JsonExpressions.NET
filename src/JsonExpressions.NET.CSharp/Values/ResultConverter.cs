@@ -20,7 +20,7 @@ internal sealed class ResultConverter : JsonConverter<object>
         return typeToConvert == typeof(object)
             || typeToConvert == typeof(JsonExpressionValue)
             || typeToConvert.IsAssignableTo(typeof(JsonNode))
-            || ResultWriter.IsTupleOrTask(typeToConvert);
+            || ResultTypes.IsTupleOrTask(typeToConvert);
     }
 
     public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

@@ -23,7 +23,7 @@ public interface IExpressionLanguage
     /// <returns>The index of the <c>}}</c>, or -1 if there is none or the code can't be read. Do not throw.</returns>
     int FindExpressionEnd(string code)
     {
-        return ExpressionEnd.FindDefault(code);
+        return MarkerEndFinder.FindDefault(code);
     }
 
     /// <summary>

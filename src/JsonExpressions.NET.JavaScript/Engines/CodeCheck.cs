@@ -77,16 +77,6 @@ internal sealed class CodeCheck
         {
             builderNames.Add(LanguageMessages.FunctionKind, name);
 
-            // A dictionary can give a null text.
-            if (string.IsNullOrWhiteSpace(text))
-            {
-                throw BuilderErrors.CreateRefusedException(
-                    JavaScriptExpressionLanguage.LanguageName,
-                    LanguageMessages.FunctionKind,
-                    name,
-                    LanguageMessages.FunctionHasNoText);
-            }
-
             Prepared<Script> script = Run(
                 codeBinder,
                 LanguageMessages.FunctionKind,
@@ -111,20 +101,16 @@ internal sealed class CodeCheck
         {
             builderNames.Add(LanguageMessages.LibraryKind, name);
 
-            // A dictionary can give a null library.
-            if (library is null)
-            {
-                throw BuilderErrors.CreateRefusedException(
-                    JavaScriptExpressionLanguage.LanguageName,
-                    LanguageMessages.LibraryKind,
-                    name,
-                    LanguageMessages.LibraryIsNull);
-            }
-
-            newLibraries.Add(new(name, Run(codeBinder, LanguageMessages.LibraryKind, name, library.Parse)));
+            newLibraries.Add(new(name, Run(codeBinder, LanguageMessages.LibraryKind, name, () => Parse(library))));
         }
 
         return newLibraries;
+    }
+
+    // A dictionary can give a null library.
+    private static Prepared<Script> Parse(JavaScriptLibrary? library)
+    {
+        return library is null ? throw new ArgumentException(LanguageMessages.LibraryIsNull) : library.Parse();
     }
 
     private static void RunLibraries(CodeBinder codeBinder, IReadOnlyList<LibraryLoader> loaders)

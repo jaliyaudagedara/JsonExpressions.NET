@@ -1,6 +1,5 @@
 using System.Collections.Frozen;
 using JsonExpressions.NET.CSharp.Compiling;
-using JsonExpressions.NET.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -50,9 +49,10 @@ internal static class ReturnTypeFinder
     }
 
     /// <summary>
-    /// Finds the return type of a function, or the error that prevents it. The functions that it calls have theirs.
+    /// Finds the return type of a function. The functions that it calls have theirs.
     /// </summary>
-    public static (TypeSyntax? ReturnType, CompileError? Error) Find(
+    /// <exception cref="InvalidOperationException">The function does not compile, or its type has no name.</exception>
+    public static TypeSyntax Find(
         CSharpCompilation compilation,
         FunctionLambda lambda)
     {
@@ -62,12 +62,12 @@ internal static class ReturnTypeFinder
 
         if (compileError is not null)
         {
-            return (null, compileError);
+            throw FunctionErrors.CreateRefusedException(lambda.Name, compileError);
         }
 
         if (lambda.Syntax.ReturnType is not null)
         {
-            return (lambda.Syntax.ReturnType, null);
+            return lambda.Syntax.ReturnType;
         }
 
         ITypeSymbol type = ((IMethodSymbol)semanticModel.GetSymbolInfo(lambda.Syntax).Symbol!).ReturnType;
@@ -75,16 +75,22 @@ internal static class ReturnTypeFinder
         if (type.SpecialType == SpecialType.System_Void)
         {
             // ParseTypeName does not read it.
-            return (SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.VoidKeyword)), null);
+            return SyntaxFactory.PredefinedType(SyntaxFactory.Token(SyntaxKind.VoidKeyword));
         }
 
-        return HasNoName(type)
-            ? (null, CompileError.At(
-                lambda.Syntax,
-                "The function returns a type without a name, such as an anonymous type, which only the function itself "
-                + $"can use. Write object before the parameters, as in object ({nameof(JsonExpressionValue)} order) => "
-                + "new { order.id }. If the expression reads the properties, return a tuple or a class instead."))
-            : (SyntaxFactory.ParseTypeName(TypeNames.Write(type)), null);
+        if (HasNoName(type))
+        {
+            throw FunctionErrors.CreateRefusedException(
+                lambda.Name,
+                CompileError.At(
+                    lambda.Syntax,
+                    "The function returns a type without a name, such as an anonymous type, which only the function "
+                    + "itself can use. Write object before the parameters, as in object "
+                    + $"({nameof(JsonExpressionValue)} order) => new {{ order.id }}. If the expression reads the "
+                    + "properties, return a tuple or a class instead."));
+        }
+
+        return SyntaxFactory.ParseTypeName(TypeNames.Write(type));
     }
 
     private static List<string> FindCalls(
@@ -130,11 +136,7 @@ internal static class ReturnTypeFinder
             "C# cannot find the return type of functions that call themselves or each other: "
             + $"{string.Join(", ", cycle)}. Write the type before the parameters, such as int (int n) => n.");
 
-        return BuilderErrors.CreateRefusedException(
-            CSharpExpressionLanguage.LanguageName,
-            LanguageMessages.FunctionKind,
-            cycle[0],
-            compileError.ToException());
+        return FunctionErrors.CreateRefusedException(cycle[0], compileError);
     }
 
     private static bool HasNoName(ITypeSymbol? type)

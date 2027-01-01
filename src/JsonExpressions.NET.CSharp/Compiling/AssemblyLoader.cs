@@ -56,13 +56,20 @@ internal static class AssemblyLoader
     }
 
     // It must never hold its own assembly, which would then stay loaded for ever.
-    private sealed class ExpressionLoadContext(IReadOnlyList<Assembly> functions)
-        : AssemblyLoadContext(name: null, isCollectible: true)
+    private sealed class ExpressionLoadContext : AssemblyLoadContext
     {
-        // The others come from the context of this package. Null would mean the default one, which a plugin is not in.
+        private readonly IReadOnlyList<Assembly> _functions;
+
+        public ExpressionLoadContext(IReadOnlyList<Assembly> functions)
+            : base(name: null, isCollectible: true)
+        {
+            _functions = functions;
+        }
+
+        // The others come from the context of this package, which is not always the default one.
         protected override Assembly? Load(AssemblyName assemblyName)
         {
-            return functions.FirstOrDefault(assembly => assembly.FullName == assemblyName.FullName)
+            return _functions.FirstOrDefault(assembly => assembly.FullName == assemblyName.FullName)
                 ?? GetLoadContext(typeof(AssemblyLoader).Assembly)!.LoadFromAssemblyName(assemblyName);
         }
     }

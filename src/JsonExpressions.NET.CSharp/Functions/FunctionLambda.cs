@@ -21,7 +21,8 @@ internal sealed record FunctionLambda(
     /// <summary>
     /// Reads a function. Call it on <see cref="CompileThread"/>.
     /// </summary>
-    public static (FunctionLambda? Lambda, CompileError? Error) Create(
+    /// <exception cref="InvalidOperationException">The text is not a lambda with typed parameters.</exception>
+    public static FunctionLambda Create(
         string name,
         ParsedExpression parsedExpression,
         string className,
@@ -44,18 +45,25 @@ internal sealed record FunctionLambda(
         {
             string parameter = untyped.Identifier.Text;
 
-            return (null, CompileError.At(
-                untyped,
-                $"The parameter '{parameter}' needs a type, such as "
-                + $"({nameof(JsonExpressionValue)} {parameter}) => {parameter}."));
+            throw FunctionErrors.CreateRefusedException(
+                name,
+                CompileError.At(
+                    untyped,
+                    $"The parameter '{parameter}' needs a type, such as "
+                    + $"({nameof(JsonExpressionValue)} {parameter}) => {parameter}."));
         }
 
-        return lambda is null
-            ? (null, CompileError.At(
-                text,
-                "The text is not a C# lambda with its parameters in parentheses, such as (decimal value) => value * "
-                + "2."))
-            : (new FunctionLambda(name, parsedExpression.Identifiers, lambda), null);
+        if (lambda is null)
+        {
+            throw FunctionErrors.CreateRefusedException(
+                name,
+                CompileError.At(
+                    text,
+                    "The text is not a C# lambda with its parameters in parentheses, such as (decimal value) => "
+                    + "value * 2."));
+        }
+
+        return new FunctionLambda(name, parsedExpression.Identifiers, lambda);
     }
 
     /// <summary>

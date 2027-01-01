@@ -6,6 +6,7 @@ namespace JsonExpressions.NET.CSharp;
 /// <summary>
 /// The methods of <see cref="JsonExpressionValue"/>.
 /// </summary>
+// Extensions, so that a value that is null gives an error with the name of the method.
 public static class JsonExpressionValueExtensions
 {
     /// <summary>
@@ -14,7 +15,7 @@ public static class JsonExpressionValueExtensions
     /// <exception cref="InvalidOperationException">The value is null or missing, or is not an object.</exception>
     public static IEnumerable<KeyValuePair<string, JsonExpressionValue?>> Properties(this JsonExpressionValue? value)
     {
-        return JsonExpressionValue.RequireBeforeCall(value, nameof(Properties)).GetProperties();
+        return JsonExpressionValue.RequireBeforeCall(value, nameof(Properties)).ReadProperties();
     }
 
     /// <summary>

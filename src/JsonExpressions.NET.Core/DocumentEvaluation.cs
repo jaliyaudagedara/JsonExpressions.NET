@@ -15,8 +15,7 @@ internal sealed class DocumentEvaluation
 
     private readonly EvaluationDeadline _evaluationDeadline;
 
-    // Only there when the caller gave the document as valid JSON text.
-    private readonly StringsAsWritten? _stringsAsWritten;
+    private readonly StringValueReader _stringValueReader;
 
     private readonly ExpressionContext _expressionContext;
 
@@ -26,18 +25,16 @@ internal sealed class DocumentEvaluation
 
     private long _outputLength;
 
-    private int _stringCount;
-
     public DocumentEvaluation(
         IExpressionLanguage language,
         EvaluationDeadline evaluationDeadline,
-        StringsAsWritten? stringsAsWritten,
+        StringValueReader stringValueReader,
         ExpressionContext expressionContext,
         int maxOutputLength)
     {
         _language = language;
         _evaluationDeadline = evaluationDeadline;
-        _stringsAsWritten = stringsAsWritten;
+        _stringValueReader = stringValueReader;
         _expressionContext = expressionContext;
         _maxOutputLength = maxOutputLength;
     }
@@ -94,14 +91,12 @@ internal sealed class DocumentEvaluation
 
     private JsonNode? EvaluateString(JsonValue jsonValue, string value)
     {
-        int stringIndex = _stringCount++;
+        IReadOnlyList<StringValueSegment>? segments = ReadSegments(value);
 
-        if (!JsonExpressionEvaluator.ContainsExpression(value))
+        if (segments is null)
         {
             return jsonValue.DeepClone();
         }
-
-        IReadOnlyList<StringValueSegment> segments = Parse(value, stringIndex);
 
         if (segments is [{ IsExpression: true } wholeValue])
         {
@@ -119,32 +114,19 @@ internal sealed class DocumentEvaluation
 
     private T EvaluateExpression<T>(string expression, Func<JsonNode?, (T Value, int Length)> convert)
     {
-        ThrowIfCanceledOrPastDeadline(expression);
-
         (T Value, int Length) output;
         try
         {
+            _evaluationDeadline.ThrowIfPassed();
             output = convert(_language.Evaluate(expression, _expressionContext, _evaluationDeadline.Token));
+
+            // A language can ignore the token, and an evaluation must not succeed after its time is over.
+            _evaluationDeadline.ThrowIfPassed();
         }
         catch (Exception exception)
         {
-            bool isPassed = _evaluationDeadline.IsPassed;
-
-            if (_evaluationDeadline.CallerToken.IsCancellationRequested)
-            {
-                // With the token of the caller: the language has another one, whose source is disposed once the
-                // evaluation ends.
-                throw new OperationCanceledException(
-                    "The expression was cancelled.",
-                    exception,
-                    _evaluationDeadline.CallerToken);
-            }
-
-            throw isPassed ? CreateTimeoutException(expression) : CreateLanguageException(expression, exception);
+            throw CreateFailure(expression, exception);
         }
-
-        // A language can ignore the token, and an evaluation must not succeed after its time is over.
-        ThrowIfCanceledOrPastDeadline(expression);
 
         _outputLength += output.Length;
 
@@ -156,15 +138,22 @@ internal sealed class DocumentEvaluation
         return output.Value;
     }
 
-    private void ThrowIfCanceledOrPastDeadline(string expression)
+    // A cancellation and a timeout come before what the language threw, because it can have thrown that for them.
+    private Exception CreateFailure(string expression, Exception exception)
     {
         bool isPassed = _evaluationDeadline.IsPassed;
-        _evaluationDeadline.CallerToken.ThrowIfCancellationRequested();
 
-        if (isPassed)
+        if (_evaluationDeadline.CallerToken.IsCancellationRequested)
         {
-            throw CreateTimeoutException(expression);
+            // With the token of the caller: the language has another one, whose source is disposed once the evaluation
+            // ends.
+            return new OperationCanceledException(
+                "The expression was cancelled.",
+                exception,
+                _evaluationDeadline.CallerToken);
         }
+
+        return isPassed ? CreateTimeoutException(expression) : CreateLanguageException(expression, exception);
     }
 
     private JsonExpressionException CreateLanguageException(string expression, Exception exception)
@@ -182,14 +171,14 @@ internal sealed class DocumentEvaluation
     private JsonExpressionException CreateTimeoutException(string expression)
     {
         string path = _documentPath.ToString();
-        string message = $"The evaluation did not finish within {_evaluationDeadline.Timeout}.";
+        TimeoutException cause = _evaluationDeadline.CreateTimeoutException();
 
         return new JsonExpressionException(
-            $"{message} It stopped at the '{_language.Name}' expression at '{path}'.",
+            $"{cause.Message} It stopped at the '{_language.Name}' expression at '{path}'.",
             path,
             expression,
             _language.Name,
-            new TimeoutException(message));
+            cause);
     }
 
     private JsonExpressionException CreateOutputTooLongException(string expression)
@@ -217,15 +206,12 @@ internal sealed class DocumentEvaluation
             innerException);
     }
 
-    private IReadOnlyList<StringValueSegment> Parse(string value, int stringIndex)
+    // Gives null for a value without a marker.
+    private IReadOnlyList<StringValueSegment>? ReadSegments(string value)
     {
         try
         {
-            IReadOnlyList<StringValueSegment>? segments = _stringsAsWritten is null
-                ? null
-                : ParseJsonString(_stringsAsWritten, value, stringIndex);
-
-            return segments ?? StringValueParser.Parse(value, _language);
+            return _stringValueReader.Read(value);
         }
         catch (InvalidMarkerException exception)
         {
@@ -242,36 +228,6 @@ internal sealed class DocumentEvaluation
         {
             throw CreateLanguageException(value, exception);
         }
-    }
-
-    private IReadOnlyList<StringValueSegment>? ParseJsonString(
-        StringsAsWritten stringsAsWritten,
-        string value,
-        int stringIndex)
-    {
-        IReadOnlyList<StringValueSegment>? segments = stringsAsWritten.HasTypedSlashes(stringIndex, value)
-            ? null
-            : StringValueParser.ParseAsLanguageReads(value, _language);
-
-        return segments ?? ParseAsWritten(stringsAsWritten, stringIndex);
-    }
-
-    // JSON has read the backslashes of the code, for example \n as a line break, and that is not the code that was
-    // typed. So each marker is read by itself, as JSON or as it is written, if every marker then has an end.
-    private IReadOnlyList<StringValueSegment>? ParseAsWritten(StringsAsWritten stringsAsWritten, int stringIndex)
-    {
-        string json = $"\"{stringsAsWritten.Read(stringIndex)}\"";
-        JsonRewrite jsonRewrite = new(json);
-
-        if (MarkersAsWritten.Read(json, _language, jsonRewrite) >= 0)
-        {
-            return null;
-        }
-
-        // The string again, with the code written as JSON.
-        string value = JsonNode.Parse(jsonRewrite.GetText())!.GetValue<string>();
-
-        return StringValueParser.ParseAsLanguageReads(value, _language);
     }
 
     // A parsed string is decoded on its first read, so an undecodable one surfaces only here.

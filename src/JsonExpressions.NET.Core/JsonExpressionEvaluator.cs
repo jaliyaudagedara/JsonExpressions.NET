@@ -177,7 +177,7 @@ public class JsonExpressionEvaluator
         DocumentEvaluation documentEvaluation = new(
             _language,
             evaluationDeadline,
-            stringsAsWritten,
+            new StringValueReader(_language, stringsAsWritten),
             expressionContext,
             _maxOutputLength);
 
