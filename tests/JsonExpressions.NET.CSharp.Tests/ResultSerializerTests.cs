@@ -56,7 +56,7 @@ public sealed class ResultSerializerTests
         ["dictionary"] = (new Dictionary<string, object?> { ["a"] = 1, ["b"] = null }, "{\"a\":1,\"b\":null}"),
         ["Hashtable"] = (new Hashtable { [1] = "one" }, "{\"1\":\"one\"}"),
         ["ExpandoObject"] = (CreateExpando(), "{\"a\":1}"),
-        ["IReadOnlyDictionary"] = (new ReadOnlyMap(), "{\"a\":1}"),
+        ["IReadOnlyDictionary"] = (new ReadOnlyMap<int>(1), "{\"a\":1}"),
         ["keys"] = (
             new Dictionary<object, int>
             {
@@ -82,7 +82,33 @@ public sealed class ResultSerializerTests
             "{\"name\":\"pen\",\"Total\":24.70}"),
     };
 
+    private static readonly Dictionary<string, (object Value, string Expected)> _declaredItems = new()
+    {
+        ["array"] = (new INamed[] { new Derived() }, "[{\"Name\":\"n\"}]"),
+        ["list"] = (new List<Declared> { new Derived() }, "[{\"Name\":\"n\"}]"),
+        ["sequence"] = (Enumerable.Repeat<INamed>(new Derived(), 1), "[{\"Name\":\"n\"}]"),
+        ["nested list"] = (new List<IEnumerable<INamed>> { new[] { new Derived() } }, "[[{\"Name\":\"n\"}]]"),
+        ["dictionary"] = (new Dictionary<string, INamed> { ["a"] = new Derived() }, "{\"a\":{\"Name\":\"n\"}}"),
+        ["dictionary of lists"] = (
+            new Dictionary<string, IReadOnlyList<INamed>> { ["a"] = [new Derived()] },
+            "{\"a\":[{\"Name\":\"n\"}]}"),
+        ["IReadOnlyDictionary"] = (new ReadOnlyMap<INamed>(new Derived()), "{\"a\":{\"Name\":\"n\"}}"),
+        ["pair"] = (KeyValuePair.Create<string, INamed>("a", new Derived()), "{\"Key\":\"a\",\"Value\":{\"Name\":\"n\"}}"),
+        ["type discriminator"] = (
+            new List<Payment> { new CardPayment() },
+            "[{\"$type\":\"card\",\"LastDigits\":\"1234\",\"Amount\":24.70}]"),
+        ["item that is also a list"] = (new List<INamed> { new NamedList { 1 } }, "[{\"Name\":\"list\"}]"),
+        ["converter of the declared type"] = (new List<Shown> { new ShownList { 1 } }, "[\"shown\"]"),
+        ["null"] = (new List<INamed?> { null }, "[null]"),
+        ["object"] = (new List<object> { new Derived() }, "[{\"Hidden\":\"hidden\",\"Name\":\"n\"}]"),
+
+        // System.Text.Json writes {} for each of these.
+        ["interface of .NET"] = (new List<IComparable> { 1, "a", 24.70m }, "[1,\"a\",24.70]"),
+    };
+
     public static TheoryData<string> ResultNames => [.. _results.Keys];
+
+    public static TheoryData<string> DeclaredItemNames => [.. _declaredItems.Keys];
 
     [Theory]
     [MemberData(nameof(ResultNames))]
@@ -91,6 +117,41 @@ public sealed class ResultSerializerTests
         (object? value, string expected) = _results[name];
 
         Assert.Equal(expected, Serialize(value));
+    }
+
+    [Theory]
+    [MemberData(nameof(DeclaredItemNames))]
+    public void Serialize_ItemsOfDeclaredType_AreWrittenByThatType(string name)
+    {
+        (object value, string expected) = _declaredItems[name];
+
+        Assert.Equal(expected, Serialize(value));
+    }
+
+    [Theory]
+    [InlineData("new { item = create() }", "{\"item\":{\"Name\":\"n\"}}")]
+    [InlineData("new { items = createList() }", "{\"items\":[{\"Name\":\"n\"}]}")]
+    [InlineData("new { item = (object)create() }", "{\"item\":{\"Hidden\":\"hidden\",\"Name\":\"n\"}}")]
+    [InlineData("new { number = (IComparable)1 }", "{\"number\":1}")]
+    [InlineData("new { groups = pages.Group(new { x = 1 }) }", "{\"groups\":[[{\"Name\":\"n\"}]]}")]
+    public void Serialize_AnonymousTypeOfAnExpression_WritesItsPropertiesByTheirDeclaredType(
+        string expression,
+        string expected)
+    {
+        TestCode testCode = new TestCode()
+            .WithLibraries("pages", typeof(Pages))
+            .WithFunctions("create", INamed () => new Derived())
+            .WithFunctions("createList", IReadOnlyList<INamed> () => new List<Derived> { new() });
+
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode));
+    }
+
+    [Fact]
+    public void Serialize_ExceptionInListOfAppInterface_Throws()
+    {
+        Assert.Equal(
+            "The result holds an exception, which cannot be written as JSON. Throw it, or return its message.",
+            SerializeExpectingFailure(new List<INamed> { new NamedException() }));
     }
 
     [Fact]
@@ -198,6 +259,7 @@ public sealed class ResultSerializerTests
             JsonValue.Create(text),
             JsonExpressionValue.FromNode(text)!,
             new JsonArray(text),
+            new JsonArray(new JsonArray(text)),
             new byte[50_000_000],
             new Dictionary<string, int> { [text] = 1 },
         ];
@@ -413,6 +475,7 @@ public sealed class ResultSerializerTests
     [InlineData("pages.Create(new { x = 1 })", "{\"items\":[{\"x\":1}]}")]
     [InlineData("new { page = pages.Create(new { x = 1 }) }", "{\"page\":{\"items\":[{\"x\":1}]}}")]
     [InlineData("new holder { Value = pages.Create(new { x = 1 }) }", "{\"Value\":{\"items\":[{\"x\":1}]}}")]
+    [InlineData("new { page = pages.CreateList(new { x = 1 }) }", "{\"page\":{\"First\":{\"x\":1}}}")]
     [InlineData("pages.CreateLabel(1)", "\"label\"")]
     [InlineData("pages.CreateLabel(new { x = 1 })", "\"label\"")]
     [InlineData("new Dictionary<object, int> { [pages.CreateLabel(1)] = 1 }", "{\"label\":1}")]
@@ -547,6 +610,19 @@ public sealed class ResultSerializerTests
             };
         }
 
+        public static IPage<T> CreateList<T>(T item)
+        {
+            return new PageList<T>
+            {
+                item,
+            };
+        }
+
+        public static IEnumerable<IGrouping<TKey, INamed>> Group<TKey>(TKey key)
+        {
+            return new[] { new Derived() }.GroupBy(_ => key);
+        }
+
         public static Label<T> CreateLabel<T>(T value)
         {
             return new Label<T>
@@ -563,6 +639,16 @@ public sealed class ResultSerializerTests
 
         [JsonIgnore]
         public string Token => "hidden";
+    }
+
+    public interface IPage<T>
+    {
+        T First { get; }
+    }
+
+    public sealed class PageList<T> : List<T>, IPage<T>
+    {
+        public T First => this[0];
     }
 
     [JsonConverter(typeof(LabelConverter))]
@@ -619,7 +705,12 @@ public sealed class ResultSerializerTests
         }
     }
 
-    public class Declared
+    public interface INamed
+    {
+        string Name { get; }
+    }
+
+    public class Declared : INamed
     {
         public string Name { get; } = "n";
     }
@@ -627,6 +718,45 @@ public sealed class ResultSerializerTests
     public sealed class Derived : Declared
     {
         public string Hidden { get; } = "hidden";
+    }
+
+    public sealed class NamedList : List<int>, INamed
+    {
+        public string Name => "list";
+    }
+
+    public sealed class NamedException : Exception, INamed
+    {
+        public string Name => "exception";
+    }
+
+    [JsonDerivedType(typeof(CardPayment), "card")]
+    public class Payment
+    {
+        public decimal Amount { get; } = 24.70m;
+    }
+
+    public sealed class CardPayment : Payment
+    {
+        public string LastDigits { get; } = "1234";
+    }
+
+    [JsonConverter(typeof(ShownConverter))]
+    public class Shown : List<int>;
+
+    public sealed class ShownList : Shown;
+
+    public sealed class ShownConverter : JsonConverter<Shown>
+    {
+        public override Shown Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            throw new NotSupportedException();
+        }
+
+        public override void Write(Utf8JsonWriter writer, Shown value, JsonSerializerOptions options)
+        {
+            writer.WriteStringValue("shown");
+        }
     }
 
     public sealed class Mixed
@@ -680,31 +810,31 @@ public sealed class ResultSerializerTests
         public Node Self => this;
     }
 
-    private sealed class ReadOnlyMap : IReadOnlyDictionary<string, int>
+    private sealed class ReadOnlyMap<T>(T item) : IReadOnlyDictionary<string, T>
     {
         public int Count => 1;
 
         public IEnumerable<string> Keys => ["a"];
 
-        public IEnumerable<int> Values => [1];
+        public IEnumerable<T> Values => [item];
 
-        public int this[string key] => 1;
+        public T this[string key] => item;
 
         public bool ContainsKey(string key)
         {
             return key == "a";
         }
 
-        public bool TryGetValue(string key, out int value)
+        public bool TryGetValue(string key, out T value)
         {
-            value = 1;
+            value = item;
 
             return key == "a";
         }
 
-        public IEnumerator<KeyValuePair<string, int>> GetEnumerator()
+        public IEnumerator<KeyValuePair<string, T>> GetEnumerator()
         {
-            yield return KeyValuePair.Create("a", 1);
+            yield return KeyValuePair.Create("a", item);
         }
 
         IEnumerator IEnumerable.GetEnumerator()

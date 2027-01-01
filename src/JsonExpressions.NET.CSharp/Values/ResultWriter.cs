@@ -19,13 +19,17 @@ namespace JsonExpressions.NET.CSharp.Values;
 /// writes it, except for values that JSON cannot show, such as a function, which are refused.
 /// </para>
 /// <para>
+/// An item of a collection and a property of an anonymous type are written by their declared type, as System.Text.Json
+/// does, and not by their own class.
+/// </para>
+/// <para>
 /// An anonymous type of an expression is written with reflection, also in a collection or a
 /// <see cref="KeyValuePair{TKey, TValue}"/>. System.Text.Json keeps every type it has seen, and the assembly of the
 /// expression could then never be unloaded.
 /// </para>
 /// <para>
-/// Any other generic class that holds an anonymous type is given to System.Text.Json, because only that follows the
-/// attributes of the class. The assembly of the expression then stays loaded.
+/// Any other generic class or interface that holds an anonymous type is given to System.Text.Json, because only that
+/// follows its attributes. The assembly of the expression then stays loaded.
 /// </para>
 /// </remarks>
 internal sealed class ResultWriter
@@ -53,53 +57,9 @@ internal sealed class ResultWriter
         _buffer = buffer;
     }
 
-    // Each value is flushed, because the buffer checks the length and the token only then.
     public void Write(object? value)
     {
-        switch (value)
-        {
-            case null:
-                _jsonWriter.WriteNullValue();
-                break;
-            case JsonExpressionValue data:
-                Write(data.Node);
-                break;
-            case JsonObject jsonObject:
-                WriteJsonObject(jsonObject);
-                break;
-            case JsonValue jsonValue:
-                WriteJsonValue(jsonValue);
-                break;
-            case string text:
-                WriteText(text);
-                break;
-            case char character:
-                WriteText(character.ToString());
-                break;
-
-            // For .NET, an sbyte[] and an array of an enum based on byte are also a byte[].
-            case byte[] bytes when value.GetType() == typeof(byte[]):
-                _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
-                _jsonWriter.WriteBase64StringValue(bytes);
-                break;
-            case IEnumerable when HasOwnConverter(value.GetType()):
-                WriteOther(value);
-                break;
-            case IDictionary dictionary:
-                WriteDictionary(dictionary);
-                break;
-            case IEnumerable pairs when IsGenericDictionary(value.GetType()):
-                WritePairs(pairs);
-                break;
-            case IEnumerable items:
-                WriteArray(items);
-                break;
-            default:
-                WriteOther(value);
-                break;
-        }
-
-        _jsonWriter.Flush();
+        Write(value, declaredType: null);
     }
 
     /// <summary>
@@ -111,7 +71,7 @@ internal sealed class ResultWriter
         if (value is IEnumerable and not (string or JsonExpressionValue or JsonNode)
             && !HoldsTypeMadeByExpression(value.GetType()))
         {
-            WriteOther(value);
+            WriteOther(value, value.GetType());
         }
         else
         {
@@ -132,6 +92,67 @@ internal sealed class ResultWriter
         string name = GetName(key);
         CheckText(name);
         _jsonWriter.WritePropertyName(name);
+    }
+
+    // Each value is flushed, because the buffer checks the length and the token only then.
+    private void Write(object? value, Type? declaredType)
+    {
+        if (value is null)
+        {
+            _jsonWriter.WriteNullValue();
+        }
+        else
+        {
+            WriteValue(value, declaredType ?? value.GetType());
+        }
+
+        _jsonWriter.Flush();
+    }
+
+    private void WriteValue(object value, Type type)
+    {
+        switch (value)
+        {
+            case JsonExpressionValue data:
+                Write(data.Node);
+                break;
+            case JsonObject jsonObject:
+                WriteJsonObject(jsonObject);
+                break;
+            case JsonArray jsonArray:
+                WriteArray(jsonArray, itemType: null);
+                break;
+            case JsonValue jsonValue:
+                WriteJsonValue(jsonValue);
+                break;
+            case string text:
+                WriteText(text);
+                break;
+            case char character:
+                WriteText(character.ToString());
+                break;
+
+            // For .NET, an sbyte[] and an array of an enum based on byte are also a byte[].
+            case byte[] bytes when value.GetType() == typeof(byte[]):
+                _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
+                _jsonWriter.WriteBase64StringValue(bytes);
+                break;
+            case IEnumerable when HasOwnConverter(type) || !type.IsAssignableTo(typeof(IEnumerable)):
+                WriteOther(value, type);
+                break;
+            case IDictionary dictionary:
+                WriteDictionary(dictionary, FindValueType(type));
+                break;
+            case IEnumerable pairs when IsGenericDictionary(value.GetType()):
+                WritePairs(pairs, FindValueType(type));
+                break;
+            case IEnumerable items:
+                WriteArray(items, FindItemType(type));
+                break;
+            default:
+                WriteOther(value, type);
+                break;
+        }
     }
 
     private void WriteText(string text)
@@ -170,36 +191,36 @@ internal sealed class ResultWriter
         _jsonWriter.WriteStartObject();
         foreach ((string name, JsonNode? value) in jsonObject)
         {
-            WriteProperty(name, value);
+            WriteProperty(name, value, declaredType: null);
         }
 
         _jsonWriter.WriteEndObject();
     }
 
-    private void WriteArray(IEnumerable items)
+    private void WriteArray(IEnumerable items, Type? itemType)
     {
         _jsonWriter.WriteStartArray();
         foreach (object? item in items)
         {
-            Write(item);
+            Write(item, itemType);
         }
 
         _jsonWriter.WriteEndArray();
     }
 
-    private void WriteDictionary(IDictionary dictionary)
+    private void WriteDictionary(IDictionary dictionary, Type? valueType)
     {
         _jsonWriter.WriteStartObject();
         foreach (DictionaryEntry entry in dictionary)
         {
-            WriteProperty(entry.Key, entry.Value);
+            WriteProperty(entry.Key, entry.Value, valueType);
         }
 
         _jsonWriter.WriteEndObject();
     }
 
     // For a dictionary such as ExpandoObject, which has only the generic interface.
-    private void WritePairs(IEnumerable pairs)
+    private void WritePairs(IEnumerable pairs, Type? valueType)
     {
         _jsonWriter.WriteStartObject();
         foreach (object pair in pairs)
@@ -207,22 +228,22 @@ internal sealed class ResultWriter
             Type type = pair.GetType();
             WriteProperty(
                 type.GetProperty(nameof(KeyValuePair<,>.Key))!.GetValue(pair)!,
-                type.GetProperty(nameof(KeyValuePair<,>.Value))!.GetValue(pair));
+                type.GetProperty(nameof(KeyValuePair<,>.Value))!.GetValue(pair),
+                valueType);
         }
 
         _jsonWriter.WriteEndObject();
     }
 
-    private void WriteProperty(object key, object? value)
+    private void WriteProperty(object key, object? value, Type? declaredType)
     {
         WriteName(key);
-        Write(value);
+        Write(value, declaredType);
     }
 
-    private void WriteOther(object value)
+    private void WriteOther(object value, Type type)
     {
-        Type type = value.GetType();
-        ThrowIfNotJson(value, type);
+        ThrowIfNotJson(value);
 
         if (IsMadeByExpression(type) || IsGeneric(type, typeof(KeyValuePair<,>)))
         {
@@ -246,7 +267,7 @@ internal sealed class ResultWriter
 
         foreach (PropertyInfo property in type.GetProperties())
         {
-            WriteProperty(property.Name, property.GetValue(value));
+            WriteProperty(property.Name, property.GetValue(value), IgnoreTypeOfDotNet(property.PropertyType));
         }
 
         _jsonWriter.WriteEndObject();
@@ -266,14 +287,15 @@ internal sealed class ResultWriter
         return number is null || double.IsFinite(number.Value) ? null : number;
     }
 
-    private static void ThrowIfNotJson(object value, Type type)
+    private static void ThrowIfNotJson(object value)
     {
         string? problem = value switch
         {
             Delegate => FunctionProblem,
             Exception => "an exception, which cannot be written as JSON. Throw it, or return its message.",
             ITuple => "a tuple, whose names are lost in JSON. Use new { ... } instead.",
-            _ when IsTask(type) => "a task, which cannot be written as JSON. Return the task's value instead.",
+            _ when IsTask(value.GetType()) =>
+                "a task, which cannot be written as JSON. Return the task's value instead.",
             _ when FindNotFinite(value) is double number =>
                 $"{number.ToString(CultureInfo.InvariantCulture)}, which is not a number in JSON.",
             _ => null,
@@ -333,6 +355,39 @@ internal sealed class ResultWriter
         return type.GetInterfaces().Any(
             contract => IsGeneric(contract, typeof(IDictionary<,>))
                 || IsGeneric(contract, typeof(IReadOnlyDictionary<,>)));
+    }
+
+    private static Type? FindItemType(Type sequenceType)
+    {
+        return IgnoreTypeOfDotNet(FindEnumerated(sequenceType));
+    }
+
+    // A generic dictionary is a sequence of KeyValuePair<TKey, TValue>.
+    private static Type? FindValueType(Type dictionaryType)
+    {
+        Type? pairType = FindEnumerated(dictionaryType);
+
+        return pairType is not null && IsGeneric(pairType, typeof(KeyValuePair<,>))
+            ? IgnoreTypeOfDotNet(pairType.GetGenericArguments()[1])
+            : null;
+    }
+
+    private static Type? FindEnumerated(Type type)
+    {
+        Type? contract = IsGeneric(type, typeof(IEnumerable<>))
+            ? type
+            : Array.Find(type.GetInterfaces(), candidate => IsGeneric(candidate, typeof(IEnumerable<>)));
+
+        return contract?.GetGenericArguments()[0];
+    }
+
+    // System.Text.Json writes {} for a value that is declared as a type of the core library, such as IComparable or
+    // ValueType. Null means that the value is written by its own class.
+    private static Type? IgnoreTypeOfDotNet(Type? declaredType)
+    {
+        return declaredType?.Assembly == typeof(object).Assembly && !declaredType.IsAssignableTo(typeof(IEnumerable))
+            ? null
+            : declaredType;
     }
 
     private static bool IsTask(Type type)
