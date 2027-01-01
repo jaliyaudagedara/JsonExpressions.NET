@@ -106,7 +106,9 @@ public class JsonExpressionEvaluator
     {
         ArgumentNullException.ThrowIfNull(expressionContext);
 
-        return EvaluateDocument(node, stringsAsWritten: null, expressionContext, cancellationToken);
+        return EvaluateInTime(
+            evaluationDeadline => EvaluateDocument(node, stringsAsWritten: null, expressionContext, evaluationDeadline),
+            cancellationToken);
     }
 
     /// <summary>
@@ -134,11 +136,17 @@ public class JsonExpressionEvaluator
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(expressionContext);
-        cancellationToken.ThrowIfCancellationRequested();
 
-        (JsonNode? document, StringsAsWritten? stringsAsWritten) = DocumentParser.Parse(json, _language);
+        return EvaluateInTime(
+            evaluationDeadline =>
+            {
+                (JsonNode? document, StringsAsWritten? stringsAsWritten) = DocumentParser.Parse(
+                    json,
+                    new DeadlineLanguage(_language, evaluationDeadline));
 
-        return EvaluateDocument(document, stringsAsWritten, expressionContext, cancellationToken);
+                return EvaluateDocument(document, stringsAsWritten, expressionContext, evaluationDeadline);
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -165,19 +173,43 @@ public class JsonExpressionEvaluator
         return EvaluateNode(JsonValue.Create(value), expressionContext, cancellationToken);
     }
 
-    private JsonNode? EvaluateDocument(
-        JsonNode? document,
-        StringsAsWritten? stringsAsWritten,
-        ExpressionContext expressionContext,
+    private JsonNode? EvaluateInTime(
+        Func<EvaluationDeadline, JsonNode?> evaluate,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         using EvaluationDeadline evaluationDeadline = new(_evaluationTimeout, _timeProvider, cancellationToken);
+        try
+        {
+            JsonNode? result = evaluate(evaluationDeadline);
+            evaluationDeadline.ThrowIfPassed();
+
+            return result;
+        }
+        catch (TimeoutException exception) when (evaluationDeadline.IsPassed)
+        {
+            // It was not at an expression, so the path is that of the whole document.
+            throw new JsonExpressionException(
+                $"{exception.Message} It stopped while it read the JSON.",
+                path: "$",
+                expression: string.Empty,
+                _language.Name,
+                exception);
+        }
+    }
+
+    private JsonNode? EvaluateDocument(
+        JsonNode? document,
+        StringsAsWritten? stringsAsWritten,
+        ExpressionContext expressionContext,
+        EvaluationDeadline evaluationDeadline)
+    {
+        DeadlineLanguage language = new(_language, evaluationDeadline);
         DocumentEvaluation documentEvaluation = new(
-            _language,
+            language,
             evaluationDeadline,
-            new StringValueReader(_language, stringsAsWritten),
+            new StringValueReader(language, stringsAsWritten),
             expressionContext,
             _maxOutputLength);
 
