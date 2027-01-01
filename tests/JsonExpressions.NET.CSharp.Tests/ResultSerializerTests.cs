@@ -69,7 +69,7 @@ public sealed class ResultSerializerTests
                 [Level.Low] = 7,
                 [(Level)9] = 8,
             },
-            "{\"json\":1,\"1.5\":2,\"Monday\":3,\"2026-12-22T09:30:00Z\":4,\"x\":5,\"true\":6,\"lowest\":7,\"9\":8}"),
+            "{\"json\":1,\"1.5\":2,\"Monday\":3,\"2026-12-22T09:30:00Z\":4,\"x\":5,\"True\":6,\"lowest\":7,\"9\":8}"),
         ["array"] = (new object?[] { 1, "a", null }, "[1,\"a\",null]"),
         ["sequence"] = (Enumerable.Range(1, 3).Where(number => number != 2), "[1,3]"),
         ["pairs"] = (
@@ -103,9 +103,6 @@ public sealed class ResultSerializerTests
         ["converter of the declared type"] = (new List<Shown> { new ShownList { 1 } }, "[\"shown\"]"),
         ["null"] = (new List<INamed?> { null }, "[null]"),
         ["object"] = (new List<object> { new Derived() }, "[{\"Hidden\":\"hidden\",\"Name\":\"n\"}]"),
-
-        // System.Text.Json writes {} for each of these.
-        ["interface of .NET"] = (new List<IComparable> { 1, "a", 24.70m }, "[1,\"a\",24.70]"),
     };
 
     public static TheoryData<string> ResultNames => [.. _results.Keys];
@@ -134,7 +131,8 @@ public sealed class ResultSerializerTests
     [InlineData("new { item = create() }", "{\"item\":{\"Name\":\"n\"}}")]
     [InlineData("new { items = createList() }", "{\"items\":[{\"Name\":\"n\"}]}")]
     [InlineData("new { item = (object)create() }", "{\"item\":{\"Hidden\":\"hidden\",\"Name\":\"n\"}}")]
-    [InlineData("new { number = (IComparable)1 }", "{\"number\":1}")]
+    [InlineData("new { number = (IComparable)1 }", "{\"number\":{}}")]
+    [InlineData("new { number = (int?)1, none = (int?)null }", "{\"number\":1,\"none\":null}")]
     [InlineData("new { groups = pages.Group(new { x = 1 }) }", "{\"groups\":[[{\"Name\":\"n\"}]]}")]
     public void Serialize_AnonymousTypeOfAnExpression_WritesItsPropertiesByTheirDeclaredType(
         string expression,
@@ -149,68 +147,11 @@ public sealed class ResultSerializerTests
     }
 
     [Fact]
-    public void Serialize_ExceptionInListOfAppInterface_Throws()
-    {
-        Assert.Equal(
-            "The result holds an exception, which cannot be written as JSON. Throw it, or return its message.",
-            SerializeExpectingFailure(new List<INamed> { new NamedException() }));
-    }
-
-    [Fact]
     public void Serialize_Function_ThrowsAndSaysToCallIt()
     {
-        const string problem = "a function, which cannot be written as JSON. Add () to call it.";
-        Func<int> function = () => 1;
-
-        Assert.Equal($"The result is {problem}", SerializeExpectingFailure(function));
-        Assert.Equal($"The result holds {problem}", SerializeExpectingFailure(new List<object> { function }));
-    }
-
-    [Fact]
-    public void Serialize_Tuple_ThrowsAndSaysToUseNew()
-    {
-        const string expected =
-            "The result holds a tuple, whose names are lost in JSON. Use new { ... } instead.";
-
-        Assert.Equal(expected, SerializeExpectingFailure((1, 2)));
-        Assert.Equal(expected, SerializeExpectingFailure(Tuple.Create(1, 2)));
-    }
-
-    [Fact]
-    public void Serialize_TaskOrException_Throws()
-    {
-        const string taskError =
-            "The result holds a task, which cannot be written as JSON. Return the task's value instead.";
-
-        Assert.Equal(taskError, SerializeExpectingFailure(Task.CompletedTask));
-        Assert.Equal(taskError, SerializeExpectingFailure(Task.FromResult(1)));
-        Assert.Equal(taskError, SerializeExpectingFailure(ValueTask.CompletedTask));
-        Assert.Equal(taskError, SerializeExpectingFailure(new ValueTask<int>(1)));
         Assert.Equal(
-            "The result holds an exception, which cannot be written as JSON. Throw it, or return its message.",
-            SerializeExpectingFailure(new FormatException()));
-    }
-
-    [Theory]
-    [InlineData(double.NaN, "NaN")]
-    [InlineData(double.PositiveInfinity, "Infinity")]
-    [InlineData(double.NegativeInfinity, "-Infinity")]
-    [InlineData(float.NaN, "NaN")]
-    [InlineData(float.NegativeInfinity, "-Infinity")]
-    public void Serialize_NumberThatJsonCannotHold_ThrowsNamingIt(object number, string name)
-    {
-        string expected = $"The result holds {name}, which is not a number in JSON.";
-
-        Assert.Equal(expected, SerializeExpectingFailure(number));
-        Assert.Equal(expected, SerializeExpectingFailure(new[] { 1, number }));
-        Assert.Equal(
-            expected,
-            SerializeExpectingFailure(new
-            {
-                Value = number,
-            }));
-        Assert.Equal(expected, SerializeExpectingFailure(new Dictionary<string, object> { ["value"] = number }));
-        Assert.Equal(expected, SerializeExpectingFailure((Half)(float)Convert.ToDouble(number, provider: null)));
+            "The result is a function, which cannot be written as JSON. Add () to call it.",
+            SerializeExpectingFailure(() => 1));
     }
 
     // The limit counts as .NET does, where a character outside the first 65,536 is two. Only a converter of an app
@@ -320,6 +261,10 @@ public sealed class ResultSerializerTests
         Assert.Equal(
             "The result holds a BigInteger that is too long to write: the limit is about 10,000 digits.",
             SerializeExpectingFailure(BigInteger.One << 50_000_000));
+        Assert.Equal(
+            "The result holds a BigInteger that is too long to write: the limit is about 10,000 digits.",
+            SerializeExpectingFailure(
+                new Typed<Dictionary<BigInteger, int>> { Value = new() { [BigInteger.One << 50_000_000] = 1 } }));
     }
 
     [Fact]
@@ -351,58 +296,23 @@ public sealed class ResultSerializerTests
     }
 
     [Fact]
-    public void Serialize_ObjectPropertyOfAppClass_FollowsTheSameRules()
+    public void Serialize_KeysThatAreDataInsideAppClass_AreWrittenAsText()
     {
-        Assert.Contains("a tuple", SerializeExpectingFailure(new Holder { Value = (1, 2) }), StringComparison.Ordinal);
-        Assert.Contains(
-            "a task",
-            SerializeExpectingFailure(new Holder { Value = Task.CompletedTask }),
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "an exception",
-            SerializeExpectingFailure(new Holder { Value = new FormatException() }),
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "a function",
-            SerializeExpectingFailure(new Holder { Value = () => 1 }),
-            StringComparison.Ordinal);
-    }
+        JsonNode name = JsonValue.Create("a b");
 
-    public static TheoryData<string, object> ValuesOfTypesThatJsonCannotShow => new()
-    {
-        { "tuple", new Typed<(int A, string B)> { Value = (1, "a") } },
-        { "tuple", new Typed<(int, string)?> { Value = (1, "a") } },
-        { "tuple", new Typed<Tuple<int>> { Value = Tuple.Create(1) } },
-        { "tuple", new Typed<List<(int, int)>> { Value = [(1, 2)] } },
-        { "tuple", new List<Typed<(int, int)>> { new() } },
-        { "tuple", new Typed<Dictionary<string, (int, int)>> { Value = new() { ["a"] = (1, 2) } } },
-        { "tuple", new Typed<Dictionary<(int, int), string>> { Value = new() { [(1, 2)] = "a" } } },
-        { "task", new Typed<Task> { Value = Task.CompletedTask } },
-        { "task", new Typed<Task<int>> { Value = Task.FromResult(1) } },
-        { "task", new Typed<ValueTask> { Value = ValueTask.CompletedTask } },
-        { "task", new Typed<ValueTask<int>> { Value = new ValueTask<int>(1) } },
-        { "task", new Typed<ValueTask<int>?> { Value = new ValueTask<int>(1) } },
-    };
-
-    [Theory]
-    [MemberData(nameof(ValuesOfTypesThatJsonCannotShow), DisableDiscoveryEnumeration = true)]
-    public void Serialize_TupleOrTaskInsideAppClass_Throws(string kind, object value)
-    {
-        string expected = kind == "tuple"
-            ? "The result holds a tuple, whose names are lost in JSON. Use new { ... } instead."
-            : "The result holds a task, which cannot be written as JSON. Return the task's value instead.";
-
-        Assert.Equal(expected, SerializeExpectingFailure(value));
-    }
-
-    [Fact]
-    public void Serialize_TupleOrTaskThatIsNotWritten_Works()
-    {
-        Assert.Equal("{\"Value\":null}", Serialize(new Typed<Tuple<int>>()));
-        Assert.Equal("{\"Value\":null}", Serialize(new Typed<Task>()));
-        Assert.Equal("{\"Value\":null}", Serialize(new Typed<(int, int)?>()));
-        Assert.Equal("{\"Value\":[]}", Serialize(new Typed<List<(int, int)>> { Value = [] }));
-        Assert.Equal("{\"Name\":\"n\",\"Pair\":\"1-2\"}", Serialize(new WithoutTask()));
+        Assert.Equal(
+            "{\"Value\":{\"a b\":1}}",
+            Serialize(
+                new Typed<Dictionary<JsonExpressionValue, int>>
+                {
+                    Value = new() { [JsonExpressionValue.FromNode(name)!] = 1 },
+                }));
+        Assert.Equal(
+            "{\"Value\":{\"a b\":1}}",
+            Serialize(new Typed<Dictionary<JsonNode, int>> { Value = new() { [name] = 1 } }));
+        Assert.Equal(
+            "{\"Value\":{\"1000000000000000000000000000000\":1}}",
+            Serialize(new Typed<Dictionary<BigInteger, int>> { Value = new() { [BigInteger.Pow(10, 30)] = 1 } }));
     }
 
     [Fact]
@@ -426,6 +336,91 @@ public sealed class ResultSerializerTests
         Assert.Equal(
             "{\"Value\":{\"True\":1}}",
             Serialize(new Holder { Value = new Dictionary<bool, int> { [true] = 1 } }));
+    }
+
+    public static TheoryData<string, object> ValuesThatSystemTextJsonWrites => new()
+    {
+        { "subclass with a name", new CardPayment() },
+        { "base class with names", new Payment() },
+        { "subclass with a name as an object", new List<object> { new CardPayment() } },
+        { "subclass with a name as a value", new Dictionary<string, object> { ["a"] = new CardPayment() } },
+        { "subclass with a name inside a class", new Typed<object> { Value = new CardPayment() } },
+        { "subclass with a name as its own type", new List<CardPayment> { new() } },
+        { "class with a name in an interface", new Circle() },
+        { "name of the nearest interface", new Square() },
+        { "names in two interfaces", new Label() },
+        { "names in an interface and a base class", new LabelPayment() },
+        { "struct with a name in an interface", new Money() },
+        { "nullable struct with a name in an interface", new List<Money?> { new Money(), null } },
+        { "list with a name", new NamedNumbers { 1 } },
+        { "list with a name in a list", new List<Numbers> { new NamedNumbers { 1 } } },
+        { "list with a name inside a class", new Typed<object> { Value = new NamedNumbers { 1 } } },
+        { "list with a name in an interface inside a class", new Typed<object> { Value = new ShapeList { 1 } } },
+        { "dictionary with a name", new NamedCounts { ["a"] = 1 } },
+        { "interfaces of .NET", new List<IComparable> { 1, "a", 'a', 24.70m, new DateOnly(2026, 12, 22) } },
+        { "disposable object", new Dictionary<string, IDisposable> { ["a"] = new MemoryStream() } },
+        { "nullable values", new List<char?> { 'a', null } },
+        { "text as characters", new Typed<IEnumerable<char>> { Value = "ab" } },
+        { "list of texts as characters", new List<IEnumerable<char>> { "ab" } },
+        { "list of bytes as numbers", new List<IEnumerable<byte>> { new byte[] { 1, 2 } } },
+        {
+            "dictionary as pairs",
+            new List<IEnumerable<KeyValuePair<string, int>>> { new Dictionary<string, int> { ["a"] = 1 } }
+        },
+        {
+            "dictionary as an interface",
+            new List<IReadOnlyDictionary<string, int>> { new Dictionary<string, int> { ["a"] = 1 } }
+        },
+        { "array of arrays", new[] { new[] { 1, 2 }, [3, 4] } },
+        { "bool keys", new Dictionary<bool, int> { [true] = 1 } },
+        { "date keys", new Dictionary<DateOnly, int> { [new DateOnly(2026, 12, 22)] = 1 } },
+        { "number keys", new Dictionary<decimal, int> { [1.50m] = 1 } },
+        { "tuple", (1, "a") },
+        { "tuple class", Tuple.Create(1, "a") },
+        { "tuple inside a class", new Typed<(int, string)> { Value = (1, "a") } },
+        { "task", Task.FromResult(1) },
+        { "task inside a class", new Typed<Task<int>> { Value = Task.FromResult(1) } },
+        { "exception", new FormatException("No stock") },
+    };
+
+    [Theory]
+    [MemberData(nameof(ValuesThatSystemTextJsonWrites), DisableDiscoveryEnumeration = true)]
+    public void Serialize_ValueThatSystemTextJsonWrites_GivesTheSameJson(string kind, object value)
+    {
+        Assert.NotEmpty(kind);
+        Assert.Equal(JsonSerializer.Serialize(value), Serialize(value));
+    }
+
+    public static TheoryData<string, object> ValuesThatSystemTextJsonRefuses => new()
+    {
+        { "not a number", double.NaN },
+        { "infinity in a list", new List<object> { float.PositiveInfinity } },
+        { "function in a list", new List<object> { () => 1 } },
+        { "function inside a class", new Holder { Value = () => 1 } },
+    };
+
+    [Theory]
+    [MemberData(nameof(ValuesThatSystemTextJsonRefuses), DisableDiscoveryEnumeration = true)]
+    public void Serialize_ValueThatSystemTextJsonRefuses_ThrowsTheSameException(string kind, object value)
+    {
+        Exception? expected = Record.Exception(() => JsonSerializer.Serialize(value));
+
+        Assert.NotEmpty(kind);
+        Assert.IsType(expected!.GetType(), Record.Exception(() => Serialize(value)));
+    }
+
+    [Theory]
+    [InlineData("new int[,] { { 1, 2 }, { 3, 4 } }")]
+    [InlineData("new { rows = new int[1, 1] }")]
+    public void Evaluate_ArrayWithSeveralDimensions_ThrowsAsSystemTextJsonDoes(string expression)
+    {
+        TestEvaluator.EvaluateExpectingFailure<NotSupportedException>(expression);
+    }
+
+    [Fact]
+    public void Serialize_SubclassWithoutNameInItsBaseClass_ThrowsAsSystemTextJsonDoes()
+    {
+        Assert.Throws<NotSupportedException>(() => Serialize(new CashPayment()));
     }
 
     public static TheoryData<string> Containers => [.. _containers.Keys];
@@ -678,36 +673,6 @@ public sealed class ResultSerializerTests
         }
     }
 
-    public sealed class WithoutTask
-    {
-        public string Name { get; } = "n";
-
-        [JsonIgnore]
-        public Task<int> Ignored { get; } = Task.FromResult(1);
-
-        [JsonConverter(typeof(PairConverter))]
-        public (int First, int Second) Pair { get; } = (1, 2);
-    }
-
-    public sealed class PairConverter : JsonConverter<(int First, int Second)>
-    {
-        public override (int First, int Second) Read(
-            ref Utf8JsonReader reader,
-            Type typeToConvert,
-            JsonSerializerOptions options)
-        {
-            throw new NotSupportedException();
-        }
-
-        public override void Write(
-            Utf8JsonWriter writer,
-            (int First, int Second) value,
-            JsonSerializerOptions options)
-        {
-            writer.WriteStringValue($"{value.First}-{value.Second}");
-        }
-    }
-
     public interface INamed
     {
         string Name { get; }
@@ -728,9 +693,78 @@ public sealed class ResultSerializerTests
         public string Name => "list";
     }
 
-    public sealed class NamedException : Exception, INamed
+    public sealed class CashPayment : Payment;
+
+    [JsonDerivedType(typeof(Square), "polygon")]
+    [JsonDerivedType(typeof(Label), "label")]
+    public interface IPolygon
     {
-        public string Name => "exception";
+        int Sides { get; }
+    }
+
+    [JsonDerivedType(typeof(Square), "regular")]
+    public interface IRegularPolygon : IPolygon;
+
+    public sealed class Square : IRegularPolygon
+    {
+        public int Sides { get; } = 4;
+    }
+
+    // Two interfaces that are not related. Only one of them knows the class.
+    public sealed class Label : IPolygon, IShape
+    {
+        public int Id { get; } = 2;
+
+        public int Sides { get; } = 4;
+    }
+
+    public sealed class LabelPayment : Payment, IShape
+    {
+        public int Id { get; } = 3;
+    }
+
+    [JsonDerivedType(typeof(Money), "money")]
+    public interface IMoney
+    {
+        decimal Amount { get; }
+    }
+
+    public readonly struct Money : IMoney
+    {
+        public Money()
+        {
+        }
+
+        public decimal Amount { get; } = 5;
+    }
+
+    [JsonDerivedType(typeof(NamedNumbers), "numbers")]
+    public class Numbers : List<int>;
+
+    public sealed class NamedNumbers : Numbers;
+
+    [JsonDerivedType(typeof(NamedCounts), "counts")]
+    public class Counts : Dictionary<string, int>;
+
+    public sealed class NamedCounts : Counts;
+
+    [JsonDerivedType(typeof(Circle), "circle")]
+    [JsonDerivedType(typeof(ShapeList), "list")]
+    public interface IShape
+    {
+        int Id { get; }
+    }
+
+    public sealed class ShapeList : List<int>, IShape
+    {
+        public int Id { get; } = 4;
+    }
+
+    public sealed class Circle : IShape
+    {
+        public int Id { get; } = 1;
+
+        public int Radius { get; } = 7;
     }
 
     [JsonDerivedType(typeof(CardPayment), "card")]

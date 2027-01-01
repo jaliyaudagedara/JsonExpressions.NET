@@ -201,17 +201,14 @@ public sealed class DelegateFunctionTests
             .WithFunctions("log", () => { calls++; })
             .WithFunctions("load", () => Task.FromResult(3));
         TestCode text = new TestCode()
-            .WithFunctions("log", "() => { }")
-            .WithFunctions("load", "() => System.Threading.Tasks.Task.FromResult(3)");
+            .WithFunctions("log", "() => { }");
 
         Assert.Equal("1", TestEvaluator.Evaluate("((Func<int>)(() => { log(); return 1; }))()", testCode));
         Assert.Equal(1, calls);
         Assert.Equal("3", TestEvaluator.Evaluate("load().Result", testCode));
-        Assert.All(
-            ["log()", "load()"],
-            expression => Assert.Equal(
-                TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, text).Message,
-                TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message));
+        Assert.Equal(
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>("log()", text).Message,
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>("log()", testCode).Message);
     }
 
     [Theory]

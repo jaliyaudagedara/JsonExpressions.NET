@@ -1,11 +1,8 @@
 using System.Collections;
-using System.Globalization;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp.Values;
 
@@ -14,8 +11,8 @@ namespace JsonExpressions.NET.CSharp.Values;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A dictionary is an object, any other sequence is an array, and everything else is written as System.Text.Json
-/// writes it, except for values that JSON cannot show, such as a function, which are refused.
+/// A dictionary is an object and any other sequence is an array, unless its type has a converter or names of its own.
+/// Everything else is written as System.Text.Json writes it.
 /// </para>
 /// <para>
 /// An item of a collection and a property of an anonymous type are written by their declared type, as System.Text.Json
@@ -65,7 +62,7 @@ internal sealed class ResultWriter
         if (value is IEnumerable and not (string or JsonExpressionValue or JsonNode)
             && !ResultTypes.HoldsTypeMadeByExpression(value.GetType()))
         {
-            WriteOther(value, value.GetType());
+            WriteOther(value, ResultTypes.FindTypeWithNames(value.GetType()));
         }
         else
         {
@@ -89,7 +86,7 @@ internal sealed class ResultWriter
         }
         else
         {
-            WriteValue(value, declaredType ?? value.GetType());
+            WriteValue(value, declaredType ?? ResultTypes.FindTypeWithNames(value.GetType()));
         }
 
         _jsonWriter.Flush();
@@ -111,22 +108,22 @@ internal sealed class ResultWriter
             case JsonValue jsonValue:
                 WriteJsonValue(jsonValue);
                 break;
-            case string text:
+            case string text when type == typeof(string):
                 WriteText(text);
                 break;
-            case char character:
+            case char character when type == typeof(char):
                 WriteText(character.ToString());
                 break;
 
             // For .NET, an sbyte[] and an array of an enum based on byte are also a byte[].
-            case byte[] bytes when value.GetType() == typeof(byte[]):
+            case byte[] bytes when value.GetType() == typeof(byte[]) && type == typeof(byte[]):
                 _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
                 _jsonWriter.WriteBase64StringValue(bytes);
                 break;
-            case IDictionary dictionary when ResultTypes.IsList(type):
+            case IDictionary dictionary when ResultTypes.IsDictionary(type):
                 WriteDictionary(dictionary, ResultTypes.FindValueType(type));
                 break;
-            case IEnumerable pairs when ResultTypes.IsList(type) && ResultTypes.IsGenericDictionary(value.GetType()):
+            case IEnumerable pairs when ResultTypes.IsDictionary(type):
                 WritePairs(pairs, ResultTypes.FindValueType(type));
                 break;
             case IEnumerable items when ResultTypes.IsList(type):
@@ -226,8 +223,6 @@ internal sealed class ResultWriter
 
     private void WriteOther(object value, Type type)
     {
-        ThrowIfNotJson(value);
-
         if (ResultTypes.IsMadeByExpression(type) || ResultTypes.IsGeneric(type, typeof(KeyValuePair<,>)))
         {
             WriteProperties(value, type);
@@ -253,44 +248,10 @@ internal sealed class ResultWriter
             WriteProperty(
                 property.Name,
                 property.GetValue(value),
-                ResultTypes.IgnoreTypeOfDotNet(property.PropertyType));
+                ResultTypes.FindDeclaredType(property.PropertyType));
         }
 
         _jsonWriter.WriteEndObject();
-    }
-
-    // JSON has no number for NaN or for an infinity.
-    private static double? FindNotFinite(object value)
-    {
-        double? number = value switch
-        {
-            double wide => wide,
-            float narrow => narrow,
-            Half half => (double)half,
-            _ => null,
-        };
-
-        return number is null || double.IsFinite(number.Value) ? null : number;
-    }
-
-    private static void ThrowIfNotJson(object value)
-    {
-        string? problem = value switch
-        {
-            Delegate => LanguageMessages.FunctionProblem,
-            Exception => "an exception, which cannot be written as JSON. Throw it, or return its message.",
-            ITuple => "a tuple, whose names are lost in JSON. Use new { ... } instead.",
-            _ when ResultTypes.IsTask(value.GetType()) =>
-                "a task, which cannot be written as JSON. Return the task's value instead.",
-            _ when FindNotFinite(value) is double number =>
-                $"{number.ToString(CultureInfo.InvariantCulture)}, which is not a number in JSON.",
-            _ => null,
-        };
-
-        if (problem is not null)
-        {
-            throw new InvalidOperationException($"The result holds {problem}");
-        }
     }
 
     // An enum by its name, as in System.Text.Json, and any other key by the text of its JSON value.
@@ -302,6 +263,7 @@ internal sealed class ResultWriter
         {
             string text => text,
             char character => character.ToString(),
+            bool isTrue => isTrue.ToString(),
             JsonExpressionValue { Node: JsonValue } data => data.ToString(),
             Enum => JsonSerializer.SerializeToNode(key, type, JsonOptions.EnumNames)!.ToString(),
             JsonExpressionValue or IEnumerable => throw CreateKeyException(),

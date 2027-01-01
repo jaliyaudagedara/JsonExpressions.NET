@@ -88,7 +88,7 @@ internal sealed class ResultSerializer
         {
             if (value.IsCallable())
             {
-                throw new InvalidOperationException($"The result is {LanguageMessages.FunctionProblem}");
+                throw new InvalidOperationException(LanguageMessages.ResultIsFunction);
             }
 
             return null;
