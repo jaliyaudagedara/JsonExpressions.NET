@@ -201,7 +201,9 @@ public sealed class LanguageOptionsTests
             new JavaScriptExpressionLanguageOptions(),
             TimeSpan.FromMinutes(1));
 
-        Options engineOptions = engineConfiguration.CreateOptions(new OperationDeadlineConstraint());
+        Options engineOptions = engineConfiguration.CreateOptions(
+            new OperationDeadlineConstraint(),
+            engineConfiguration.MaxMemoryBytes);
 
         Assert.Same(TimeZoneInfo.Utc, engineOptions.TimeZone);
         Assert.Same(CultureInfo.InvariantCulture, engineOptions.Culture);

@@ -240,6 +240,20 @@ public sealed class LanguageBuilderTests
         Assert.Equal("1", Evaluate(language, "shop.value"));
     }
 
+    // The memory limit is the one of an expression when that is the higher one.
+    [Fact]
+    public void Build_MaxMemoryBytesHigherThanTheLowestCodeCheckLimit_AllowsThatMuch()
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            MaxMemoryBytes = 1024L * 1024 * 1024,
+        };
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText(TestEvaluator.CreateLibraryThatAllocates(320)));
+
+        Assert.Equal("1", Evaluate(testCode.BuildLanguage(options), "1"));
+    }
+
     // One regular expression match is not stopped by the time limit, so it keeps the expression timeout.
     [Theory]
     [InlineData(SharedFacts.FunctionKind, SlowMatch)]

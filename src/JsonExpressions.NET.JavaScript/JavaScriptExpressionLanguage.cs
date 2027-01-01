@@ -91,7 +91,9 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         _preparedCode.CheckVariableNames(expressionContext.Variables.Keys);
 
         OperationDeadlineConstraint deadlineConstraint = new();
-        Options engineOptions = _engineConfiguration.CreateOptions(deadlineConstraint);
+        Options engineOptions = _engineConfiguration.CreateOptions(
+            deadlineConstraint,
+            _engineConfiguration.MaxMemoryBytes);
         using Engine engine = new(engineOptions);
         NumberSources numberSources = new();
         ResultSerializer resultSerializer = new(

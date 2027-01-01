@@ -292,6 +292,22 @@ public sealed class LibraryTests
         Assert.Equal("1", Evaluate("1", testCode.BuildLanguage(options)));
     }
 
+    // The first load of a library can need far more memory than the ones in expressions, which keep their own limit.
+    [Fact]
+    public void Build_LibraryNeedsMoreMemoryThanAnExpressionHas_Succeeds()
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            MaxMemoryBytes = 4L * 1024 * 1024,
+        };
+
+        JavaScriptExpressionLanguage language = BuildLanguage(TestEvaluator.CreateLibraryThatAllocates(16), options);
+
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ shop.value }}", language);
+        Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
+        Assert.Equal("1", Evaluate("1", language));
+    }
+
     [Fact]
     public void Evaluate_LibraryAndLanguageNoLongerUsed_AreReleased()
     {
