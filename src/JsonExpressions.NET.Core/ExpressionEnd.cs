@@ -16,27 +16,47 @@ internal static class ExpressionEnd
     /// <exception cref="InvalidOperationException">The language gave an index that is not a <c>}}</c>.</exception>
     public static int Find(IExpressionLanguage language, string text, int start)
     {
-        // The language gets a short copy first: a lexer can cost as much as all the text that comes after the marker.
+        foreach (string code in GetCopies(text, start))
+        {
+            int end = FindInCopy(language, code);
+
+            if (end >= 0)
+            {
+                return start + end;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Gives the text from <paramref name="start"/> on in longer and longer copies: a lexer can cost as much as all the
+    /// text that comes after the marker.
+    /// </summary>
+    public static IEnumerable<string> GetCopies(string text, int start)
+    {
         int length = FirstCopyLength;
 
-        while (true)
+        while (length < text.Length - start)
         {
-            bool isWholeText = length >= text.Length - start;
-            string code = isWholeText ? text[start..] : text.Substring(start, length);
-            int end = language.FindExpressionEnd(code);
-
-            if (end != -1)
-            {
-                return start + Check(end, code, language);
-            }
-
-            if (isWholeText)
-            {
-                return -1;
-            }
+            yield return text.Substring(start, length);
 
             length *= CopyGrowth;
         }
+
+        yield return text[start..];
+    }
+
+    /// <summary>
+    /// Asks the language for the end of the expression that starts at index 0.
+    /// </summary>
+    /// <returns>The index of the <c>}}</c>, or -1.</returns>
+    /// <exception cref="InvalidOperationException">The language gave an index that is not a <c>}}</c>.</exception>
+    public static int FindInCopy(IExpressionLanguage language, string code)
+    {
+        int end = language.FindExpressionEnd(code);
+
+        return end == -1 ? -1 : Check(end, code, language);
     }
 
     /// <summary>

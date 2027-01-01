@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Reads text that is not valid JSON because of the code in its markers: the code of each marker is taken as it is
-/// written, with its quotes, backslashes and line breaks. Everything else keeps the rules of JSON.
+/// Reads text in which the code of a marker can be JSON, or as its author typed it, with its quotes, backslashes and
+/// line breaks. Each marker is read by itself. Everything else keeps the rules of JSON.
 /// </summary>
 internal sealed class MarkersAsWritten
 {
@@ -22,8 +22,8 @@ internal sealed class MarkersAsWritten
     }
 
     /// <summary>
-    /// Writes the code of every marker in a string value as JSON. It stops at the first marker without an end, so text
-    /// without any end is read once.
+    /// Writes the code of every marker in a string value as JSON, unless it is JSON already. It stops at the first
+    /// marker without an end, so text without any end is read once.
     /// </summary>
     /// <param name="json">The text.</param>
     /// <param name="language">The language, which finds the end of each marker.</param>
@@ -96,18 +96,16 @@ internal sealed class MarkersAsWritten
             }
             else if (hasMarkers && IsMarkerStart(index))
             {
-                int codeStart = index + StringValueParser.MarkerStart.Length;
-                int codeEnd = ExpressionEnd.Find(_language, _json, codeStart);
+                int markerEnd = ReadMarker(index + StringValueParser.MarkerStart.Length);
 
-                if (codeEnd < 0)
+                if (markerEnd < 0)
                 {
                     openMarkerStart = index;
 
                     return index;
                 }
 
-                WriteAsJson(codeStart, codeEnd - codeStart);
-                index = codeEnd + StringValueParser.MarkerEnd.Length;
+                index = markerEnd;
             }
             else
             {
@@ -118,6 +116,55 @@ internal sealed class MarkersAsWritten
         openMarkerStart = -1;
 
         return index;
+    }
+
+    // Returns the index after the marker, or -1 when its code has no end, neither as written nor as JSON.
+    private int ReadMarker(int codeStart)
+    {
+        foreach (string text in ExpressionEnd.GetCopies(_json, codeStart))
+        {
+            int codeLength = ExpressionEnd.FindInCopy(_language, text);
+            int markerEnd = codeLength < 0 ? -1 : codeLength + StringValueParser.MarkerEnd.Length;
+            int jsonMarkerEnd = FindEndAsJson(markerEnd < 0 ? text : text[..markerEnd], markerEnd);
+
+            if (jsonMarkerEnd >= 0)
+            {
+                return codeStart + jsonMarkerEnd;
+            }
+
+            if (markerEnd >= 0)
+            {
+                WriteAsJson(codeStart, codeLength);
+
+                return codeStart + markerEnd;
+            }
+        }
+
+        return -1;
+    }
+
+    // Returns the index after the marker, or -1 when its code is not JSON. Code that has an end as written is JSON only
+    // if it ends at the same place, and if nobody typed its slashes.
+    private int FindEndAsJson(string text, int markerEndAsWritten)
+    {
+        // Without a backslash, the code is the same either way.
+        if (!text.Contains('\\', StringComparison.Ordinal)
+            || (markerEndAsWritten >= 0 && JsonStringContent.HasTypedSlashes(text)))
+        {
+            return -1;
+        }
+
+        JsonStringContent jsonStringContent = JsonStringContent.Read(text);
+        int codeLength = ExpressionEnd.FindInCopy(_language, jsonStringContent.Characters);
+
+        if (codeLength < 0)
+        {
+            return -1;
+        }
+
+        int markerEnd = jsonStringContent.ToTextIndex(codeLength + StringValueParser.MarkerEnd.Length);
+
+        return markerEndAsWritten < 0 || markerEnd == markerEndAsWritten ? markerEnd : -1;
     }
 
     private bool IsMarkerStart(int index)

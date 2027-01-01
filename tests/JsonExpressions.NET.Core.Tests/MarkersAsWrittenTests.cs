@@ -91,22 +91,35 @@ public sealed class MarkersAsWrittenTests
             result!["a"]!.GetValue<string>());
     }
 
-    // One plain quote makes the text no JSON, and then the code of every marker is as written.
-    [Fact]
-    public void EvaluateJson_OneMarkerWithAPlainQuote_TakesTheCodeOfEveryMarkerAsWritten()
+    [Theory]
+    [InlineData("""${{ f(/\\d/, '') }}""", "f(/\\d/, '')")]
+    [InlineData("""${{ f(/\\d\\/a/, '\u00e9') }}""", "f(/\\d\\/a/, 'é')")]
+    [InlineData("""${{ \u0027\\d\u0027 }}""", "'\\d'")]
+    [InlineData("""${{ \"a\" + \r\n\t\b\f\"}}\" \u007d\u007d""", "\"a\" + \r\n\t\b\f\"}}\"")]
+    [InlineData("""${{ f('a\/b\\d') }}""", "f('a/b\\d')")]
+    [InlineData("""${{ \"<\/b>/\" }}""", "\"</b>/\"")]
+    public void EvaluateJson_MarkerSavedAsJsonBesideOneWithAPlainQuote_IsReadAsJson(
+        string savedMarker,
+        string expectedExpression)
     {
-        string json =
-            """
-            {
-                "a": "${{ \"x\" + '\\d' }}",
-                "b": "${{ "y" }}"
-            }
-            """;
-        EndFindingLanguage language = EndFindingLanguage.WithFirstEnd();
+        string json = "{ \"a\": \"" + savedMarker + " and ${{ \"b\" }}\", \"c\": \"" + savedMarker + "\" }";
 
-        TestEvaluator.EvaluateJson(json, language);
+        Assert.Equal(
+            [expectedExpression, "\"b\"", expectedExpression],
+            EvaluateAndGetExpressions(json));
+    }
 
-        Assert.Equal(["\\\"x\\\" + '\\\\d'", "\"y\""], language.Calls);
+    // The last one has half of a surrogate pair, which the value of a JSON string can't have.
+    [Theory]
+    [InlineData("""'\\' + '}}'""")]
+    [InlineData("""/\d\\/""")]
+    [InlineData("""/a\/b\\/""")]
+    [InlineData("""/[\ud800-\udbff]\\/""")]
+    public void EvaluateJson_MarkerTypedBesideOneWithAPlainQuote_IsReadAsItIsWritten(string code)
+    {
+        string json = "[\"${{ " + code + " }}\", \"${{ \"b\" }}\"]";
+
+        Assert.Equal([code, "\"b\""], EvaluateAndGetExpressions(json));
     }
 
     [Fact]
@@ -206,6 +219,11 @@ public sealed class MarkersAsWrittenTests
         "[1 2]",
         2,
         9)]
+    [InlineData(
+        """{<br>  "a": "${{ \"é\" }} ${{ "é" }} ${{ \u0027x\u0027 }}" 1<br>}""",
+        "[\"x\" 1]",
+        1,
+        56)]
     [InlineData(
         """{<br>  "a": "${{<br>x<br>}} and<br>more"<br>}""",
         "[\"\n\"]",
@@ -323,6 +341,19 @@ public sealed class MarkersAsWrittenTests
 
         Assert.Equal("<\"a\"> and <'b'>", result![9_999]!.GetValue<string>());
         Assert.Equal(40_000, language.CodeLengths.Count);
+        Assert.All(language.CodeLengths, length => Assert.InRange(length, 0, 256));
+    }
+
+    // Twice to write the code as JSON, once for each way to read it, and once when the string is evaluated.
+    [Fact]
+    public void EvaluateJson_ManyMarkersSavedAsJsonBesideOneWithAPlainQuote_GivesTheLanguageShortCopies()
+    {
+        EndFindingLanguage language = EndFindingLanguage.WithQuotesAndBraces();
+        string json = "[" + string.Concat(Enumerable.Repeat("\"${{ f('a\\\\b') }}\",", 10_000)) + "\"${{ \"c\" }}\"]";
+
+        TestEvaluator.EvaluateJson(json, language);
+
+        Assert.Equal(30_002, language.CodeLengths.Count);
         Assert.All(language.CodeLengths, length => Assert.InRange(length, 0, 256));
     }
 

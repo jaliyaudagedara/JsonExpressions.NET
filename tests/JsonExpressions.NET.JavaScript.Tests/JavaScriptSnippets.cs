@@ -96,7 +96,10 @@ internal static class JavaScriptSnippets
         'a\\b'.length
         """,
         """
-        /a\/(b)/i.test('a/b')
+        'a\\nb\/c'
+        """,
+        """
+        ['a','b'].join('\\n') + '\/'
         """,
     ];
 
