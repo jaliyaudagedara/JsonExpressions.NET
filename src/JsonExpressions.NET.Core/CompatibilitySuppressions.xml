@@ -87,6 +87,13 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:JsonExpressions.NET.JsonExpressionEvaluatorOptions.get_DocumentTimeout</Target>
+    <Left>lib/net10.0/JsonExpressions.NET.Core.dll</Left>
+    <Right>lib/net10.0/JsonExpressions.NET.Core.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:JsonExpressions.NET.JsonExpressionEvaluatorOptions.set_DocumentTimeout(System.TimeSpan)</Target>
     <Left>lib/net10.0/JsonExpressions.NET.Core.dll</Left>
     <Right>lib/net10.0/JsonExpressions.NET.Core.dll</Right>

@@ -38,7 +38,7 @@ Cause: Cannot read 'number': the value before it is null or missing. Use '?.' to
 - If a `${{` is not closed, or has nothing in it, there is no inner exception, and `Language` is `null`. The `Message` says what is wrong, and `Expression` is the whole string.
 - `EvaluateJson` can also throw a [`JsonException`](#text-that-is-not-json). Catch both if other people write the JSON.
 - `Language` is the name of the language, `JavaScript` or `C#`.
-- After a timeout, the inner exception is a `TimeoutException`. If the whole document took too long, the `Message` starts with `The document did not finish`.
+- After a timeout, the inner exception is a `TimeoutException`. If the whole evaluation took too long, the `Message` starts with `The evaluation did not finish`.
 - The inner exception can contain [your data](security.md#your-data-in-exceptions).
 
 See also the errors of [JavaScript](javascript/README.md#errors) and [C#](csharp/README.md#errors) expressions.
@@ -59,7 +59,7 @@ A name that is used twice is an error too. Its inner exception is an `ArgumentEx
 
 ## Text that is not JSON
 
-`EvaluateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. In a document, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines).
+`EvaluateJson` and `WithJson` throw a `JsonException`, from System.Text.Json, when the text is not valid JSON. With `EvaluateJson`, the code in a marker [can have a plain `"` and line breaks](syntax.md#an-expression-over-several-lines).
 
 If a brace or quote in that code is not closed, the exception has the line and the position of its `${{`, counted from 0. Look at the inner exception too. It is the first error in the JSON, and can be the real cause, such as a comma too many.
 
@@ -70,7 +70,8 @@ For a single string, use `EvaluateString` or `WithString`.
 In C#, a string can be used as a `JsonNode`: `JsonNode name = "John Doe";`. `WithNode` and `EvaluateNode` don't accept one, because it isn't clear whether you mean JSON or plain text:
 
 ```text
-expressionContext.WithNode("customer", """{ "name": "John Doe" }""");
+expressionContext
+    .WithNode("customer", """{ "name": "John Doe" }""");
 
 error JSONEXPR001: A string can be JSON or plain text. Use WithJson for JSON text, or WithString for plain text.
 ```

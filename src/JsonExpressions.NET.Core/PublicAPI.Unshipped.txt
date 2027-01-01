@@ -12,6 +12,7 @@
 *REMOVED*JsonExpressions.NET.ExpressionLibrary.Source.get -> string?
 *REMOVED*JsonExpressions.NET.IExpressionLanguage.SupportsFunction(JsonExpressions.NET.ExpressionFunction! contextFunction) -> bool
 *REMOVED*JsonExpressions.NET.IExpressionLanguage.SupportsLibrary(JsonExpressions.NET.ExpressionLibrary! contextLibrary) -> bool
+*REMOVED*JsonExpressions.NET.JsonExpressionEvaluatorOptions.DocumentTimeout.get -> System.TimeSpan
 *REMOVED*JsonExpressions.NET.JsonExpressionEvaluatorOptions.DocumentTimeout.init -> void
 *REMOVED*JsonExpressions.NET.JsonExpressionEvaluatorOptions.MaxOutputLength.init -> void
 *REMOVED*JsonExpressions.NET.JsonExpressionSyntax
@@ -24,7 +25,8 @@ JsonExpressions.NET.IExpressionLanguageBuilder
 JsonExpressions.NET.IExpressionLanguageBuilder.AddFunctions(string! name, string! text) -> JsonExpressions.NET.IExpressionLanguageBuilder!
 JsonExpressions.NET.IExpressionLanguageBuilder.AddFunctions(System.Collections.Generic.IReadOnlyDictionary<string!, string!>! functions) -> JsonExpressions.NET.IExpressionLanguageBuilder!
 JsonExpressions.NET.IExpressionLanguageBuilder.Build() -> JsonExpressions.NET.IExpressionLanguage!
-JsonExpressions.NET.JsonExpressionEvaluatorOptions.DocumentTimeout.set -> void
+JsonExpressions.NET.JsonExpressionEvaluatorOptions.EvaluationTimeout.get -> System.TimeSpan
+JsonExpressions.NET.JsonExpressionEvaluatorOptions.EvaluationTimeout.set -> void
 JsonExpressions.NET.JsonExpressionEvaluatorOptions.MaxOutputLength.set -> void
 static JsonExpressions.NET.ExpressionContext.IsValidName(string! name) -> bool
 static JsonExpressions.NET.JsonExpressionEvaluator.ContainsExpression(string! value) -> bool

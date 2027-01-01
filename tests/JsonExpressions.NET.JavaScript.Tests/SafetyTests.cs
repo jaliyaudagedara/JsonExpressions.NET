@@ -489,15 +489,15 @@ public sealed class SafetyTests
     }
 
     [Fact]
-    public void Evaluate_DocumentTimeoutDuringExpression_ThrowsDocumentTimeout()
+    public void Evaluate_EvaluationTimeoutDuringExpression_ThrowsEvaluationTimeout()
     {
-        AssertDocumentTimeoutEndsLoop(WithLongExpressionTimeout());
+        AssertEvaluationTimeoutEndsLoop(WithLongExpressionTimeout());
     }
 
     [Fact]
-    public void Evaluate_ConfigureEngineRemovesConstraints_DocumentTimeoutStillApplies()
+    public void Evaluate_ConfigureEngineRemovesConstraints_EvaluationTimeoutStillApplies()
     {
-        AssertDocumentTimeoutEndsLoop(WithLongExpressionTimeout(RemoveConstraints));
+        AssertEvaluationTimeoutEndsLoop(WithLongExpressionTimeout(RemoveConstraints));
     }
 
     [Fact]
@@ -531,13 +531,13 @@ public sealed class SafetyTests
         Assert.IsType<TInnerException>(exception.InnerException, exactMatch: false);
     }
 
-    private static void AssertDocumentTimeoutEndsLoop(JavaScriptExpressionLanguageOptions options)
+    private static void AssertEvaluationTimeoutEndsLoop(JavaScriptExpressionLanguageOptions options)
     {
         JsonExpressionEvaluator evaluator = new(
             new JavaScriptExpressionLanguage(options),
             new JsonExpressionEvaluatorOptions
             {
-                DocumentTimeout = TimeSpan.FromMilliseconds(200),
+                EvaluationTimeout = TimeSpan.FromMilliseconds(200),
             });
         Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -567,7 +567,7 @@ public sealed class SafetyTests
         Assert.True(stopwatch.Elapsed < TestEvaluator.GenerousBound, $"Took {stopwatch.Elapsed}.");
     }
 
-    // Longer than TestEvaluator.GenerousBound, so only the document timeout or the caller can end a busy loop in time.
+    // Longer than TestEvaluator.GenerousBound, so only the evaluation timeout or the caller can end a busy loop in time.
     private static JavaScriptExpressionLanguageOptions WithLongExpressionTimeout(
         Action<Options>? configureEngine = null)
     {

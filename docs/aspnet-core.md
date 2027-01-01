@@ -58,7 +58,7 @@ To customize the [options of the evaluator](evaluating.md#options):
 
 ```csharp
 builder.Services.Configure<JsonExpressionEvaluatorOptions>(
-    options => options.DocumentTimeout = TimeSpan.FromSeconds(10));
+    options => options.EvaluationTimeout = TimeSpan.FromSeconds(10));
 ```
 
 ## Functions and libraries
@@ -123,9 +123,9 @@ With the `order` of the [example data](example-data.md), both give `["pen","note
 
 With both registered, asking for a plain `JsonExpressionEvaluator` throws an exception, because it doesn't say which language you want.
 
-## A document from a request
+## JSON from a request
 
-If the document comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first.
+If the JSON comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first.
 
 If an expression fails, catch the [`JsonExpressionException`](errors.md) and answer with a 400. If you use `EvaluateJson`, also catch the [`JsonException`](errors.md#text-that-is-not-json). Don't send the inner exception of a `JsonExpressionException`, because it can contain [your data](security.md#your-data-in-exceptions).
 
@@ -139,4 +139,4 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
 
-The first request with a C# expression also compiles it, so it is slow. To do that at startup, use this evaluator to evaluate your documents once with example data.
+The first request with a C# expression also compiles it, so it is slow. To do that at startup, use this evaluator to evaluate your JSON once with example data.

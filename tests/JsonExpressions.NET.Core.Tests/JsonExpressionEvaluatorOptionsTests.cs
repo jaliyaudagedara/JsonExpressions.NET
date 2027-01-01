@@ -9,7 +9,7 @@ public sealed class JsonExpressionEvaluatorOptionsTests
     {
         JsonExpressionEvaluatorOptions options = new();
 
-        Assert.Equal(TimeSpan.FromSeconds(30), options.DocumentTimeout);
+        Assert.Equal(TimeSpan.FromSeconds(30), options.EvaluationTimeout);
         Assert.Equal(16_777_216, options.MaxOutputLength);
     }
 
@@ -27,7 +27,7 @@ public sealed class JsonExpressionEvaluatorOptionsTests
         JsonExpressionEvaluatorOptions options = new();
         JsonExpressionEvaluator evaluator = new(language, options, timeProvider);
 
-        options.DocumentTimeout = TimeSpan.FromMilliseconds(1);
+        options.EvaluationTimeout = TimeSpan.FromMilliseconds(1);
         options.MaxOutputLength = 1;
         JsonNode? result = evaluator.EvaluateString(
             "${{ a }} and ${{ b }}",

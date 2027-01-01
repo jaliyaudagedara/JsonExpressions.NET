@@ -5,13 +5,13 @@ using JsonExpressions.NET.Samples.Shared;
 namespace JsonExpressions.NET.Samples.CSharp;
 
 /// <summary>
-/// The variables that expressions read: one, several at once, and a context that many documents share.
+/// The variables that expressions read: a method for each kind of value, and a context that several evaluations share.
 /// </summary>
 internal static class ContextSample
 {
     private static readonly JsonExpressionEvaluator _evaluator = new(new CSharpExpressionLanguage());
 
-    // The variables that are the same for every document.
+    // The variables that are the same for every evaluation.
     private static readonly ExpressionContext _baseExpressionContext = new ExpressionContext()
         .WithNode("store", ShopData.Store);
 
@@ -47,10 +47,11 @@ internal static class ContextSample
 
     private static void ReuseAContext()
     {
-        OutputHelpers.Heading("One context for many documents");
+        OutputHelpers.Heading("One context for several evaluations");
 
         // WithNode returns a new context, so the base context never has the order.
-        ExpressionContext expressionContext = _baseExpressionContext.WithNode("order", ShopData.Order);
+        ExpressionContext expressionContext = _baseExpressionContext
+            .WithNode("order", ShopData.Order);
         JsonNode? result = _evaluator.EvaluateJson("""
             {
                 "currency": "${{ store.currency }}",

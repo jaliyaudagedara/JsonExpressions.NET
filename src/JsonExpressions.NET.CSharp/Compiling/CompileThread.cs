@@ -18,7 +18,7 @@ internal static class CompileThread
         };
         thread.Start();
 
-        // Not Thread.Join, for which the thread pool adds threads only slowly. The document's time limit is then late.
+        // Not Thread.Join, for which the thread pool adds threads only slowly. The evaluation's time limit is then late.
         return task.GetAwaiter().GetResult();
     }
 }
