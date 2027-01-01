@@ -148,6 +148,8 @@ If the error says that a call is ambiguous, C# can't choose between several meth
 
 A variable or a property with the name of a C# keyword needs an `@`, such as `@class` or `order.@class`.
 
+A property with a name that C# already uses for every value, such as `ToString` or `Equals`, needs brackets: `order["ToString"]`.
+
 ## Speed
 
 - The first use of an expression compiles it, so it is slow. After that it is fast. A language keeps the last 2,000 different expressions.

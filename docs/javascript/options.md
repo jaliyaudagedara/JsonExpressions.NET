@@ -25,6 +25,10 @@ One long call to a built-in function can run past the time limit, and use much m
 
 A variable that an expression reads can need many times the length of its JSON. If it has more than about 1 MB, raise `MaxMemoryBytes`.
 
+The limits for statements and memory start again when the result is written as JSON, which runs its `toJSON` methods. The time limit covers both.
+
+`Build()` checks your functions and libraries with at least 1 minute and 256 MiB, even if your limits are lower. So a library that passes this check can still be too large for an expression.
+
 With a builder, pass the options to its constructor: `new JavaScriptExpressionLanguageBuilder(options)`. For ASP.NET Core, see [Options](../aspnet-core.md#options).
 
 ## Jint's own options
