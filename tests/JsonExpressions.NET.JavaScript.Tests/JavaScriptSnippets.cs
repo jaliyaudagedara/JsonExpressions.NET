@@ -79,6 +79,24 @@ internal static class JavaScriptSnippets
         'a/b/c'.split(/\//).length
         """,
         """
+        /a\/(b)/i.test('a/b')
+        """,
+        """
+        '/orders/7/'.replace(/^\/|\/$/g, '')
+        """,
+        """
+        /^https?:\/\/[^\/]+\/orders/.test('https://example.com/orders')
+        """,
+        """
+        '2026/12/22'.replace(/([0-9]+)\/([0-9]+)\/([0-9]+)/g, '$3-$2-$1')
+        """,
+        """
+        /a/['source'] + 'a/b'
+        """,
+        """
+        /\\/.test(path) ? 4 / 2 / 1 : 0
+        """,
+        """
         /(a\/)+b/.test('a/a/b') ? /a/.test('a') / 2 : 0
         """,
         """

@@ -77,8 +77,8 @@ internal static class ExpressionEnd
         return index >= 0 && rest[index] == '/' ? start + index : -1;
     }
 
-    // JSON reads \/ as /, which ends a regular expression too early, as in /api/v1/. Only a parser can tell that from
-    // a division. The one of the engine never refuses code that runs.
+    // JSON reads \\ as \, so /\\/ becomes /\/ and goes on up to the next slash, as in /\/.test(path) ? a / b / c : 0.
+    // Only a parser can tell that from a division. The one of the engine never refuses code that runs.
     private static bool IsJavaScript(string code)
     {
         try
