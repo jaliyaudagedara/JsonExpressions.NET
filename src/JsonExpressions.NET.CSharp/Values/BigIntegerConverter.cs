@@ -46,6 +46,16 @@ internal sealed class BigIntegerConverter : JsonConverter<BigInteger>
 
     public override void Write(Utf8JsonWriter writer, BigInteger value, JsonSerializerOptions options)
     {
+        writer.WriteRawValue(GetText(value));
+    }
+
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, BigInteger value, JsonSerializerOptions options)
+    {
+        writer.WritePropertyName(GetText(value));
+    }
+
+    private static string GetText(BigInteger value)
+    {
         if (value.GetBitLength() > JsonLimits.MaxIntegerBits)
         {
             throw new InvalidOperationException(
@@ -55,6 +65,6 @@ internal sealed class BigIntegerConverter : JsonConverter<BigInteger>
                     + $"{MaxDigits:N0} digits."));
         }
 
-        writer.WriteRawValue(value.ToString(CultureInfo.InvariantCulture));
+        return value.ToString(CultureInfo.InvariantCulture);
     }
 }

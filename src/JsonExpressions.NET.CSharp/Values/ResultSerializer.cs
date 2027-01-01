@@ -34,7 +34,7 @@ internal sealed class ResultSerializer
     {
         if (value is Delegate)
         {
-            throw new InvalidOperationException($"The result is {LanguageMessages.FunctionProblem}");
+            throw new InvalidOperationException(LanguageMessages.ResultIsFunction);
         }
 
         LengthLimitedBuffer buffer = new(_maxLength, cancellationToken);

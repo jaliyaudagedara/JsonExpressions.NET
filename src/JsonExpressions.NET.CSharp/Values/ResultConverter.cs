@@ -6,35 +6,43 @@ namespace JsonExpressions.NET.CSharp.Values;
 
 /// <summary>
 /// Applies the rules of <see cref="ResultWriter"/> inside an app's own class: to a value declared as
-/// <see cref="object"/>, which can hold anything an expression makes, to JSON data, and to tuples and tasks.
+/// <see cref="object"/>, which can hold anything an expression makes, and to JSON data.
 /// </summary>
 /// <remarks>
 /// A <see cref="JsonNumberHandlingAttribute"/> has no effect on a value declared as <see cref="object"/>, because a
-/// converter cannot see it. Such a value is also written without the type discriminator that a
-/// <see cref="JsonDerivedTypeAttribute"/> on its base class gives it elsewhere.
+/// converter cannot see it.
 /// </remarks>
-internal sealed class ResultConverter : JsonConverter<object>
+internal sealed class ResultConverter : JsonConverterFactory
 {
     public override bool CanConvert(Type typeToConvert)
     {
         return typeToConvert == typeof(object)
             || typeToConvert == typeof(JsonExpressionValue)
-            || typeToConvert.IsAssignableTo(typeof(JsonNode))
-            || ResultTypes.IsTupleOrTask(typeToConvert);
+            || typeToConvert.IsAssignableTo(typeof(JsonNode));
     }
 
-    public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    // For the type itself: on .NET 11, a converter of object does not write keys of another type.
+    public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options)
     {
-        throw new NotSupportedException();
+        return (JsonConverter)Activator.CreateInstance(typeof(Converter<>).MakeGenericType(typeToConvert))!;
     }
 
-    public override void Write(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
+    private sealed class Converter<T> : JsonConverter<T>
+        where T : notnull
     {
-        new ResultWriter(writer).WriteInsideClass(value);
-    }
+        public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            throw new NotSupportedException();
+        }
 
-    public override void WriteAsPropertyName(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
-    {
-        new ResultWriter(writer).WriteName(value);
+        public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+        {
+            new ResultWriter(writer).WriteInsideClass(value);
+        }
+
+        public override void WriteAsPropertyName(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+        {
+            new ResultWriter(writer).WriteName(value);
+        }
     }
 }

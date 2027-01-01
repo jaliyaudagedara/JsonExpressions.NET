@@ -10,13 +10,8 @@ namespace JsonExpressions.NET.CSharp.Values;
 /// </summary>
 internal static class ResultTypes
 {
-    /// <summary>
-    /// Whether System.Text.Json would write the values of a type, but not as anything useful.
-    /// </summary>
-    public static bool IsTupleOrTask(Type type)
-    {
-        return type.IsAssignableTo(typeof(ITuple)) || IsTask(type);
-    }
+    // Weak, because the assembly of an expression is unloaded.
+    private static readonly ConditionalWeakTable<Type, Type> _typesWithNames = new();
 
     // Type.IsCollectible is also true for types that an app can unload, and for a generic class of the app that holds an
     // anonymous type.
@@ -31,22 +26,37 @@ internal static class ResultTypes
         return IsMadeByExpression(type) || type.GetGenericArguments().Any(HoldsTypeMadeByExpression);
     }
 
-    // Otherwise it has a converter of its own, or is declared as something else.
+    // Otherwise only System.Text.Json can write it, or it is declared as something else.
     public static bool IsList(Type type)
     {
-        return type.IsAssignableTo(typeof(IEnumerable)) && !HasOwnConverter(type);
+        return type.IsAssignableTo(typeof(IEnumerable))
+            && !type.IsVariableBoundArray
+            && !HasOwnConverter(type)
+            && !HasNames(type);
     }
 
-    public static bool IsGenericDictionary(Type type)
+    public static bool IsDictionary(Type type)
     {
-        return type.GetInterfaces().Any(
-            contract => IsGeneric(contract, typeof(IDictionary<,>))
-                || IsGeneric(contract, typeof(IReadOnlyDictionary<,>)));
+        return IsList(type)
+            && (type.IsAssignableTo(typeof(IDictionary))
+                || type.GetInterfaces().Prepend(type).Any(
+                    contract => IsGeneric(contract, typeof(IDictionary<,>))
+                        || IsGeneric(contract, typeof(IReadOnlyDictionary<,>))));
+    }
+
+    /// <summary>
+    /// Finds the type to write a value by when it has no declared type. As in System.Text.Json, it is the base class or
+    /// interface whose <see cref="JsonDerivedTypeAttribute"/> gives names to its subclasses. When there is none, or
+    /// several that are not related, it is the class of the value.
+    /// </summary>
+    public static Type FindTypeWithNames(Type type)
+    {
+        return _typesWithNames.GetValue(type, FindMostDerivedTypeWithNames);
     }
 
     public static Type? FindItemType(Type sequenceType)
     {
-        return IgnoreTypeOfDotNet(FindEnumerated(sequenceType));
+        return FindDeclaredType(FindEnumerated(sequenceType));
     }
 
     // A generic dictionary is a sequence of KeyValuePair<TKey, TValue>.
@@ -55,27 +65,43 @@ internal static class ResultTypes
         Type? pairType = FindEnumerated(dictionaryType);
 
         return pairType is not null && IsGeneric(pairType, typeof(KeyValuePair<,>))
-            ? IgnoreTypeOfDotNet(pairType.GetGenericArguments()[1])
+            ? FindDeclaredType(pairType.GetGenericArguments()[1])
             : null;
     }
 
-    // System.Text.Json writes {} for a value that is declared as a type of the core library, such as IComparable or
-    // ValueType. Null means that the value is written by its own class.
-    public static Type? IgnoreTypeOfDotNet(Type? declaredType)
+    /// <summary>
+    /// Gives the type that a value is written by, or <see langword="null"/> when it is declared as an object and so has
+    /// none.
+    /// </summary>
+    public static Type? FindDeclaredType(Type? type)
     {
-        return declaredType?.Assembly == typeof(object).Assembly && !declaredType.IsAssignableTo(typeof(IEnumerable))
-            ? null
-            : declaredType;
-    }
-
-    public static bool IsTask(Type type)
-    {
-        return type.IsAssignableTo(typeof(Task)) || type == typeof(ValueTask) || IsGeneric(type, typeof(ValueTask<>));
+        return type is null || type == typeof(object) ? null : Nullable.GetUnderlyingType(type) ?? type;
     }
 
     public static bool IsGeneric(Type type, Type definition)
     {
         return type.IsGenericType && type.GetGenericTypeDefinition() == definition;
+    }
+
+    private static Type FindMostDerivedTypeWithNames(Type type)
+    {
+        Type[] candidates = [.. GetBaseTypes(type).Where(HasNames).Take(1), .. type.GetInterfaces().Where(HasNames)];
+
+        return Array.Find(candidates, candidate => Array.TrueForAll(candidates, candidate.IsAssignableTo)) ?? type;
+    }
+
+    // The type itself is the first.
+    private static IEnumerable<Type> GetBaseTypes(Type type)
+    {
+        for (Type? current = type; current is not null; current = current.BaseType)
+        {
+            yield return current;
+        }
+    }
+
+    private static bool HasNames(Type type)
+    {
+        return type.IsDefined(typeof(JsonDerivedTypeAttribute), inherit: false);
     }
 
     private static bool HasOwnConverter(Type type)

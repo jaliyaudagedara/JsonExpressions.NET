@@ -11,7 +11,6 @@ public sealed class LoadContextTests
     [Theory]
     [InlineData("twice(21)", "42")]
     [InlineData("new order { Id = 1 }", "{\"total\":null,\"Id\":1}")]
-    [InlineData("new withoutTask()", "{\"Name\":\"n\",\"Pair\":\"1-2\"}")]
     [InlineData("new holder { Value = new List<declared> { new derived() } }", "{\"Value\":[{\"Name\":\"n\"}]}")]
     [InlineData("new holder { Value = new[] { new { x = 1 } }.ToList() }", "{\"Value\":[{\"x\":1}]}")]
     public void Evaluate_PackageInItsOwnLoadContext_Works(string expression, string expected)
@@ -31,7 +30,6 @@ public sealed class LoadContextTests
         TestCode testCode = new TestCode()
             .WithFunctions("twice", "(int number) => number * 2")
             .WithLibraries("order", typeof(ResultSerializerTests.Order))
-            .WithLibraries("withoutTask", typeof(ResultSerializerTests.WithoutTask))
             .WithLibraries("holder", typeof(ResultSerializerTests.Holder))
             .WithLibraries("declared", typeof(ResultSerializerTests.Declared))
             .WithLibraries("derived", typeof(ResultSerializerTests.Derived));
