@@ -317,7 +317,7 @@ internal sealed class ResultWriter
             string text => text,
             char character => character.ToString(),
             JsonExpressionValue { Node: JsonValue } data => data.ToString(),
-            Enum => key.ToString()!,
+            Enum => JsonSerializer.SerializeToNode(key, type, JsonOptions.EnumNames)!.ToString(),
             JsonExpressionValue or IEnumerable => throw CreateKeyException(),
             _ when IsMadeByExpression(type) => throw CreateKeyException(),
             _ => JsonSerializer.SerializeToNode(key, type, JsonOptions.Write) is JsonValue jsonValue

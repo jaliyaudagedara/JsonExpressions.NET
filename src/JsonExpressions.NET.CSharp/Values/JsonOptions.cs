@@ -1,5 +1,6 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp.Values;
@@ -36,6 +37,17 @@ internal static class JsonOptions
         {
             new ResultConverter(),
             new BigIntegerConverter(),
+        },
+    };
+
+    /// <summary>
+    /// For an enum as a property name. System.Text.Json writes the name there, and the number everywhere else.
+    /// </summary>
+    public static readonly JsonSerializerOptions EnumNames = new()
+    {
+        Converters =
+        {
+            new JsonStringEnumConverter(),
         },
     };
 }
