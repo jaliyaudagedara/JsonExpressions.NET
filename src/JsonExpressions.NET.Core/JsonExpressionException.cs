@@ -29,13 +29,13 @@ public sealed class JsonExpressionException : Exception
     }
 
     /// <summary>
-    /// Gets the JSON path of the string with the expression, such as <c>$.items[2].price</c>. It has the format of
-    /// <see cref="System.Text.Json.Nodes.JsonNode.GetPath"/>.
+    /// Gets the JSON path of the string with the expression, such as <c>$.items[2].price</c>.
     /// </summary>
     public string Path { get; }
 
     /// <summary>
-    /// Gets the expression, or the whole string if a marker has no end or is empty.
+    /// Gets the expression, or the whole string if its markers could not be read. It is empty if the JSON could not be
+    /// read in time.
     /// </summary>
     public string Expression { get; }
 

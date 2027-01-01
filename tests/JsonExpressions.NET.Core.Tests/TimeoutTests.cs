@@ -74,12 +74,12 @@ public sealed class TimeoutTests
         Assert.Equal(slowCall, language.Calls.Count);
     }
 
-    // Time passes each time the clock is read: at the start, and before and after each expression. So the deadline
-    // passes between the first expression and the second.
+    // Time passes each time the clock is read: at the start, after the JSON is read, before the end of each marker is
+    // looked for, and before and after each expression. So the deadline passes between the first expression and the second.
     [Fact]
     public void EvaluateJson_DeadlinePassedBetweenExpressions_DoesNotStartTheNextExpression()
     {
-        ManualTimeProvider timeProvider = new(advanceOnRead: TimeSpan.FromSeconds(10));
+        ManualTimeProvider timeProvider = new(advanceOnRead: TimeSpan.FromSeconds(5));
         FakeLanguage language = new();
         JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
 
@@ -93,6 +93,154 @@ public sealed class TimeoutTests
         Assert.Equal("$[1]", exception.Path);
         Assert.Equal("b", exception.Expression);
         Assert.Equal(["a"], language.Calls);
+    }
+
+    // With plain quotes, the text is not valid JSON, and its markers are read before there is a document.
+    [Fact]
+    public void EvaluateJson_DeadlinePassedWhileTheTextIsRead_ThrowsEvaluationTimeoutForTheDocument()
+    {
+        ManualTimeProvider timeProvider = new();
+        int codes = 0;
+        EndFindingLanguage language = new(code =>
+        {
+            codes++;
+            timeProvider.Advance(TimeSpan.FromSeconds(15));
+
+            return code.IndexOf("}}", StringComparison.Ordinal);
+        });
+        JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
+
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => evaluator.EvaluateJson(
+                """["${{ "a" }}", "${{ "b" }}", "${{ "c" }}", "${{ "d" }}"]""",
+                new ExpressionContext(),
+                TestContext.Current.CancellationToken));
+
+        TimeoutException inner = Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Equal("The evaluation did not finish within 00:00:30.", inner.Message);
+        Assert.Equal(
+            "The evaluation did not finish within 00:00:30. It stopped while it read the JSON.",
+            exception.Message);
+        Assert.Equal("$", exception.Path);
+        Assert.Equal(string.Empty, exception.Expression);
+        Assert.Equal("Lexing", exception.Language);
+        Assert.Equal(2, codes);
+        Assert.Empty(language.Calls);
+    }
+
+    [Theory]
+    [InlineData("""["${{ a }}"]""")]
+    [InlineData("""["a"]""")]
+    public void EvaluateJson_DeadlinePassedWhileValidJsonIsRead_ThrowsEvaluationTimeoutForTheDocument(string json)
+    {
+        ManualTimeProvider timeProvider = new(advanceOnRead: TimeSpan.FromSeconds(30));
+        FakeLanguage language = new();
+        JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
+
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => evaluator.EvaluateJson(json, new ExpressionContext(), TestContext.Current.CancellationToken));
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Equal("$", exception.Path);
+        Assert.Equal(string.Empty, exception.Expression);
+        Assert.Empty(language.Calls);
+    }
+
+    // The clock is read at the start and for each object and array, and a last time at the end.
+    [Theory]
+    [InlineData("[[], {}, []]", 5)]
+    [InlineData("""{ "a": { "b": [] } }""", 5)]
+    [InlineData("[1, 2, 3]", 3)]
+    [InlineData("1", 2)]
+    public void EvaluateNode_DeadlinePassedInJsonWithoutExpressions_ThrowsEvaluationTimeoutForTheDocument(
+        string json,
+        int clockReads)
+    {
+        JsonNode? node = JsonNode.Parse(json);
+
+        for (int read = 1; read < clockReads; read++)
+        {
+            ManualTimeProvider timeProvider = new(advanceOnRead: TimeSpan.FromSeconds(30.0 / read));
+            JsonExpressionEvaluator evaluator = new(new FakeLanguage(), options: null, timeProvider);
+
+            JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+                () => evaluator.EvaluateNode(node, new ExpressionContext(), TestContext.Current.CancellationToken));
+
+            Assert.IsType<TimeoutException>(exception.InnerException);
+            Assert.Equal("$", exception.Path);
+            Assert.Equal(string.Empty, exception.Expression);
+        }
+    }
+
+    [Fact]
+    public void EvaluateNode_CallerCancelsInJsonWithoutExpressions_ThrowsOperationCanceled()
+    {
+        using CancellationTokenSource caller = new();
+        int reads = 0;
+        ManualTimeProvider timeProvider = new()
+        {
+            OnRead = () =>
+            {
+                reads++;
+
+                if (reads == 3)
+                {
+                    caller.Cancel();
+                }
+            },
+        };
+        JsonExpressionEvaluator evaluator = new(new FakeLanguage(), options: null, timeProvider);
+        JsonNode? node = JsonNode.Parse("[[], [], [], []]");
+
+        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
+            () => evaluator.EvaluateNode(node, new ExpressionContext(), caller.Token));
+
+        Assert.Equal(caller.Token, exception.CancellationToken);
+        Assert.Equal(3, reads);
+    }
+
+    [Fact]
+    public void EvaluateString_DeadlinePassedWhileItsMarkersAreRead_ThrowsEvaluationTimeoutWithTheString()
+    {
+        ManualTimeProvider timeProvider = new();
+        EndFindingLanguage language = new(code =>
+        {
+            timeProvider.Advance(TimeSpan.FromSeconds(15));
+
+            return code.IndexOf("}}", StringComparison.Ordinal);
+        });
+        JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
+        const string value = "${{ a }} ${{ b }} ${{ c }} ${{ d }}";
+
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => evaluator.EvaluateString(value, new ExpressionContext(), TestContext.Current.CancellationToken));
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.Equal(value, exception.Expression);
+        Assert.Equal(2, language.CodeLengths.Count);
+        Assert.Empty(language.Calls);
+    }
+
+    [Theory]
+    [InlineData("""["${{ "a" }}", "${{ "b" }}"]""")]
+    [InlineData("""["${{ a }}", "${{ b }}"]""")]
+    public void EvaluateJson_CallerCancelsWhileTheTextIsRead_ThrowsOperationCanceled(string json)
+    {
+        using CancellationTokenSource caller = new();
+        EndFindingLanguage language = new(code =>
+        {
+            caller.Cancel();
+
+            return code.IndexOf("}}", StringComparison.Ordinal);
+        });
+        JsonExpressionEvaluator evaluator = new(language);
+
+        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
+            () => evaluator.EvaluateJson(json, new ExpressionContext(), caller.Token));
+
+        Assert.Equal(caller.Token, exception.CancellationToken);
+        Assert.Single(language.CodeLengths);
+        Assert.Empty(language.Calls);
     }
 
     [Theory]

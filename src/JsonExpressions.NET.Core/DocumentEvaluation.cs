@@ -63,6 +63,7 @@ internal sealed class DocumentEvaluation
 
     private JsonObject EvaluateObject(JsonObject source)
     {
+        _evaluationDeadline.ThrowIfPassed();
         JsonObject result = new(source.Options);
         using IEnumerator<KeyValuePair<string, JsonNode?>> properties = ReadProperties(source);
         while (properties.MoveNext())
@@ -78,6 +79,7 @@ internal sealed class DocumentEvaluation
 
     private JsonArray EvaluateArray(JsonArray source)
     {
+        _evaluationDeadline.ThrowIfPassed();
         JsonArray result = new(source.Options);
         foreach (JsonNode? item in source)
         {
@@ -227,7 +229,7 @@ internal sealed class DocumentEvaluation
         }
         catch (Exception exception)
         {
-            throw CreateLanguageException(value, exception);
+            throw CreateFailure(value, exception);
         }
     }
 
