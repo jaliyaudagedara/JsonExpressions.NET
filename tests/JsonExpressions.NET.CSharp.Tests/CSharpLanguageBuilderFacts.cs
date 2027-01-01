@@ -18,10 +18,8 @@ public sealed class CSharpLanguageBuilderFacts
         "Language:ExpressionLanguageBuilder AddFunctions(String name, Delegate function)",
         "Language:ExpressionLanguageBuilder AddLibraries(IReadOnlyDictionary<String, Type> libraries)",
         "Language:ExpressionLanguageBuilder AddLibraries(String name, Type library)",
-        "Language:ExpressionLanguageBuilder AddReferences(Assembly[] references)",
         "Language:ExpressionLanguageBuilder AddReferences(IEnumerable<Assembly> references)",
         "Language:ExpressionLanguageBuilder AddUsings(IEnumerable<String> usings)",
-        "Language:ExpressionLanguageBuilder AddUsings(String[] usings)",
     ];
 
     protected override CSharpExpressionLanguageBuilder Start(int? maxResultLength = null)

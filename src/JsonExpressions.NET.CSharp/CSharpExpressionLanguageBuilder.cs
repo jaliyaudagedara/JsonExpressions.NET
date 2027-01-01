@@ -184,13 +184,7 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="references"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The language is already built.</exception>
-    public CSharpExpressionLanguageBuilder AddReferences(params Assembly[] references)
-    {
-        return AddReferences((IEnumerable<Assembly>)references);
-    }
-
-    /// <inheritdoc cref="AddReferences(Assembly[])"/>
-    public CSharpExpressionLanguageBuilder AddReferences(IEnumerable<Assembly> references)
+    public CSharpExpressionLanguageBuilder AddReferences(params IEnumerable<Assembly> references)
     {
         ArgumentNullException.ThrowIfNull(references);
         ThrowIfBuilt();
@@ -207,13 +201,7 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="usings"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">The language is already built.</exception>
-    public CSharpExpressionLanguageBuilder AddUsings(params string[] usings)
-    {
-        return AddUsings((IEnumerable<string>)usings);
-    }
-
-    /// <inheritdoc cref="AddUsings(string[])"/>
-    public CSharpExpressionLanguageBuilder AddUsings(IEnumerable<string> usings)
+    public CSharpExpressionLanguageBuilder AddUsings(params IEnumerable<string> usings)
     {
         ArgumentNullException.ThrowIfNull(usings);
         ThrowIfBuilt();
