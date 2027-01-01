@@ -57,13 +57,19 @@ public sealed class UnloadTests
         List<WeakReference> contexts =
         [
             TrackContext(first),
-            TrackContext(Compile(language, "2 + 2")),
+            CompileAnother(language),
         ];
 
         FillCache(language);
 
         Assert.Equal(1, GarbageCollection.CountAlive(contexts));
         GC.KeepAlive(first);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static WeakReference CompileAnother(CSharpExpressionLanguage language)
+        {
+            return TrackContext(Compile(language, "2 + 2"));
+        }
     }
 
     // A service that owns the language and gives it one of its own methods.
