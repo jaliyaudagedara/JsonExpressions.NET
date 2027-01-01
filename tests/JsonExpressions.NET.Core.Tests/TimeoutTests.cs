@@ -137,6 +137,28 @@ public sealed class TimeoutTests
         Assert.IsType<FormatException>(exception.InnerException);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EvaluateString_CallerCancelsWhileTheDeadlineIsChecked_ThrowsOperationCanceled(bool languageThrows)
+    {
+        using CancellationTokenSource caller = new();
+        ManualTimeProvider timeProvider = new();
+        FakeLanguage language = new(expression =>
+        {
+            timeProvider.Advance(TimeSpan.FromSeconds(30));
+            timeProvider.OnRead = caller.Cancel;
+
+            return languageThrows ? throw new FormatException() : JsonValue.Create(expression);
+        });
+        JsonExpressionEvaluator evaluator = new(language, options: null, timeProvider);
+
+        OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
+            () => evaluator.EvaluateString("${{ a }}", new ExpressionContext(), caller.Token));
+
+        Assert.Equal(caller.Token, exception.CancellationToken);
+    }
+
     // The token's timer is 30 real seconds away, so only the elapsed time can end the evaluation.
     [Fact]
     public void EvaluateString_DeadlinePassedAndTheLanguageThrowsAnotherException_ThrowsEvaluationTimeout()

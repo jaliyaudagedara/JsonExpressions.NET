@@ -14,12 +14,15 @@ internal sealed class ManualTimeProvider : TimeProvider
         _advanceOnRead = advanceOnRead;
     }
 
+    public Action? OnRead { get; set; }
+
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     public override long GetTimestamp()
     {
         long timestamp = _timestamp;
         Advance(_advanceOnRead);
+        OnRead?.Invoke();
 
         return timestamp;
     }

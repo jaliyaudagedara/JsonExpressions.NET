@@ -33,6 +33,7 @@ internal sealed class EvaluationDeadline : IDisposable
     /// </summary>
     public CancellationToken Token => _cancellationTokenSource.Token;
 
+    // Also true when the caller cancels, so read it before the token of the caller.
     // The token's timer runs on the thread pool, so it fires late when the pool is starved.
     public bool IsPassed => Token.IsCancellationRequested
         || (Timeout != System.Threading.Timeout.InfiniteTimeSpan
