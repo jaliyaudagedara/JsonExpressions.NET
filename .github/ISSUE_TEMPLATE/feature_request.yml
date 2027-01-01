@@ -15,4 +15,4 @@ body:
     id: proposal
     attributes:
       label: Proposal
-      description: How it could work, with an example document if it helps.
+      description: How it could work, with example JSON if it helps.
