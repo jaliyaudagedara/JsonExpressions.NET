@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -94,6 +95,12 @@ public sealed class StringAsNodeAnalyzer : DiagnosticAnalyzer
     private static bool IsLocalWithAString(IOperation value)
     {
         if (value is not ILocalReferenceOperation { Local: ILocalSymbol local })
+        {
+            return false;
+        }
+
+        // A variable that an out argument, a pattern or a deconstruction declares already has a value.
+        if (local.DeclaringSyntaxReferences[0].GetSyntax() is not VariableDeclaratorSyntax)
         {
             return false;
         }
