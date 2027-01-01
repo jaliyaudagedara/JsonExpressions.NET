@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Evaluates JsonExpressions.NET expressions as JavaScript with Jint.</Description>
+    <Description>Evaluates ${{ }} expressions in JSON. They are written in JavaScript and run by Jint, with limits on time and memory. Before you run expressions of people you do not trust, read the security page of the documentation.</Description>
     <PackageTags>$(PackageTags);jint;javascript</PackageTags>
   </PropertyGroup>
 

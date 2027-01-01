@@ -1,6 +1,6 @@
 # Samples
 
-There is one console app for each language package, with one small file for each feature. They need the .NET 10 SDK that [global.json](../global.json) asks for. Run them from the repository root:
+There is one console app for each language package, with one small file for each feature. They need the .NET SDK, version 10.0.405 or later. Run them from the repository root:
 
 ```shell
 dotnet run --project samples/JsonExpressions.NET.Samples.JavaScript

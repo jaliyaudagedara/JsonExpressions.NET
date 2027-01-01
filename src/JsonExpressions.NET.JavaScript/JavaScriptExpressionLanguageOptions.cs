@@ -13,7 +13,8 @@ public sealed class JavaScriptExpressionLanguageOptions
     /// <see cref="TimeoutException"/>.
     /// </summary>
     /// <remarks>
-    /// One long call to a built-in function can run past the limit. The longest value is about 24.8 days.
+    /// One long call to a built-in function, or reading very long code, can run past the limit. The longest value is
+    /// about 24.8 days.
     /// </remarks>
     public TimeSpan ExpressionTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -32,7 +33,7 @@ public sealed class JavaScriptExpressionLanguageOptions
     public long MaxMemoryBytes { get; set; } = 32L * 1024 * 1024;
 
     /// <summary>
-    /// Gets or sets how deep a function may call itself. The default is 256. A deeper call fails with a
+    /// Gets or sets how deep a function may call itself, approximately. The default is 256. A deeper call fails with a
     /// <see cref="Jint.Runtime.RecursionDepthOverflowException"/>.
     /// </summary>
     public int MaxRecursionDepth { get; set; } = 256;

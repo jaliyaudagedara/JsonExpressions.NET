@@ -94,7 +94,7 @@ A misspelt property gives `null`, not an error. If you get an error about null, 
 | `${{ order.items[0].price * 2 }}` | `20.20` |
 | `${{ order.items[0].price * 0.9m }}` | `9.090` |
 
-A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`. C# can't multiply a `decimal` with a `double`, such as `0.9`.
+A number from your data is a C# `decimal` when you calculate with it, so prices stay exact. Write your own numbers with an `m`: `${{ Math.Round(655.925m, 2, MidpointRounding.AwayFromZero) }}` gives `655.93`. Without the `m`, a number is a `double`. C# can't multiply it with a `decimal`, and a rounded price can be a cent off.
 
 Numbers and dates are written with the invariant culture, not the culture of the machine. To use another one, name it: `${{ string.Create(CultureInfo.GetCultureInfo("de-DE"), $"{order.items[0].price}") }}` gives `"10,10"`.
 
@@ -116,7 +116,7 @@ Write the body of a C# method, with `return`. For an example, see [An expression
 
 [`To<T>()`](json-expression-value.md#tot) also converts to a class of your app.
 
-If your app declares a value as an interface or a base class, the JSON can have only the properties of that type, or all those of its own class. To be sure that a property is hidden, put `[JsonIgnore]` on it.
+As in System.Text.Json, a result has the properties of its own class, but a value inside it, such as an item of a list, has only those of the type that it is declared as. To be sure that a property is hidden, put `[JsonIgnore]` on it.
 
 ## When you need a cast
 
@@ -155,7 +155,7 @@ A property with a name that C# already uses for every value, such as `ToString` 
 - The first use of an expression compiles it, so it is slow. After that it is fast. A language keeps the last 2,000 different expressions.
 - Expressions compile one after the other. With hundreds of different ones, the first evaluation can pass the [`EvaluationTimeout`](../evaluating.md#options), so raise it. With more than 2,000 in one JSON, they compile again each time.
 - Pass values that change as variables of the [context](../context.md), not in the text: `price * rate` is compiled once, but `price * 0.15m` and `price * 0.2m` are two expressions.
-- To give an object, return `new { ... }` itself, without `JsonSerializer`. Each different expression that gives a `new { ... }` to `JsonSerializer`, to `JsonValue.Create` or to a generic class of your own such as `Page<T>`, uses some memory until your app ends.
+- To give an object, return `new { ... }` itself. An expression that gives it to `JsonSerializer`, `JsonValue.Create` or a generic class of your own uses some memory until your app ends.
 
 ## Errors
 
@@ -164,7 +164,7 @@ The [exception](../errors.md) has the cause as its inner exception:
 | Inner exception | Cause |
 |---|---|
 | `InvalidOperationException` | The expression doesn't compile. The message is from the C# compiler, with the line and column in the expression |
-| `InvalidOperationException` | A value is null, missing or of another type, or the result can't be JSON, such as a function without `()` |
+| `InvalidOperationException` | A value is null, missing or of another type, or the result is a function without `()` |
 | `NullReferenceException`, `ArgumentNullException` | A value or an array is null or missing. Check the names of the properties |
 | `ArgumentException` | A variable has the name of a function or a library |
-| Any other | The expression threw it |
+| Any other | The expression threw it, or System.Text.Json can't write the result |

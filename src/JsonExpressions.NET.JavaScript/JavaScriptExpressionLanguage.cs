@@ -14,7 +14,8 @@ namespace JsonExpressions.NET.JavaScript;
 /// </summary>
 /// <remarks>
 /// Expressions can't use .NET or files, unless
-/// <see cref="JavaScriptExpressionLanguageOptions.ConfigureEngine"/> opens them.
+/// <see cref="JavaScriptExpressionLanguageOptions.ConfigureEngine"/> opens them. If you don't trust their authors, also
+/// run them in a separate process or container.
 /// </remarks>
 public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
 {

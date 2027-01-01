@@ -29,6 +29,8 @@ Evaluate it with example data, and compare the result with the JSON you expect: 
 
 Use example data for each case of a condition, because some mistakes show only when that code runs. A wrong variable name, such as `custmer.name`, throws an exception. A wrong property, such as `customer.nme`, gives `null`, so check the result too.
 
+Run these tests again when your app moves to a new version of .NET, because a few results can change.
+
 ## Options
 
 ```csharp
@@ -46,12 +48,14 @@ JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage(), opti
 
 If an evaluation passes a limit, you get a [`JsonExpressionException`](errors.md).
 
+There is no limit for the size of the JSON or for the number of evaluations at the same time, so limit both in your app. Each evaluation uses a thread until it ends.
+
 The limits for a single expression are options of the language: [JavaScript](javascript/options.md), [C#](csharp/options.md).
 
 ## Cancellation
 
 Each method takes a `CancellationToken` as its last argument. When it is cancelled, you get an `OperationCanceledException`.
 
-In JavaScript, a long call to a built-in function ends before the token takes effect.
+In JavaScript, a call to a built-in function can delay this. Such a call can take long, or never end. Reading a very long expression can delay it too.
 
 A C# expression can't be stopped while it runs. The timeout and the token take effect when it ends. Compiling a very complex expression can also take longer than the timeout.
