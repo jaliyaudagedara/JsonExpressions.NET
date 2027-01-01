@@ -181,13 +181,15 @@ public sealed partial class JsonExpressionValue :
     /// <inheritdoc/>
     string IFormattable.ToString(string? format, IFormatProvider? formatProvider)
     {
+        IFormatProvider provider = formatProvider ?? CultureInfo.InvariantCulture;
+
         if (string.IsNullOrEmpty(format))
         {
-            return ToString();
+            return _kind == JsonValueKind.Number ? WriteNumber(NumberFormatInfo.GetInstance(provider)) : ToString();
         }
 
         return _kind == JsonValueKind.Number
-            ? ParseNumber().ToString(format, formatProvider ?? CultureInfo.InvariantCulture)
+            ? ParseNumber().ToString(format, provider)
             : throw CreateFormatException(format);
     }
 
@@ -255,6 +257,14 @@ public sealed partial class JsonExpressionValue :
         }
 
         return number;
+    }
+
+    // The text of the JSON keeps every digit, also of a number that is too large for decimal.
+    private string WriteNumber(NumberFormatInfo numberFormatInfo)
+    {
+        return NumberText
+            .Replace("-", numberFormatInfo.NegativeSign, StringComparison.Ordinal)
+            .Replace(".", numberFormatInfo.NumberDecimalSeparator, StringComparison.Ordinal);
     }
 
     private IEnumerable<JsonExpressionValue?> Items()

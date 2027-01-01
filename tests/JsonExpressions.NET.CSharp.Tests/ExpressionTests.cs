@@ -446,6 +446,14 @@ public sealed class ExpressionTests
             TestEvaluator.WithJson("data", MemberNamesJson));
     }
 
+    [Theory]
+    [InlineData("string.Create(CultureInfo.GetCultureInfo(\"de-DE\"), $\"{data.total} {data.total:F1}\")", "\"24,70 24,7\"")]
+    [InlineData("string.Format(CultureInfo.GetCultureInfo(\"de-DE\"), \"{0} {0:F1}\", data.total)", "\"24,70 24,7\"")]
+    public void Evaluate_NumberInText_IsWrittenInTheCultureGiven(string expression, string expected)
+    {
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, TestEvaluator.WithJson("data", """{ "total": 24.70 }""")));
+    }
+
     [Fact]
     public void Evaluate_ThreadWithAnotherCulture_IsInvariantAndRestoresIt()
     {

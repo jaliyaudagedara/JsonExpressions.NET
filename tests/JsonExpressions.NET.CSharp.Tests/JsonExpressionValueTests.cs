@@ -628,12 +628,33 @@ public sealed class JsonExpressionValueTests
         try
         {
             Assert.Equal("24.7", Format(_order["total"]!, "F1", null));
+            Assert.Equal("24.70", Format(_order["total"]!, null, null));
             Assert.Equal("24,7", Format(_order["total"]!, "F1", CultureInfo.CurrentCulture));
         }
         finally
         {
             CultureInfo.CurrentCulture = culture;
         }
+    }
+
+    [Theory]
+    [InlineData("24.70", "24,70")]
+    [InlineData("-0.5", "~0,5")]
+    [InlineData("1000", "1000")]
+    [InlineData("1.5E-400", "1,5E~400")]
+    [InlineData("12345678901234567890123456789012345.5", "12345678901234567890123456789012345,5")]
+    [InlineData("\"1.5-2\"", "1.5-2")]
+    [InlineData("\"2026-12-22T09:30:00Z\"", "2026-12-22T09:30:00Z")]
+    [InlineData("[-1.5]", "[-1.5]")]
+    public void Format_WithoutFormat_WritesOnlyANumberWithTheSymbolsOfTheProvider(string json, string expected)
+    {
+        NumberFormatInfo numberFormatInfo = new()
+        {
+            NumberDecimalSeparator = ",",
+            NegativeSign = "~",
+        };
+
+        Assert.Equal(expected, Format(Parse(json), null, numberFormatInfo));
     }
 
     private static JsonArray CreateNestedArray(int depth)
