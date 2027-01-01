@@ -4,8 +4,8 @@ using System.Text.Json.Nodes;
 namespace JsonExpressions.NET.Core.Tests;
 
 /// <summary>
-/// Text that is not valid JSON because of the code in its markers: EvaluateJson takes that code as it is written. In
-/// the rows of the theories, <c>&lt;br&gt;</c> stands for a line feed in the text.
+/// Text that is not valid JSON because of the code in its markers: EvaluateJson reads each marker by itself, as JSON or
+/// as it is written. In the rows of the theories, <c>&lt;br&gt;</c> stands for a line feed in the text.
 /// </summary>
 public sealed class MarkersAsWrittenTests
 {

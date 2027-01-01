@@ -3,8 +3,8 @@ using System.Text.Json.Nodes;
 namespace JsonExpressions.NET.Core.Tests;
 
 /// <summary>
-/// Valid JSON with code that the language cannot read after JSON has read its backslashes: EvaluateJson then reads that
-/// string as it is written. The language of these tests cannot read a line feed or a tab.
+/// Valid JSON with code that a person typed: EvaluateJson reads each marker of that string by itself, as JSON or as it is
+/// written. The language of these tests cannot read a line feed or a tab.
 /// </summary>
 public sealed class StringsAsWrittenTests
 {
@@ -29,6 +29,33 @@ public sealed class StringsAsWrittenTests
         TestEvaluator.EvaluateJson("""{ "a": "${{ f('\\') + \"\u0041\" }}" }""", language);
 
         Assert.Equal(["f('\\') + \"A\""], language.Calls);
+    }
+
+    // Most programs write every slash the same way, so code with a plain one and an escaped one was typed.
+    [Theory]
+    [InlineData("""[ "${{ /a\/b\\/ }}" ]""", "/a\\/b\\\\/")]
+    [InlineData("""[ "${{ f('a\/b\\') }}" ]""", "f('a/b\\')")]
+    [InlineData("""[ "${{ /a\\/b\\/ }}" ]""", "/a\\/b\\/")]
+    [InlineData("""[ "/ \/ ${{ f('\\') }}" ]""", "f('\\')")]
+    public void EvaluateJson_CodeWithSlashes_IsTakenAsWrittenWhenOnlySomeAreEscaped(
+        string json,
+        string expectedExpression)
+    {
+        EndFindingLanguage language = CreateLanguage();
+
+        TestEvaluator.EvaluateJson(json, language);
+
+        Assert.Equal([expectedExpression], language.Calls);
+    }
+
+    [Fact]
+    public void EvaluateJson_SlashesInSeveralStrings_TakesEachStringByItself()
+    {
+        EndFindingLanguage language = CreateLanguage();
+
+        TestEvaluator.EvaluateJson("""[ "${{ /a\/b/ }}", "/ ${{ f('\n') }}", "/ ${{ g('\\') }}" ]""", language);
+
+        Assert.Equal(["/a\\/b/", "f('\\n')", "g('\\')"], language.Calls);
     }
 
     [Fact]

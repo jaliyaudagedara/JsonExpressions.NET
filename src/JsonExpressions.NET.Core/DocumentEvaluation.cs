@@ -222,8 +222,7 @@ internal sealed class DocumentEvaluation
         {
             IReadOnlyList<StringValueSegment>? segments = _stringsAsWritten is null
                 ? null
-                : StringValueParser.ParseAsLanguageReads(value, _language)
-                    ?? ParseAsWritten(_stringsAsWritten, stringIndex);
+                : ParseJsonString(_stringsAsWritten, value, stringIndex);
 
             return segments ?? StringValueParser.Parse(value, _language);
         }
@@ -244,8 +243,20 @@ internal sealed class DocumentEvaluation
         }
     }
 
-    // JSON has read the backslashes of the code, for example \n as a line break, and the language cannot read the
-    // result. So each marker is read by itself, as JSON or as it is written, if every marker then has an end.
+    private IReadOnlyList<StringValueSegment>? ParseJsonString(
+        StringsAsWritten stringsAsWritten,
+        string value,
+        int stringIndex)
+    {
+        IReadOnlyList<StringValueSegment>? segments = stringsAsWritten.HasTypedSlashes(stringIndex, value)
+            ? null
+            : StringValueParser.ParseAsLanguageReads(value, _language);
+
+        return segments ?? ParseAsWritten(stringsAsWritten, stringIndex);
+    }
+
+    // JSON has read the backslashes of the code, for example \n as a line break, and that is not the code that was
+    // typed. So each marker is read by itself, as JSON or as it is written, if every marker then has an end.
     private IReadOnlyList<StringValueSegment>? ParseAsWritten(StringsAsWritten stringsAsWritten, int stringIndex)
     {
         string json = $"\"{stringsAsWritten.Read(stringIndex)}\"";
