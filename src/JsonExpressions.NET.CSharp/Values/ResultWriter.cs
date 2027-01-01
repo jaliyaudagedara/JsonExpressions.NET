@@ -5,8 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Text.Json.Serialization;
-using JsonExpressions.NET.CSharp.Compiling;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.CSharp.Values;
 
@@ -34,11 +33,6 @@ namespace JsonExpressions.NET.CSharp.Values;
 /// </remarks>
 internal sealed class ResultWriter
 {
-    /// <summary>
-    /// What is wrong with a function as the result or inside it, to say after "The result is" or "The result holds".
-    /// </summary>
-    public const string FunctionProblem = "a function, which cannot be written as JSON. Add () to call it.";
-
     private const int QuotesLength = 2;
 
     // Throws instead of writing U+FFFD for an unpaired surrogate.
@@ -69,7 +63,7 @@ internal sealed class ResultWriter
     public void WriteInsideClass(object value)
     {
         if (value is IEnumerable and not (string or JsonExpressionValue or JsonNode)
-            && !HoldsTypeMadeByExpression(value.GetType()))
+            && !ResultTypes.HoldsTypeMadeByExpression(value.GetType()))
         {
             WriteOther(value, value.GetType());
         }
@@ -77,14 +71,6 @@ internal sealed class ResultWriter
         {
             Write(value);
         }
-    }
-
-    /// <summary>
-    /// Whether System.Text.Json would write the values of a type, but not as anything useful.
-    /// </summary>
-    public static bool IsTupleOrTask(Type type)
-    {
-        return type.IsAssignableTo(typeof(ITuple)) || IsTask(type);
     }
 
     public void WriteName(object key)
@@ -137,17 +123,14 @@ internal sealed class ResultWriter
                 _buffer?.ThrowIfTooLong(((bytes.LongLength + 2) / 3 * 4) + QuotesLength);
                 _jsonWriter.WriteBase64StringValue(bytes);
                 break;
-            case IEnumerable when HasOwnConverter(type) || !type.IsAssignableTo(typeof(IEnumerable)):
-                WriteOther(value, type);
+            case IDictionary dictionary when ResultTypes.IsList(type):
+                WriteDictionary(dictionary, ResultTypes.FindValueType(type));
                 break;
-            case IDictionary dictionary:
-                WriteDictionary(dictionary, FindValueType(type));
+            case IEnumerable pairs when ResultTypes.IsList(type) && ResultTypes.IsGenericDictionary(value.GetType()):
+                WritePairs(pairs, ResultTypes.FindValueType(type));
                 break;
-            case IEnumerable pairs when IsGenericDictionary(value.GetType()):
-                WritePairs(pairs, FindValueType(type));
-                break;
-            case IEnumerable items:
-                WriteArray(items, FindItemType(type));
+            case IEnumerable items when ResultTypes.IsList(type):
+                WriteArray(items, ResultTypes.FindItemType(type));
                 break;
             default:
                 WriteOther(value, type);
@@ -245,7 +228,7 @@ internal sealed class ResultWriter
     {
         ThrowIfNotJson(value);
 
-        if (IsMadeByExpression(type) || IsGeneric(type, typeof(KeyValuePair<,>)))
+        if (ResultTypes.IsMadeByExpression(type) || ResultTypes.IsGeneric(type, typeof(KeyValuePair<,>)))
         {
             WriteProperties(value, type);
         }
@@ -267,7 +250,10 @@ internal sealed class ResultWriter
 
         foreach (PropertyInfo property in type.GetProperties())
         {
-            WriteProperty(property.Name, property.GetValue(value), IgnoreTypeOfDotNet(property.PropertyType));
+            WriteProperty(
+                property.Name,
+                property.GetValue(value),
+                ResultTypes.IgnoreTypeOfDotNet(property.PropertyType));
         }
 
         _jsonWriter.WriteEndObject();
@@ -291,10 +277,10 @@ internal sealed class ResultWriter
     {
         string? problem = value switch
         {
-            Delegate => FunctionProblem,
+            Delegate => LanguageMessages.FunctionProblem,
             Exception => "an exception, which cannot be written as JSON. Throw it, or return its message.",
             ITuple => "a tuple, whose names are lost in JSON. Use new { ... } instead.",
-            _ when IsTask(value.GetType()) =>
+            _ when ResultTypes.IsTask(value.GetType()) =>
                 "a task, which cannot be written as JSON. Return the task's value instead.",
             _ when FindNotFinite(value) is double number =>
                 $"{number.ToString(CultureInfo.InvariantCulture)}, which is not a number in JSON.",
@@ -319,7 +305,7 @@ internal sealed class ResultWriter
             JsonExpressionValue { Node: JsonValue } data => data.ToString(),
             Enum => JsonSerializer.SerializeToNode(key, type, JsonOptions.EnumNames)!.ToString(),
             JsonExpressionValue or IEnumerable => throw CreateKeyException(),
-            _ when IsMadeByExpression(type) => throw CreateKeyException(),
+            _ when ResultTypes.IsMadeByExpression(type) => throw CreateKeyException(),
             _ => JsonSerializer.SerializeToNode(key, type, JsonOptions.Write) is JsonValue jsonValue
                 ? JsonExpressionValue.FromNode(jsonValue)!.ToString()
                 : throw CreateKeyException(),
@@ -330,73 +316,5 @@ internal sealed class ResultWriter
     {
         return new InvalidOperationException(
             "The result holds a dictionary whose keys cannot be property names. Use text or numbers as keys.");
-    }
-
-    // Type.IsCollectible is also true for the types of an app that is a plugin, and for a generic class of the app that
-    // holds an anonymous type.
-    private static bool IsMadeByExpression(Type type)
-    {
-        return AssemblyLoader.HasLoaded(type.Assembly);
-    }
-
-    // For an array, the arguments are those of the type of its items.
-    private static bool HoldsTypeMadeByExpression(Type type)
-    {
-        return IsMadeByExpression(type) || type.GetGenericArguments().Any(HoldsTypeMadeByExpression);
-    }
-
-    private static bool HasOwnConverter(Type type)
-    {
-        return type.IsDefined(typeof(JsonConverterAttribute), inherit: false);
-    }
-
-    private static bool IsGenericDictionary(Type type)
-    {
-        return type.GetInterfaces().Any(
-            contract => IsGeneric(contract, typeof(IDictionary<,>))
-                || IsGeneric(contract, typeof(IReadOnlyDictionary<,>)));
-    }
-
-    private static Type? FindItemType(Type sequenceType)
-    {
-        return IgnoreTypeOfDotNet(FindEnumerated(sequenceType));
-    }
-
-    // A generic dictionary is a sequence of KeyValuePair<TKey, TValue>.
-    private static Type? FindValueType(Type dictionaryType)
-    {
-        Type? pairType = FindEnumerated(dictionaryType);
-
-        return pairType is not null && IsGeneric(pairType, typeof(KeyValuePair<,>))
-            ? IgnoreTypeOfDotNet(pairType.GetGenericArguments()[1])
-            : null;
-    }
-
-    private static Type? FindEnumerated(Type type)
-    {
-        Type? contract = IsGeneric(type, typeof(IEnumerable<>))
-            ? type
-            : Array.Find(type.GetInterfaces(), candidate => IsGeneric(candidate, typeof(IEnumerable<>)));
-
-        return contract?.GetGenericArguments()[0];
-    }
-
-    // System.Text.Json writes {} for a value that is declared as a type of the core library, such as IComparable or
-    // ValueType. Null means that the value is written by its own class.
-    private static Type? IgnoreTypeOfDotNet(Type? declaredType)
-    {
-        return declaredType?.Assembly == typeof(object).Assembly && !declaredType.IsAssignableTo(typeof(IEnumerable))
-            ? null
-            : declaredType;
-    }
-
-    private static bool IsTask(Type type)
-    {
-        return type.IsAssignableTo(typeof(Task)) || type == typeof(ValueTask) || IsGeneric(type, typeof(ValueTask<>));
-    }
-
-    private static bool IsGeneric(Type type, Type definition)
-    {
-        return type.IsGenericType && type.GetGenericTypeDefinition() == definition;
     }
 }

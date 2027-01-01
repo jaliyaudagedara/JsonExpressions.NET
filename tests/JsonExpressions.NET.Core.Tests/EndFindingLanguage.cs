@@ -20,7 +20,7 @@ internal sealed class EndFindingLanguage : IExpressionLanguage
     /// </summary>
     public static EndFindingLanguage WithQuotesAndBraces()
     {
-        return new EndFindingLanguage(code => ExpressionEnd.FindDefault(code));
+        return new EndFindingLanguage(code => MarkerEndFinder.FindDefault(code));
     }
 
     /// <summary>

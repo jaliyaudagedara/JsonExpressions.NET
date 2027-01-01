@@ -5,6 +5,8 @@ namespace JsonExpressions.NET;
 /// </summary>
 internal sealed class EvaluationDeadline : IDisposable
 {
+    private readonly TimeSpan _timeout;
+
     private readonly TimeProvider _timeProvider;
 
     private readonly CancellationTokenSource _cancellationTokenSource;
@@ -16,15 +18,13 @@ internal sealed class EvaluationDeadline : IDisposable
     /// <param name="callerToken">The token of the caller.</param>
     public EvaluationDeadline(TimeSpan timeout, TimeProvider timeProvider, CancellationToken callerToken)
     {
-        Timeout = timeout;
+        _timeout = timeout;
         CallerToken = callerToken;
         _timeProvider = timeProvider;
         _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
         _cancellationTokenSource.CancelAfter(timeout);
         _startTimestamp = timeProvider.GetTimestamp();
     }
-
-    public TimeSpan Timeout { get; }
 
     public CancellationToken CallerToken { get; }
 
@@ -36,8 +36,26 @@ internal sealed class EvaluationDeadline : IDisposable
     // Also true when the caller cancels, so read it before the token of the caller.
     // The token's timer runs on the thread pool, so it fires late when the pool is starved.
     public bool IsPassed => Token.IsCancellationRequested
-        || (Timeout != System.Threading.Timeout.InfiniteTimeSpan
-            && _timeProvider.GetElapsedTime(_startTimestamp) >= Timeout);
+        || (_timeout != Timeout.InfiniteTimeSpan
+            && _timeProvider.GetElapsedTime(_startTimestamp) >= _timeout);
+
+    /// <exception cref="OperationCanceledException">The caller cancelled.</exception>
+    /// <exception cref="TimeoutException">The time limit has passed.</exception>
+    public void ThrowIfPassed()
+    {
+        bool isPassed = IsPassed;
+        CallerToken.ThrowIfCancellationRequested();
+
+        if (isPassed)
+        {
+            throw CreateTimeoutException();
+        }
+    }
+
+    public TimeoutException CreateTimeoutException()
+    {
+        return new TimeoutException($"The evaluation did not finish within {_timeout}.");
+    }
 
     public void Dispose()
     {

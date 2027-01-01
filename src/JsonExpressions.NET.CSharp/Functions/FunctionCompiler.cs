@@ -5,7 +5,6 @@ using JsonExpressions.NET.CSharp.Parsing;
 using JsonExpressions.NET.Shared;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace JsonExpressions.NET.CSharp.Functions;
 
@@ -52,7 +51,7 @@ internal static class FunctionCompiler
 
         return parsedExpression.Error is null
             ? parsedExpression
-            : throw CreateRefusedException(function.Name, parsedExpression.Error);
+            : throw FunctionErrors.CreateRefusedException(function.Name, parsedExpression.Error);
     }
 
     private static CompiledFunctions CompileOnThisThread(
@@ -62,39 +61,25 @@ internal static class FunctionCompiler
         LibraryTypes libraryTypes,
         CompilationScope compilationScope)
     {
-        List<FunctionLambda> lambdas = [];
-        foreach ((string name, ParsedExpression parsedExpression) in texts)
-        {
-            (FunctionLambda? lambda, CompileError? compileError) = FunctionLambda.Create(
-                name,
-                parsedExpression,
-                existing.NextClassName,
-                libraryTypes.Directives,
-                compilationScope);
-
-            lambdas.Add(lambda ?? throw CreateRefusedException(name, compileError!));
-        }
-
-        // Until C# has found the return type of a method, it has that of the data.
-        Dictionary<string, SyntaxTree> files = lambdas.ToDictionary(
-            lambda => lambda.Name,
-            lambda => lambda.CreateMethodFile(
-                lambda.Syntax.ReturnType ?? SyntaxFactory.ParseTypeName(SourceNames.JsonExpressionValueType)));
+        List<FunctionLambda> lambdas =
+        [
+            .. texts.Select(
+                text => FunctionLambda.Create(
+                    text.Key,
+                    text.Value,
+                    existing.NextClassName,
+                    libraryTypes.Directives,
+                    compilationScope)),
+        ];
         string properties = GeneratedSource.CreateProperties(
             texts.Values.SelectMany(text => text.PropertyNames).Distinct());
         CSharpFunction[] delegates = [.. functions.Where(function => function.Delegate is not null)];
-
-        foreach ((string name, SyntaxTree file) in DelegateFunctions.CreateFieldFiles(delegates, existing))
-        {
-            files.Add(name, file);
-        }
-
+        Dictionary<string, SyntaxTree> files = DelegateFunctions.CreateFieldFiles(delegates, existing);
         CSharpCompilation compilation = CompilationFactory.Create(
             $"{SourceNames.FunctionsAssemblyName}{existing.Assemblies.Length}",
             [
                 CompilationFactory.Parse(properties),
                 DelegateFunctions.CreateClassFile(existing),
-                .. lambdas.Select(lambda => lambda.File),
                 .. files.Values,
             ],
             compilationScope,
@@ -104,22 +89,13 @@ internal static class FunctionCompiler
             ],
             existing.References);
 
-        foreach (FunctionLambda lambda in ReturnTypeFinder.OrderByCalls(compilation, lambdas))
+        foreach ((string name, SyntaxTree file) in CreateMethodFiles(compilation, lambdas))
         {
-            (TypeSyntax? returnType, CompileError? compileError) = ReturnTypeFinder.Find(compilation, lambda);
-
-            if (returnType is null)
-            {
-                throw CreateRefusedException(lambda.Name, compileError!);
-            }
-
-            SyntaxTree file = lambda.CreateMethodFile(returnType);
-            compilation = compilation.ReplaceSyntaxTree(files[lambda.Name], file);
-            files[lambda.Name] = file;
+            files.Add(name, file);
+            compilation = compilation.AddSyntaxTrees(file);
         }
 
-        (byte[]? image, ImmutableArray<Diagnostic> diagnostics) = CompilationFactory.Emit(
-            compilation.RemoveSyntaxTrees(lambdas.Select(lambda => lambda.File)));
+        (byte[]? image, ImmutableArray<Diagnostic> diagnostics) = CompilationFactory.Emit(compilation);
 
         return image is null
             ? throw CreateException(diagnostics, files)
@@ -128,6 +104,28 @@ internal static class FunctionCompiler
                 [.. existing.Assemblies, AssemblyLoader.Load(image, existing.Assemblies)],
                 [.. existing.References, MetadataReference.CreateFromImage(image)],
                 [.. existing.Delegates, .. delegates.Select(function => function.Delegate!)]);
+    }
+
+    // The lambdas are only in the compilation of this method, which finds their return types.
+    private static Dictionary<string, SyntaxTree> CreateMethodFiles(
+        CSharpCompilation compilation,
+        List<FunctionLambda> lambdas)
+    {
+        // Until C# has found the return type of a method, it has that of the data.
+        Dictionary<string, SyntaxTree> files = lambdas.ToDictionary(
+            lambda => lambda.Name,
+            lambda => lambda.CreateMethodFile(
+                lambda.Syntax.ReturnType ?? SyntaxFactory.ParseTypeName(SourceNames.JsonExpressionValueType)));
+        compilation = compilation.AddSyntaxTrees(lambdas.Select(lambda => lambda.File).Concat(files.Values));
+
+        foreach (FunctionLambda lambda in ReturnTypeFinder.OrderByCalls(compilation, lambdas))
+        {
+            SyntaxTree file = lambda.CreateMethodFile(ReturnTypeFinder.Find(compilation, lambda));
+            compilation = compilation.ReplaceSyntaxTree(files[lambda.Name], file);
+            files[lambda.Name] = file;
+        }
+
+        return files;
     }
 
     // C# finds some errors only when it writes the assembly. Their positions are not those of the text.
@@ -143,21 +141,12 @@ internal static class FunctionCompiler
 
             if (compileError is not null)
             {
-                return CreateRefusedException(name, compileError);
+                return FunctionErrors.CreateRefusedException(name, compileError);
             }
         }
 
         return new InvalidOperationException(
             $"{CSharpExpressionLanguage.LanguageName} cannot use the functions.",
             CompileError.FromFirst(diagnostics, _ => null)!.ToException());
-    }
-
-    private static InvalidOperationException CreateRefusedException(string name, CompileError compileError)
-    {
-        return BuilderErrors.CreateRefusedException(
-            CSharpExpressionLanguage.LanguageName,
-            LanguageMessages.FunctionKind,
-            name,
-            compileError.ToException());
     }
 }

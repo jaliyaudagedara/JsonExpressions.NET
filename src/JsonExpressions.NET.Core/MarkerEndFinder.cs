@@ -3,7 +3,7 @@ namespace JsonExpressions.NET;
 /// <summary>
 /// Finds the <c>}}</c> that ends an expression.
 /// </summary>
-internal static class ExpressionEnd
+internal static class MarkerEndFinder
 {
     private const int FirstCopyLength = 256;
 

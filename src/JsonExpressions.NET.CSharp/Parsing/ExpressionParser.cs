@@ -89,7 +89,7 @@ internal static class ExpressionParser
     {
         // The method ends on a line of its own, because the text can end with a comment.
         string source = $"{MethodStart}{text}{MethodEnd}";
-        SyntaxNode file = CSharpSyntaxTree.ParseText(source, CompilationFactory.ParseOptions).GetRoot();
+        SyntaxNode file = CompilationFactory.Parse(source).GetRoot();
 
         return Read(
             text,
@@ -106,7 +106,7 @@ internal static class ExpressionParser
 
         // Roslyn leaves out what comes after the line on which an expression ends: comments and directives.
         int end = syntax.FullSpan.End;
-        SyntaxTree rest = CSharpSyntaxTree.ParseText(source[end..], CompilationFactory.ParseOptions);
+        SyntaxTree rest = CompilationFactory.Parse(source[end..]);
         List<(SyntaxTrivia Trivia, int Position)> allTrivia =
         [
             .. syntax.DescendantTrivia().Select(trivia => (trivia, trivia.SpanStart)),

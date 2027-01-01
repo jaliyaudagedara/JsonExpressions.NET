@@ -1,6 +1,7 @@
 using Acornima;
 using Acornima.Ast;
 using Jint;
+using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.JavaScript.Parsing;
 
@@ -22,10 +23,17 @@ internal sealed class FunctionParser
         _isStrict = isStrict;
     }
 
+    /// <exception cref="ArgumentException">There is no text.</exception>
     /// <exception cref="ParseErrorException">The text has a syntax error.</exception>
     /// <exception cref="ScriptPreparationException">The text is nested deeper than Jint allows.</exception>
-    public Prepared<Script> Parse(string text)
+    public Prepared<Script> Parse(string? text)
     {
+        // A dictionary can give a null text.
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new ArgumentException(LanguageMessages.FunctionHasNoText);
+        }
+
         try
         {
             return Engine.PrepareScript(string.Concat(Prefix, text, Suffix), strict: _isStrict);

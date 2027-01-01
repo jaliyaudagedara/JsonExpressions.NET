@@ -110,6 +110,7 @@ public sealed partial class JsonExpressionValue :
     /// Gets a property of an object, or <see langword="null"/> when it is missing.
     /// </summary>
     /// <exception cref="InvalidOperationException">The value is null or missing, or is not an object.</exception>
+    // Public, because the generated code calls it from another assembly.
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static JsonExpressionValue? GetProperty(JsonExpressionValue? value, string name)
     {
@@ -162,7 +163,7 @@ public sealed partial class JsonExpressionValue :
             JsonValueKind.Number => ExactNumber.GetHashCode(),
 
             // Added, because the order of an object's properties does not matter to Equals.
-            JsonValueKind.Object => GetProperties().Aggregate(
+            JsonValueKind.Object => ReadProperties().Aggregate(
                 0,
                 (sum, property) => unchecked(sum + HashCode.Combine(property.Key, property.Value))),
             JsonValueKind.Array => Items().Aggregate(0, HashCode.Combine),
@@ -227,7 +228,7 @@ public sealed partial class JsonExpressionValue :
         return value ?? throw CreateNothingBeforeException("call", method);
     }
 
-    internal IEnumerable<KeyValuePair<string, JsonExpressionValue?>> GetProperties()
+    internal IEnumerable<KeyValuePair<string, JsonExpressionValue?>> ReadProperties()
     {
         return _kind == JsonValueKind.Object
             ? Node.AsObject().Select(property => KeyValuePair.Create(property.Key, FromNode(property.Value)))

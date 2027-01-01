@@ -6,7 +6,7 @@ namespace JsonExpressions.NET;
 /// Reads text in which the code of a marker can be JSON, or as its author typed it, with its quotes, backslashes and
 /// line breaks. Each marker is read by itself. Everything else keeps the rules of JSON.
 /// </summary>
-internal sealed class MarkersAsWritten
+internal sealed class MarkerRewriter
 {
     private readonly string _json;
 
@@ -14,7 +14,7 @@ internal sealed class MarkersAsWritten
 
     private readonly JsonRewrite _jsonRewrite;
 
-    private MarkersAsWritten(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
+    private MarkerRewriter(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
     {
         _json = json;
         _language = language;
@@ -29,9 +29,9 @@ internal sealed class MarkersAsWritten
     /// <param name="language">The language, which finds the end of each marker.</param>
     /// <param name="jsonRewrite">Gets the code as JSON.</param>
     /// <returns>The index of the marker for which the language finds no end, or -1.</returns>
-    public static int Read(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
+    public static int Rewrite(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
     {
-        return new MarkersAsWritten(json, language, jsonRewrite).ReadDocument();
+        return new MarkerRewriter(json, language, jsonRewrite).ReadDocument();
     }
 
     private int ReadDocument()
@@ -121,9 +121,9 @@ internal sealed class MarkersAsWritten
     // Returns the index after the marker, or -1 when its code has no end, neither as written nor as JSON.
     private int ReadMarker(int codeStart)
     {
-        foreach (string text in ExpressionEnd.GetCopies(_json, codeStart))
+        foreach (string text in MarkerEndFinder.GetCopies(_json, codeStart))
         {
-            int codeLength = ExpressionEnd.FindInCopy(_language, text);
+            int codeLength = MarkerEndFinder.FindInCopy(_language, text);
             int markerEnd = codeLength < 0 ? -1 : codeLength + StringValueParser.MarkerEnd.Length;
             int jsonMarkerEnd = FindEndAsJson(markerEnd < 0 ? text : text[..markerEnd], markerEnd);
 
@@ -155,7 +155,7 @@ internal sealed class MarkersAsWritten
         }
 
         JsonStringContent jsonStringContent = JsonStringContent.Read(text);
-        int codeLength = ExpressionEnd.FindInCopy(_language, jsonStringContent.Characters);
+        int codeLength = MarkerEndFinder.FindInCopy(_language, jsonStringContent.Characters);
 
         if (codeLength < 0)
         {
