@@ -126,22 +126,21 @@ internal sealed class DocumentEvaluation
         {
             output = convert(_language.Evaluate(expression, _expressionContext, _evaluationDeadline.Token));
         }
-        catch (Exception exception) when (_evaluationDeadline.CallerToken.IsCancellationRequested)
-        {
-            // With the token of the caller: the language has another one, whose source is disposed once the evaluation
-            // ends.
-            throw new OperationCanceledException(
-                "The expression was cancelled.",
-                exception,
-                _evaluationDeadline.CallerToken);
-        }
-        catch (Exception) when (_evaluationDeadline.IsPassed)
-        {
-            throw CreateTimeoutException(expression);
-        }
         catch (Exception exception)
         {
-            throw CreateLanguageException(expression, exception);
+            bool isPassed = _evaluationDeadline.IsPassed;
+
+            if (_evaluationDeadline.CallerToken.IsCancellationRequested)
+            {
+                // With the token of the caller: the language has another one, whose source is disposed once the
+                // evaluation ends.
+                throw new OperationCanceledException(
+                    "The expression was cancelled.",
+                    exception,
+                    _evaluationDeadline.CallerToken);
+            }
+
+            throw isPassed ? CreateTimeoutException(expression) : CreateLanguageException(expression, exception);
         }
 
         // A language can ignore the token, and an evaluation must not succeed after its time is over.
@@ -159,9 +158,10 @@ internal sealed class DocumentEvaluation
 
     private void ThrowIfCanceledOrPastDeadline(string expression)
     {
+        bool isPassed = _evaluationDeadline.IsPassed;
         _evaluationDeadline.CallerToken.ThrowIfCancellationRequested();
 
-        if (_evaluationDeadline.IsPassed)
+        if (isPassed)
         {
             throw CreateTimeoutException(expression);
         }
