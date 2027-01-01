@@ -41,10 +41,11 @@ With the [example data](../example-data.md):
 
 - A function can't read the variables. Pass it what it needs, as `taxRate` here.
 - Make a function thread-safe: several threads can call it at the same time.
+- The types of its parameters and its result must be public. To return a `new { ... }`, write `object` before the parameters: `object (string name) => new { name }`.
 
 ## Parameters
 
-Use `decimal`, `string` or `bool` for a single value. For another type, such as `int`, the expression [needs a cast](README.md#when-you-need-a-cast). Use `JsonExpressionValue` for an object or an array.
+Use `decimal`, `string` or `bool` for a single value. For another type, such as `int`, the expression [needs a cast](README.md#when-you-need-a-cast). For a `decimal?`, write `(decimal?)order.discount` if the value can be null or missing. Use `JsonExpressionValue` for an object or an array.
 
 To get a class of your app from a `JsonExpressionValue`, call [`To<T>()`](json-expression-value.md#tot):
 

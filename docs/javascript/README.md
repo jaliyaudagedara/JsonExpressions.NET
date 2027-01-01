@@ -28,6 +28,8 @@ Hi JOHN DOE
 
 You can use all the JavaScript that [Jint supports](https://github.com/sebastienros/jint#features), such as `Map`, `Date`, regular expressions, destructuring, classes and `try`/`catch`. `import` doesn't work.
 
+To run expressions of people you don't trust, see [Security](../security.md).
+
 The examples below are common cases, not a full list. They use the [example data](../example-data.md).
 
 ## Reading data
@@ -62,6 +64,7 @@ A misspelt property gives `null`, not an error.
 |---|---|
 | `${{ order.items[0].price }}` | `10.10`. A number you only read stays as it is |
 | `${{ order.items[0].price * 2 }}` | `20.2`. JavaScript drops the last zero |
+| `${{ 'Price: ' + order.items[0].price }}` | `"Price: 10.1"`, for the same reason |
 | `${{ (order.items[0].price * 2).toFixed(2) }}` | `"20.20"`, as text |
 | `${{ order.discount * 2 }}` | `null`, because there is no `discount` |
 
@@ -69,17 +72,23 @@ A rounded price can be a cent off, because JavaScript has no `decimal`: `${{ Mat
 
 An integer in your data that is larger than 9007199254740991 is a `BigInt`. Calculate with `1n`, not `1`: `${{ order.id + 1n }}` gives `12345678901234567891`.
 
-Numbers are formatted with the invariant culture, not the culture of the machine.
+Numbers are formatted with the invariant culture, not the culture of the machine. `toLocaleString` and `Intl` format most languages like English: `${{ (1234.5).toLocaleString('de-DE') }}` gives `"1,234.5"`.
 
 ## Several statements
 
 With several statements, `return` the value. For an example, see [An expression over several lines](../syntax.md#an-expression-over-several-lines). You can also leave out `return`. The result is then the value of the last statement.
+
+If the result is a promise, you get its value. `await` works only inside an `async` function.
+
+The result is written as `JSON.stringify` writes it, so a `Map` or a `Set` gives `{}`. Use `Object.fromEntries(map)` or `[...set]` instead.
 
 To give an object, write parentheses around it, because JavaScript reads a `{` at the start as a block: `${{ ({ name: customer.name }) }}` gives `{"name":"John Doe"}`. The same goes for an arrow function: `item => ({ name: item.name })`.
 
 ## Backslashes
 
 With `EvaluateJson`, `/\d+/`, `/a\/b/` and `'\n'` work as you write them. In a marker on one line without a plain `"`, JSON turns `\\` into `\`, so `'a\\b'` becomes `'a\b'`. To keep both, write the code with double quotes or over several lines: `"${{ "a\\b" }}"` gives `"a\\b"`.
+
+Some programs write `</` as `<\/` in JSON. An expression gives the same result either way.
 
 ## Dates
 

@@ -6,7 +6,7 @@ Expressions are code. Know who writes them:
 |---|---|---|
 | An expression can use | The variables, functions and libraries you give it | Everything your app can: files, network, environment variables |
 | Limits | [Time, memory, statements and more](javascript/options.md) | [The length of the result](csharp/options.md) |
-| Can be stopped while it runs | Yes, but one long call to a built-in function can run past the time and memory limits | No |
+| Can be stopped while it runs | Yes, but one call to a built-in function can run past the time and memory limits, or never end. Reading very long code can run past the time limit too | No |
 
 ## If you don't trust the authors
 
@@ -14,6 +14,7 @@ Expressions are code. Know who writes them:
 
 - Evaluate in a separate process or container with a memory limit, because an expression can end the process it runs in.
 - Stop that process from outside if it takes too long.
+- [Limit the size of the JSON and the number of evaluations](evaluating.md#options).
 - Keep the default limits, or set lower ones.
 - Pass only the variables that the author may see.
 - Don't open .NET, files or modules with [`ConfigureEngine`](javascript/options.md#jints-own-options).
@@ -41,6 +42,9 @@ JsonNode? result = evaluator.EvaluateJson("""
     }
     """, expressionContext);
 ```
+
+- Don't evaluate a result again. A `${{ }}` that the user typed would then run.
+- Limit the length of the text, because some built-in functions are slow with long text.
 
 ## Your data in exceptions
 

@@ -38,7 +38,7 @@ Cause: Cannot read 'number': the value before it is null or missing. Use '?.' to
 - If a `${{` is not closed, or has nothing in it, there is no inner exception, and `Language` is `null`. The `Message` says what is wrong, and `Expression` is the whole string.
 - `EvaluateJson` and `EvaluateNode` can also throw a [`JsonException`](#text-that-is-not-json). Catch both if other people write the JSON.
 - `Language` is the name of the language, `JavaScript` or `C#`.
-- After a timeout, the inner exception is a `TimeoutException`. If the whole evaluation took too long, the `Message` starts with `The evaluation did not finish`.
+- After a timeout, the inner exception is a `TimeoutException`. If the whole evaluation took too long, the `Message` starts with `The evaluation did not finish`. If the JSON could not be read in time, `Path` is `$` and `Expression` is empty.
 - The inner exception can contain [your data](security.md#your-data-in-exceptions).
 
 See also the errors of [JavaScript](javascript/README.md#errors) and [C#](csharp/README.md#errors) expressions.

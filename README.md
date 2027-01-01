@@ -48,6 +48,8 @@ JSON can hold data, but no logic. With JsonExpressions.NET, you write the logic 
 - **Results keep their type.** `freeShipping` above is a boolean, not text. An expression can also give an object or an array.
 - **Expressions can call your own functions and libraries.**
 
+If only the values in your JSON change, and not the logic, you don't need it: set them in your app.
+
 ## Install
 
 | Package | Expressions | Example |
@@ -62,7 +64,7 @@ dotnet add package JsonExpressions.NET.JavaScript --prerelease
 dotnet add package JsonExpressions.NET.CSharp --prerelease
 ```
 
-Both need .NET 10 or later. See [Choosing a language][choosing].
+Both need .NET 10 or later, and are tested on .NET 10 and .NET 11. See [Choosing a language][choosing].
 
 ## Quick start
 
@@ -103,7 +105,7 @@ ExpressionContext expressionContext = new ExpressionContext()
     .WithString("shopName", "Paper Shop");
 ```
 
-`WithJson` takes JSON text, `WithNode` takes a `JsonNode`, number, boolean or date, and `WithString` takes plain text. For an object of your app, see [Context][context].
+`WithJson` takes JSON text, `WithNode` takes a `JsonNode`, number, boolean, `DateTime` or `DateTimeOffset`, and `WithString` takes plain text. For an object of your app, use `WithNode("order", JsonSerializer.SerializeToNode(order, JsonSerializerOptions.Web))`. More in [Context][context].
 
 ### JavaScript expressions
 
@@ -191,7 +193,7 @@ Console.WriteLine(result);
 
 The result is the same, but the totals of the lines are `20.20` and `4.50`, because C# expressions calculate with `decimal`.
 
-`EvaluateJson` takes JSON text. For a `JsonNode` you already have, use `EvaluateNode`, and for a single string, `EvaluateString`. More in [Evaluating][evaluating].
+`EvaluateJson` takes JSON text. Expressions in it can have plain quotes and line breaks, which other JSON parsers don't accept. For a `JsonNode` you already have, use `EvaluateNode`, and for a single string, `EvaluateString`. More in [Evaluating][evaluating].
 
 ### In your app
 

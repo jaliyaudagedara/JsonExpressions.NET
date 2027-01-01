@@ -69,7 +69,7 @@ internal static class FunctionsSample
 
     private static OrderSummary Summarize(JsonExpressionValue placedAt, decimal total)
     {
-        string placedOn = placedAt.To<DateTimeOffset>().ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        string placedOn = placedAt.To<DateTimeOffset>().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         return new OrderSummary(placedOn, total);
     }

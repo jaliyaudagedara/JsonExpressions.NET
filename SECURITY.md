@@ -23,7 +23,7 @@ Out of scope, as known limitations (see also [docs/security.md](docs/security.md
 JavaScript:
 
 - `MaxMemoryBytes` is not a hard cap.
-- A single built-in call can run past a time limit, because the limits are checked between steps. The fix belongs in Jint.
+- A single built-in call can run past a time limit, or never end, because the limits are checked between steps. Reading very long code can run past it too. The fix belongs in Jint.
 - Jint is not an operating system security boundary. An escape from its engine is still in scope.
 - `ConfigureEngine` can remove the limits or open .NET access, also for functions that a builder adds later.
 

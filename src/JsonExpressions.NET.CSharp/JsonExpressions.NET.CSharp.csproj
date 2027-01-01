@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Evaluates JsonExpressions.NET expressions as C# with Roslyn. An expression can do anything your app can: there is no sandbox. Only run expressions from people you trust.</Description>
+    <Description>Evaluates ${{ }} expressions in JSON. They are written in C# and compiled by Roslyn. An expression can do anything your app can: there is no sandbox. Only run expressions from people you trust.</Description>
     <PackageTags>$(PackageTags);roslyn;csharp</PackageTags>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- No earlier version of this package exists to compare the public API with. -->

@@ -140,7 +140,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
             _ => Compile(parsedExpression, variableNames, cancellationToken),
             cancellationToken);
 
-        // The caches ask the token only for what they do not have yet.
+        // It can have been cancelled during the last step.
         cancellationToken.ThrowIfCancellationRequested();
 
         return compiledExpression.Error is null ? compiledExpression : throw compiledExpression.Error.ToException();

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Finds and evaluates ${{ }} expressions embedded in JSON. Needs a language: JsonExpressions.NET.JavaScript, JsonExpressions.NET.CSharp or your own.</Description>
+    <Description>Finds and evaluates ${{ }} expressions in JSON. Needs a language: JsonExpressions.NET.JavaScript, JsonExpressions.NET.CSharp or your own.</Description>
     <RootNamespace>JsonExpressions.NET</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
