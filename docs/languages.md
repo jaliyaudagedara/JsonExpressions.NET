@@ -71,7 +71,7 @@ To register it in the services of your app, call `services.AddJsonExpressions(se
 
 ## The end of a marker
 
-A marker ends at the first `}}` that isn't in quotes (`'`, `"` or `` ` ``) or inside `{ }`. If your language has comments or other quotes, also implement `FindExpressionEnd` of `IExpressionLanguage`. In the example above, a name has no quotes or braces, so the first `}}` is the end:
+A marker ends at the first `}}` that isn't in quotes (`'`, `"` or `` ` ``) or inside `{ }`. A `}` without its `{` must be in quotes. If your language has comments or other quotes, also implement `FindExpressionEnd` of `IExpressionLanguage`. In the example above, a name has no quotes or braces, so the first `}}` is the end:
 
 ```csharp
 public int FindExpressionEnd(string code)
@@ -80,7 +80,9 @@ public int FindExpressionEnd(string code)
 }
 ```
 
-`code` is the text after the `${{`. It can go on after the `}}`, or stop before it. Return the index of the `}}`, or -1 if there is none or you can't read the code.
+`code` is the text after the `${{`. It can go on after the `}}`, or stop before it. Return the index of the `}}`, or -1 if there is none or you can't read the code. Don't throw an exception.
+
+If your language wraps another one, pass the call on to it.
 
 ## Functions
 

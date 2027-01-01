@@ -40,6 +40,8 @@ CSharpExpressionLanguage discountLanguage = new CSharpExpressionLanguageBuilder(
 JsonExpressionEvaluator discountEvaluator = new(discountLanguage);
 ```
 
+The new evaluator has the default [options](evaluating.md#options). If you use others, pass them too: `new JsonExpressionEvaluator(discountLanguage, options)`.
+
 Keep the new language and its evaluator, and reuse them. In C#, a new language compiles its expressions again.
 
 In ASP.NET Core, [get the language from the services](aspnet-core.md#functions-and-libraries).

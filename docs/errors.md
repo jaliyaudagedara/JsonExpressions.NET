@@ -36,7 +36,7 @@ Cause: Cannot read 'number': the value before it is null or missing. Use '?.' to
 ```
 
 - If a `${{` is not closed, or has nothing in it, there is no inner exception, and `Language` is `null`. The `Message` says what is wrong, and `Expression` is the whole string.
-- `EvaluateJson` can also throw a [`JsonException`](#text-that-is-not-json). Catch both if other people write the JSON.
+- `EvaluateJson` and `EvaluateNode` can also throw a [`JsonException`](#text-that-is-not-json). Catch both if other people write the JSON.
 - `Language` is the name of the language, `JavaScript` or `C#`.
 - After a timeout, the inner exception is a `TimeoutException`. If the whole evaluation took too long, the `Message` starts with `The evaluation did not finish`.
 - The inner exception can contain [your data](security.md#your-data-in-exceptions).
@@ -63,6 +63,8 @@ A name that is used twice is an error too. Its inner exception is an `ArgumentEx
 
 If a brace or quote in that code is not closed, the exception has the line and the position of its `${{`, counted from 0. Look at the inner exception too. It is the first error in the JSON, and can be the real cause, such as a comma too many.
 
+The same property name twice in an object is an error too, also in `EvaluateNode`.
+
 For a single string, use `EvaluateString` or `WithString`.
 
 ## JSONEXPR001: a string can be JSON or plain text
@@ -79,3 +81,5 @@ error JSONEXPR001: A string can be JSON or plain text. Use WithJson for JSON tex
 C# would make this one string, and `customer.name` would find nothing. So use the methods that end with `Json` for JSON text, and those that end with `String` for plain text.
 
 The check is a C# analyzer in the package, so it doesn't run if your app turns analyzers off. It also doesn't see a string that became a `JsonNode` in another method, a property or a dictionary. For JSON text, use `JsonNode.Parse(json)` there.
+
+If you do mean plain text, a cast says so: `.WithNode("name", order["name"] ?? (JsonNode)"unknown")`.
