@@ -205,7 +205,7 @@ internal sealed class DocumentEvaluation
             new InvalidOperationException($"The output is longer than the limit of {_maxOutputLength} characters."));
     }
 
-    private JsonException CreateInvalidValueException(string problem)
+    private JsonException CreateInvalidValueException(string problem, Exception? innerException = null)
     {
         string path = _documentPath.ToString();
 
@@ -213,7 +213,8 @@ internal sealed class DocumentEvaluation
             $"The value at '{path}' {problem}",
             path,
             lineNumber: null,
-            bytePositionInLine: null);
+            bytePositionInLine: null,
+            innerException);
     }
 
     private IReadOnlyList<StringValueSegment> Parse(string value, int stringIndex)
@@ -286,7 +287,7 @@ internal sealed class DocumentEvaluation
         }
     }
 
-    // A parsed object decodes all its property names on first access.
+    // A parsed object decodes all its property names, and finds those that are there twice, on first access.
     private IEnumerator<KeyValuePair<string, JsonNode?>> ReadProperties(JsonObject jsonObject)
     {
         try
@@ -299,6 +300,10 @@ internal sealed class DocumentEvaluation
                 "A property name in the object",
                 _documentPath.ToString(),
                 exception);
+        }
+        catch (ArgumentException exception)
+        {
+            throw CreateInvalidValueException("has the same property name twice.", exception);
         }
     }
 

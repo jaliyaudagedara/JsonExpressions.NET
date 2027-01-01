@@ -93,9 +93,9 @@ public class JsonExpressionEvaluator
     /// <exception cref="ArgumentNullException">
     /// <paramref name="expressionContext"/> is <see langword="null"/>.
     /// </exception>
-    /// <exception cref="ArgumentException">An object has the same property name twice.</exception>
     /// <exception cref="JsonException">
-    /// The JSON is nested more than 64 levels deep, or has a value that can't be read as JSON.
+    /// The JSON has the same property name twice, is nested more than 64 levels deep, or has a value that can't be read
+    /// as JSON.
     /// </exception>
     /// <exception cref="JsonExpressionException">An expression is not valid, failed, or passed a limit.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>

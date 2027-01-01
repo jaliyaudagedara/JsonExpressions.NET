@@ -166,17 +166,26 @@ public sealed class DocumentEvaluationTests
     }
 
     [Fact]
-    public void EvaluateNode_DuplicatePropertyNames_ThrowsArgumentException()
+    public void EvaluateNode_DuplicatePropertyNames_ThrowsJsonExceptionWithObjectPath()
     {
         JsonNode document = JsonNode.Parse(
             """
             {
-                "a": 1,
-                "a": 2
+                "items": [
+                    {
+                        "a": 1,
+                        "a": 2
+                    }
+                ]
             }
             """)!;
 
-        Assert.Throws<ArgumentException>(() => TestEvaluator.EvaluateNode(document, new FakeLanguage()));
+        JsonException exception = Assert.Throws<JsonException>(
+            () => TestEvaluator.EvaluateNode(document, new FakeLanguage()));
+
+        Assert.Equal("The value at '$.items[0]' has the same property name twice.", exception.Message);
+        Assert.Equal("$.items[0]", exception.Path);
+        Assert.IsType<ArgumentException>(exception.InnerException);
     }
 
     [Fact]
