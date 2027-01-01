@@ -7,7 +7,7 @@ body:
     attributes:
       value: >-
         For a security problem, do not open an issue: follow [SECURITY.md](https://github.com/JaliyaUdagedara/JsonExpressions.NET/security/policy).
-        Remove any sensitive data from the document and the variables before you post them.
+        Remove any sensitive data from the JSON and the variables before you post them.
 
   - type: input
     id: version
@@ -31,8 +31,25 @@ body:
   - type: textarea
     id: reproduction
     attributes:
-      label: How to reproduce
-      description: The smallest document, variables and code that show the problem.
+      label: Minimal example
+      description: The shortest C# code that shows the problem, with its JSON and variables, so that we can copy and run it.
+      placeholder: |
+        using System.Text.Json.Nodes;
+        using JsonExpressions.NET;
+        using JsonExpressions.NET.JavaScript;
+
+        JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("price", 10);
+
+        JsonNode? result = evaluator.EvaluateJson("""
+            {
+              "total": "${{ price * 2 }}"
+            }
+            """, expressionContext);
+
+        Console.WriteLine(result);
+      render: csharp
     validations:
       required: true
 
