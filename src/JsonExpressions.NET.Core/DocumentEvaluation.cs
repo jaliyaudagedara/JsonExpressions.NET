@@ -245,7 +245,7 @@ internal sealed class DocumentEvaluation
     }
 
     // JSON has read the backslashes of the code, for example \n as a line break, and the language cannot read the
-    // result. So the string is read as it is written, between its own quotes, if every marker then has an end.
+    // result. So each marker is read by itself, as JSON or as it is written, if every marker then has an end.
     private IReadOnlyList<StringValueSegment>? ParseAsWritten(StringsAsWritten stringsAsWritten, int stringIndex)
     {
         string json = $"\"{stringsAsWritten.Read(stringIndex)}\"";

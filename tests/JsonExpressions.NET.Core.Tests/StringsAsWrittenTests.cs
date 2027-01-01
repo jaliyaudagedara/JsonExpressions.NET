@@ -44,13 +44,13 @@ public sealed class StringsAsWrittenTests
             """,
             language);
 
-        Assert.Equal(["f('\\n')", "g('\\\\')"], language.Calls);
-        Assert.Equal("say \"hi\"\n<f('\\n')> A <g('\\\\')>\t", result!["a"]!.GetValue<string>());
+        Assert.Equal(["f('\\n')", "g('\\')"], language.Calls);
+        Assert.Equal("say \"hi\"\n<f('\\n')> A <g('\\')>\t", result!["a"]!.GetValue<string>());
     }
 
-    // The fourth string is the one that is read as written, whatever the strings and names before it look like.
+    // The code of d is read as written, whatever the strings and names before it look like.
     [Fact]
-    public void EvaluateJson_SeveralStringsAndNames_TakesAsWrittenOnlyTheStringThatTheLanguageCannotRead()
+    public void EvaluateJson_SeveralStringsAndNames_TakesAsWrittenOnlyTheMarkersThatTheLanguageCannotRead()
     {
         EndFindingLanguage language = CreateLanguage();
 
@@ -72,19 +72,20 @@ public sealed class StringsAsWrittenTests
             """,
             language);
 
-        Assert.Equal(["a", "b('\\')", "c('\\n')", "d('\\t')", "e('\\\\')", "f('\\')"], language.Calls);
+        Assert.Equal(["a", "b('\\')", "c('\\n')", "d('\\t')", "e('\\')", "f('\\')"], language.Calls);
         Assert.Equal("<c('\\n')>", result!["b"]![1]!["${{ c }}"]!.GetValue<string>());
     }
 
-    // As written, the second marker has no end, so the string is read as JSON, where the language reports its own error.
+    // The second marker has no end, as written or as JSON, so the string is read as JSON, where the language reports
+    // its own error.
     [Fact]
-    public void EvaluateJson_StringWithAMarkerThatHasNoEndAsWritten_IsReadAsJsonByItsQuotesAndBraces()
+    public void EvaluateJson_StringWithAMarkerThatHasNoEndEitherWay_IsReadAsJsonByItsQuotesAndBraces()
     {
         EndFindingLanguage language = CreateLanguage();
 
-        TestEvaluator.EvaluateJson("""{ "a": "${{ f('\n') }} and ${{ g \u007d\u007d" }""", language);
+        TestEvaluator.EvaluateJson("""{ "a": "${{ f('\n') }} and ${{ g('\n') \u007d\u007d" }""", language);
 
-        Assert.Equal(["f('\n')", "g"], language.Calls);
+        Assert.Equal(["f('\n')", "g('\n')"], language.Calls);
     }
 
     // The language of this test takes the first }} that it sees, so it would find one in the next string.

@@ -69,7 +69,7 @@ public abstract partial class LanguageFacts<TLibrary>
 
     /// <summary>
     /// Checks that code gives what the language gives for it alone: typed into JSON text on one line and on several,
-    /// saved as JSON by a program, and in a node.
+    /// saved as JSON by a program, and in a node. Another marker, typed with a plain quote, changes nothing.
     /// </summary>
     /// <param name="code">The code, without its marker.</param>
     /// <param name="followsJsonOnOneLine">
@@ -90,6 +90,27 @@ public abstract partial class LanguageFacts<TLibrary>
             actual.Add($"{way}: {EvaluateOrGetError(evaluate)}");
         }
 
+        void AddJson(string way, string json, string expectedJson)
+        {
+            Add(
+                $"{way}: {json}",
+                expectedJson,
+                () => evaluator.EvaluateJson(json, expressionContext, TestToken)?["x"]);
+
+            // A comment that nothing ends before the }} goes on into the other marker.
+            if (json.Contains("// count }}", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            string besideTyped = json.TrimEnd()[..^1] + ", \"y\": \"${{ \"y\" }}\" }";
+
+            Add(
+                $"{way}: {besideTyped}",
+                expectedJson,
+                () => evaluator.EvaluateJson(besideTyped, expressionContext, TestToken)?["x"]);
+        }
+
         void AddEveryWay(string lines, string value, string typed)
         {
             JsonObject document = new()
@@ -99,7 +120,7 @@ public abstract partial class LanguageFacts<TLibrary>
 
             string typedJson = "{ \"x\": \"" + value + "\" }";
 
-            Add($"typed, {lines}", typed, () => evaluator.EvaluateJson(typedJson, expressionContext, TestToken)?["x"]);
+            AddJson($"typed, {lines}", typedJson, typed);
             Add($"string, {lines}", alone, () => evaluator.EvaluateString(value, expressionContext, TestToken));
             Add($"node, {lines}", alone, () => evaluator.EvaluateNode(document, expressionContext, TestToken)?["x"]);
 
@@ -107,10 +128,7 @@ public abstract partial class LanguageFacts<TLibrary>
             {
                 string saved = document.ToJsonString(jsonSerializerOptions);
 
-                Add(
-                    $"saved, {lines}: {saved}",
-                    alone,
-                    () => evaluator.EvaluateJson(saved, expressionContext, TestToken)?["x"]);
+                AddJson($"saved, {lines}", saved, alone);
             }
         }
 
