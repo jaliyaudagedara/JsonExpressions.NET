@@ -79,7 +79,7 @@ To give an object, write parentheses around it, because JavaScript reads a `{` a
 
 ## Backslashes
 
-`/\d+/` and `'\n'` work as you write them. On one line without a plain `"`, JSON turns `\\` into `\`, so `'a\\b'` becomes `'a\b'`. To keep both, write the code with double quotes or over several lines: `"${{ "a\\b" }}"` gives `"a\\b"`.
+With `EvaluateJson`, `/\d+/`, `/a\/b/` and `'\n'` work as you write them. In a marker on one line without a plain `"`, JSON turns `\\` into `\`, so `'a\\b'` becomes `'a\b'`. To keep both, write the code with double quotes or over several lines: `"${{ "a\\b" }}"` gives `"a\\b"`.
 
 ## Dates
 

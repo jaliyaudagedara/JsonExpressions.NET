@@ -21,7 +21,9 @@ These options are limits for one expression:
 
 If an expression passes a limit, you get a [`JsonExpressionException`](../errors.md) with this inner exception.
 
-One long call to a built-in function can run past the time limit.
+One long call to a built-in function can run past the time limit, and use much more memory than the limit.
+
+A variable that an expression reads can need many times the length of its JSON. If it has more than about 1 MB, raise `MaxMemoryBytes`.
 
 With a builder, pass the options to its constructor: `new JavaScriptExpressionLanguageBuilder(options)`. For ASP.NET Core, see [Options](../aspnet-core.md#options).
 

@@ -34,7 +34,7 @@ app.Run();
 
 For C# expressions, call `AddCSharpExpressions()` instead.
 
-If an expression fails, the response has status 500. For the reason, see [Errors](errors.md).
+If an expression fails, the response has status 500. For the reason, see [Errors](errors.md). ASP.NET Core also logs the exception, which can contain [your data](security.md#your-data-in-exceptions).
 
 ## Options
 
@@ -81,7 +81,7 @@ builder.Services.AddCSharpExpressions((serviceProvider, languageBuilder) => lang
 - To customize the options too, pass both lambdas, the one for the options first.
 - If you need a service of your app here, get it from `serviceProvider`. Use only singletons, because the language lives as long as the app. A JavaScript function is text and can't call a service: pass what it needs as a variable.
 
-To [add more to the language](functions-and-libraries.md#adding-more-to-a-language) while your app runs, you need the language itself. Ask for a `JavaScriptExpressionLanguage` or a `CSharpExpressionLanguage`, as you ask for the evaluator.
+To [add more to the language](functions-and-libraries.md#adding-more-to-a-language) while your app runs, you need the language itself. Ask for a `JavaScriptExpressionLanguage` or a `CSharpExpressionLanguage`, as you ask for the evaluator. For the options of the new evaluator, ask for an `IOptions<JsonExpressionEvaluatorOptions>` and pass its `Value`.
 
 ## Both languages
 
@@ -127,7 +127,7 @@ With both registered, asking for a plain `JsonExpressionEvaluator` throws an exc
 
 If the JSON comes with the request, its author can run code in your app. Never allow that with C#, and read [Security](security.md#if-you-dont-trust-the-authors) first.
 
-If an expression fails, catch the [`JsonExpressionException`](errors.md) and answer with a 400. If you use `EvaluateJson`, also catch the [`JsonException`](errors.md#text-that-is-not-json). Don't send the inner exception of a `JsonExpressionException`, because it can contain [your data](security.md#your-data-in-exceptions).
+If an expression fails, catch the [`JsonExpressionException`](errors.md) and answer with a 400. Do the same for a [`JsonException`](errors.md#text-that-is-not-json), which means that the JSON itself is wrong. Don't send the inner exception of a `JsonExpressionException`, because it can contain [your data](security.md#your-data-in-exceptions).
 
 ## At startup
 
@@ -139,4 +139,4 @@ app.Services.GetRequiredService<JsonExpressionEvaluator>();
 
 With both languages, write one line for each, as in `GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()`.
 
-The first request with a C# expression also compiles it, so it is slow. To do that at startup, use this evaluator to evaluate your JSON once with example data.
+The first request with a C# expression also compiles it, so it is slow. To do that at startup, use this evaluator to evaluate your JSON once with example data. With hundreds of different expressions, see [Speed](csharp/README.md#speed).

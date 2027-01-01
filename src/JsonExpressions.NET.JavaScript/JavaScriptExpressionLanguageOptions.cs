@@ -26,7 +26,8 @@ public sealed class JavaScriptExpressionLanguageOptions
 
     /// <summary>
     /// Gets or sets how many bytes of memory an expression may use, approximately. The default is 32 MiB. One that uses
-    /// more fails with a <see cref="Jint.Runtime.MemoryLimitExceededException"/>.
+    /// more fails with a <see cref="Jint.Runtime.MemoryLimitExceededException"/>, but one long call to a built-in
+    /// function can use much more.
     /// </summary>
     public long MaxMemoryBytes { get; set; } = 32L * 1024 * 1024;
 

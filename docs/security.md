@@ -6,7 +6,7 @@ Expressions are code. Know who writes them:
 |---|---|---|
 | An expression can use | The variables, functions and libraries you give it | Everything your app can: files, network, environment variables |
 | Limits | [Time, memory, statements and more](javascript/options.md) | [The length of the result](csharp/options.md) |
-| Can be stopped while it runs | Yes, but one long call to a built-in function can run past the limit | No |
+| Can be stopped while it runs | Yes, but one long call to a built-in function can run past the time and memory limits | No |
 
 ## If you don't trust the authors
 

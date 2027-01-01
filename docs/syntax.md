@@ -48,9 +48,9 @@ In C#:
 
 This gives `{"shipping":"standard"}`.
 
-Text with a plain `"` or a line break in a marker isn't valid JSON. `EvaluateJson` reads it, but other tools may not. To save it as JSON, use a `JsonObject` of System.Text.Json or a serializer.
+Text with a plain `"` or a line break in a marker isn't valid JSON. `EvaluateJson` reads it, but other code, such as `JsonNode.Parse`, doesn't. To save it as JSON, use a `JsonObject` of System.Text.Json or a serializer.
 
-If one marker has a plain `"` or a line break, write a plain `"` in all markers of that JSON, not `\"`.
+In one marker, write the quotes around your texts all as `"` or all as `\"`.
 
 ## The end of a marker
 

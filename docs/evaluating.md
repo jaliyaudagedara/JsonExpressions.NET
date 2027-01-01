@@ -19,7 +19,7 @@ The result is a new `JsonNode`. It is `null` if the result is a JSON null.
 
 If an expression fails, they throw a [`JsonExpressionException`](errors.md).
 
-To get a class of your app or a single value from the result, use the methods of `System.Text.Json`, such as `result.Deserialize<OrderSummary>(JsonSerializerOptions.Web)` or `result["total"].GetValue<decimal>()`.
+To get a class of your app or a single value from the result, use the methods of `System.Text.Json`, such as `result.Deserialize<OrderSummary>(JsonSerializerOptions.Web)` or `result!["total"].Deserialize<decimal>()`.
 
 Create one evaluator and reuse it. It is thread-safe. Don't change the JSON or the variables while it runs.
 
@@ -51,5 +51,7 @@ The limits for a single expression are options of the language: [JavaScript](jav
 ## Cancellation
 
 Each method takes a `CancellationToken` as its last argument. When it is cancelled, you get an `OperationCanceledException`.
+
+In JavaScript, a long call to a built-in function ends before the token takes effect.
 
 A C# expression can't be stopped while it runs. The timeout and the token take effect when it ends. Compiling a very complex expression can also take longer than the timeout.

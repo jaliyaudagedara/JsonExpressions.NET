@@ -20,7 +20,8 @@ public static class JsonExpressionServiceCollectionExtensions
     /// <typeparam name="TLanguage">Your class, not <see cref="IExpressionLanguage"/>.</typeparam>
     /// <param name="services">The services of the app.</param>
     /// <param name="createLanguage">
-    /// Creates the language, once, when it is first needed. Use only singletons in it.
+    /// Creates the language, once, when it is first needed. Use only singletons in it. It is not used if the services
+    /// already have this language.
     /// </param>
     /// <returns>The same services.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>

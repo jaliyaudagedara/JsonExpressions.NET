@@ -17,10 +17,10 @@ public interface IExpressionLanguage
 
     /// <summary>
     /// Finds the <c>}}</c> that ends an expression. The default counts quotes and braces: implement it if the language
-    /// has comments, or other quotes.
+    /// has comments, or other quotes, or wraps another language.
     /// </summary>
     /// <param name="code">The text after a <c>${{</c>. It can go on after the <c>}}</c>, or stop anywhere.</param>
-    /// <returns>The index of the <c>}}</c>, or -1 if there is none or the code can't be read.</returns>
+    /// <returns>The index of the <c>}}</c>, or -1 if there is none or the code can't be read. Do not throw.</returns>
     int FindExpressionEnd(string code)
     {
         return ExpressionEnd.FindDefault(code);
