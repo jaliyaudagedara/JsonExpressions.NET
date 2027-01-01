@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Jint.Runtime;
 using JsonExpressions.NET.CSharp;
 using JsonExpressions.NET.JavaScript;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,6 +95,12 @@ public sealed partial class DocsTests
             actual = AsOnThePages(evaluated);
         }
         catch (JsonExpressionException exception)
+            when (exception.InnerException is JavaScriptException && expected.StartsWith(Error, StringComparison.Ordinal))
+        {
+            // The text of the error is Jint's, so only the failure is checked.
+            return;
+        }
+        catch (JsonExpressionException exception)
         {
             actual = Error + (exception.InnerException?.Message ?? exception.Message);
         }
@@ -111,6 +118,12 @@ public sealed partial class DocsTests
         string expected = PageExamples.Of(read).Outputs.First(output => output.Line == line).Text.TrimEnd();
 
         string actual = (await RunAsync(read, language, line)).Output.ReplaceLineEndings("\n").TrimEnd();
+
+        if (language == Page.JavaScript)
+        {
+            expected = WithoutCause(expected);
+            actual = WithoutCause(actual);
+        }
 
         Assert.True(
             expected == actual,
@@ -187,6 +200,12 @@ public sealed partial class DocsTests
         Assert.Throws<InvalidOperationException>(serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
     }
 
+    // The cause of a failed JavaScript expression is a text of Jint, so only that there is one is checked.
+    private static string WithoutCause(string output)
+    {
+        return CausePattern().Replace(output, "Cause: ...");
+    }
+
     private static string AsOnThePages(JsonNode? node)
     {
         return node?.ToJsonString(_asOnThePages) ?? "null";
@@ -207,6 +226,9 @@ public sealed partial class DocsTests
             throw;
         }
     }
+
+    [GeneratedRegex("^Cause: .+$", RegexOptions.Multiline)]
+    private static partial Regex CausePattern();
 
     [GeneratedRegex("`[^`]*`")]
     private static partial Regex CodePattern();
