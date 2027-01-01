@@ -161,7 +161,8 @@ internal sealed class DocumentEvaluation
         string path = _documentPath.ToString();
 
         return new JsonExpressionException(
-            $"The expression at '{path}' failed in the '{_language.Name}' language.",
+            $"The expression at '{path}' failed in the '{_language.Name}' language. See the inner exception for "
+            + "the cause.",
             path,
             expression,
             _language.Name,

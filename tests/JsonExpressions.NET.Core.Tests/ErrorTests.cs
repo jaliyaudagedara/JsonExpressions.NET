@@ -27,7 +27,9 @@ public sealed class ErrorTests
         Assert.Equal("boom", exception.Expression);
         Assert.Equal("Fake", exception.Language);
         Assert.Same(failure, exception.InnerException);
-        Assert.Equal("The expression at '$.a.b[1]' failed in the 'Fake' language.", exception.Message);
+        Assert.Equal(
+            "The expression at '$.a.b[1]' failed in the 'Fake' language. See the inner exception for the cause.",
+            exception.Message);
     }
 
     // The format of JsonNode.GetPath() in .NET 10. Later runtimes write some of these names differently.

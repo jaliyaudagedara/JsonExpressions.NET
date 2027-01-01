@@ -88,7 +88,9 @@ public sealed class ExpressionEndTests
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
             () => TestEvaluator.EvaluateNode(document, language));
 
-        Assert.Equal("The expression at '$.a' failed in the 'Lexing' language.", exception.Message);
+        Assert.Equal(
+            "The expression at '$.a' failed in the 'Lexing' language. See the inner exception for the cause.",
+            exception.Message);
         Assert.Equal("$.a", exception.Path);
         Assert.Equal("x ${{ b }}", exception.Expression);
         Assert.Equal("Lexing", exception.Language);
