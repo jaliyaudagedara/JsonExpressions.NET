@@ -23,13 +23,14 @@ public sealed class ThreadSafetyTests
 
         Workers.ForEach(
             documentJson,
-            (document, context) =>
+            (document, expressionContext) =>
             {
-                TestCode code = new TestCode().WithLibraries("shop", library);
-                JsonExpressionEvaluator evaluator = new(code.BuildLanguage());
+                TestCode testCode = new TestCode()
+                    .WithLibraries("shop", library);
+                JsonExpressionEvaluator evaluator = new(testCode.BuildLanguage());
                 scripts.Add(library.Parse().Program);
 
-                JsonNode? result = evaluator.EvaluateNode(document, context, cancellationToken);
+                JsonNode? result = evaluator.EvaluateNode(document, expressionContext, cancellationToken);
 
                 Assert.Equal("""{"count":2}""", result?.ToJsonString());
             });

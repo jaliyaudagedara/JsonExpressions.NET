@@ -25,7 +25,10 @@ public sealed class ThreadSafetyTests
 
         Workers.ForEach(
             DocumentJson,
-            (document, context) => Assert.NotNull(evaluator.EvaluateNode(document, context, cancellationToken)));
+            (document, expressionContext) => Assert.NotNull(evaluator.EvaluateNode(
+                document,
+                expressionContext,
+                cancellationToken)));
 
         Assert.Equal(6, language.CompileCount);
     }
@@ -33,11 +36,11 @@ public sealed class ThreadSafetyTests
     [Fact]
     public void EvaluateNode_LanguageWithFunctionsOnManyThreads_CompilesOnceAndGivesEveryResult()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("count", "(JsonExpressionValue items) => add(items.Count(), one())")
             .WithFunctions("add", "(int left, int right) => left + right")
             .WithFunctions("one", () => 1);
-        CSharpExpressionLanguage language = code.BuildLanguage();
+        CSharpExpressionLanguage language = testCode.BuildLanguage();
         JsonExpressionEvaluator evaluator = new(language);
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         ExpressionContext sharedContext = TestShop.CreateContext();

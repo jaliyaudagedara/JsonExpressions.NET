@@ -7,7 +7,7 @@ internal sealed class EvaluationDeadline : IDisposable
 {
     private readonly TimeProvider _timeProvider;
 
-    private readonly CancellationTokenSource _source;
+    private readonly CancellationTokenSource _cancellationTokenSource;
 
     private readonly long _startTimestamp;
 
@@ -19,8 +19,8 @@ internal sealed class EvaluationDeadline : IDisposable
         Timeout = timeout;
         CallerToken = callerToken;
         _timeProvider = timeProvider;
-        _source = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
-        _source.CancelAfter(timeout);
+        _cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(callerToken);
+        _cancellationTokenSource.CancelAfter(timeout);
         _startTimestamp = timeProvider.GetTimestamp();
     }
 
@@ -31,7 +31,7 @@ internal sealed class EvaluationDeadline : IDisposable
     /// <summary>
     /// Gets the token for the language. It is cancelled by the caller and by the time limit.
     /// </summary>
-    public CancellationToken Token => _source.Token;
+    public CancellationToken Token => _cancellationTokenSource.Token;
 
     // The token's timer runs on the thread pool, so it fires late when the pool is starved.
     public bool IsPassed => Token.IsCancellationRequested
@@ -40,6 +40,6 @@ internal sealed class EvaluationDeadline : IDisposable
 
     public void Dispose()
     {
-        _source.Dispose();
+        _cancellationTokenSource.Dispose();
     }
 }

@@ -85,7 +85,7 @@ public sealed class DocumentEvaluationTests
     [Fact]
     public void EvaluateNode_NodeWithOptions_KeepsThemInTheResult()
     {
-        JsonNodeOptions options = new()
+        JsonNodeOptions jsonNodeOptions = new()
         {
             PropertyNameCaseInsensitive = true,
         };
@@ -99,19 +99,20 @@ public sealed class DocumentEvaluationTests
                 ]
             }
             """,
-            options)!;
+            jsonNodeOptions)!;
 
         JsonNode? result = TestEvaluator.EvaluateNode(document, new FakeLanguage());
 
         Assert.Equal("<n>", result!["ITEMS"]![0]!["NAME"]!.GetValue<string>());
-        Assert.Equal(options, result["items"]!.Options);
+        Assert.Equal(jsonNodeOptions, result["items"]!.Options);
     }
 
     [Fact]
     public void EvaluateJson_DocumentWithTwoMarkers_GivesTheLanguageTheContextItWasGiven()
     {
         FakeLanguage language = new();
-        ExpressionContext context = new ExpressionContext().WithNode("order", 1);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", 1);
         string json =
             """
             [
@@ -120,10 +121,13 @@ public sealed class DocumentEvaluationTests
             ]
             """;
 
-        new JsonExpressionEvaluator(language).EvaluateJson(json, context, TestContext.Current.CancellationToken);
+        new JsonExpressionEvaluator(language).EvaluateJson(
+            json,
+            expressionContext,
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(2, language.Calls.Count);
-        Assert.Same(context, language.LastContext);
+        Assert.Same(expressionContext, language.LastContext);
     }
 
     [Fact]
@@ -243,16 +247,17 @@ public sealed class DocumentEvaluationTests
                 "b": 1
             }
             """)!;
-        ExpressionContext context = new ExpressionContext().WithNode("a", data);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("a", data);
         JsonNode document = JsonNode.Parse(
             """
             {
                 "x": "${{ a }}"
             }
             """)!;
-        JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => context.Variables["a"]));
+        JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => expressionContext.Variables["a"]));
 
-        JsonNode result = evaluator.EvaluateNode(document, context, TestContext.Current.CancellationToken)!;
+        JsonNode result = evaluator.EvaluateNode(document, expressionContext, TestContext.Current.CancellationToken)!;
 
         Assert.Null(data.Parent);
         result["x"]!["b"] = 2;
@@ -319,11 +324,12 @@ public sealed class DocumentEvaluationTests
     public void EvaluateString_LanguageReturnsVeryDeeplyNestedNodeOfAVariable_Throws(string value)
     {
         JsonNode data = Nested(10_000, isArray: true);
-        ExpressionContext context = new ExpressionContext().WithNode("x", data);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("x", data);
         JsonExpressionEvaluator evaluator = new(new FakeLanguage(_ => data));
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => evaluator.EvaluateString(value, context, TestContext.Current.CancellationToken));
+            () => evaluator.EvaluateString(value, expressionContext, TestContext.Current.CancellationToken));
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }

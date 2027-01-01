@@ -19,6 +19,10 @@
 *REMOVED*static JsonExpressions.NET.ExpressionLibrary.FromFile(string! path) -> JsonExpressions.NET.ExpressionLibrary!
 *REMOVED*static JsonExpressions.NET.ExpressionLibrary.FromText(string! source) -> JsonExpressions.NET.ExpressionLibrary!
 *REMOVED*static JsonExpressions.NET.JsonExpressionSyntax.ContainsExpression(string! value) -> bool
+*REMOVED*JsonExpressions.NET.IExpressionLanguage.Evaluate(string! expression, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken) -> System.Text.Json.Nodes.JsonNode?
+*REMOVED*JsonExpressions.NET.JsonExpressionEvaluator.EvaluateJson(string! json, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
+*REMOVED*JsonExpressions.NET.JsonExpressionEvaluator.EvaluateNode(System.Text.Json.Nodes.JsonNode? node, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
+*REMOVED*JsonExpressions.NET.JsonExpressionEvaluator.EvaluateString(string! value, JsonExpressions.NET.ExpressionContext! context, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
 JsonExpressions.NET.ExpressionContext.Variables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.Nodes.JsonNode?>!
 JsonExpressions.NET.IExpressionLanguage.FindExpressionEnd(string! code) -> int
 JsonExpressions.NET.IExpressionLanguageBuilder
@@ -37,3 +41,7 @@ static JsonExpressions.NET.JsonExpressionServiceCollectionExtensions.AddJsonExpr
 JsonExpressions.NET.ExpressionContext.WithJson(string! name, string! json) -> JsonExpressions.NET.ExpressionContext!
 JsonExpressions.NET.ExpressionContext.WithString(string! name, string? value) -> JsonExpressions.NET.ExpressionContext!
 JsonExpressions.NET.ExpressionContext.WithNode(string! name, System.Text.Json.Nodes.JsonNode? node) -> JsonExpressions.NET.ExpressionContext!
+JsonExpressions.NET.IExpressionLanguage.Evaluate(string! expression, JsonExpressions.NET.ExpressionContext! expressionContext, System.Threading.CancellationToken cancellationToken) -> System.Text.Json.Nodes.JsonNode?
+JsonExpressions.NET.JsonExpressionEvaluator.EvaluateJson(string! json, JsonExpressions.NET.ExpressionContext! expressionContext, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
+JsonExpressions.NET.JsonExpressionEvaluator.EvaluateNode(System.Text.Json.Nodes.JsonNode? node, JsonExpressions.NET.ExpressionContext! expressionContext, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?
+JsonExpressions.NET.JsonExpressionEvaluator.EvaluateString(string! value, JsonExpressions.NET.ExpressionContext! expressionContext, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Text.Json.Nodes.JsonNode?

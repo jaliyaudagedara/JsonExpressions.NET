@@ -12,7 +12,7 @@ public sealed class StatementTests
 
     private const string Task = "System.Threading.Tasks.Task";
 
-    private static readonly TestCode _code = new TestCode()
+    private static readonly TestCode _testCode = new TestCode()
         .WithFunctions("twice", "(JsonExpressionValue value) => value * 2")
         .WithFunctions("half", (decimal value) => value / 2)
         .WithLibraries("shop", typeof(ShopLibrary));
@@ -46,7 +46,7 @@ public sealed class StatementTests
         """{"name":"John Doe","count":2}""")]
     public void Evaluate_Statements_GiveWhatTheyReturn(string statements, string expected)
     {
-        Assert.Equal(expected, TestEvaluator.Evaluate(statements, _code, TestShop.CreateContext()));
+        Assert.Equal(expected, TestEvaluator.Evaluate(statements, _testCode, TestShop.CreateContext()));
     }
 
     [Fact]
@@ -63,10 +63,12 @@ public sealed class StatementTests
     [Fact]
     public void Evaluate_LocalNamedLikeAVariable_IsTheLocal()
     {
-        ExpressionContext context = TestShop.CreateContext();
+        ExpressionContext expressionContext = TestShop.CreateContext();
 
-        Assert.Equal("3", TestEvaluator.Evaluate("int order = 3; return order;", context));
-        Assert.Equal("\"John Doe\"", TestEvaluator.Evaluate("string order = customer.name; return order;", context));
+        Assert.Equal("3", TestEvaluator.Evaluate("int order = 3; return order;", expressionContext));
+        Assert.Equal(
+            "\"John Doe\"",
+            TestEvaluator.Evaluate("string order = customer.name; return order;", expressionContext));
     }
 
     [Theory]
@@ -261,9 +263,10 @@ public sealed class StatementTests
     [InlineData("return 1;\n// a comment", "CS1525 at 1:1: Invalid expression term 'return'")]
     public void Build_FunctionTextWithStatementsAlone_IsRefused(string text, string expected)
     {
-        TestCode code = new TestCode().WithFunctions("f", text);
+        TestCode testCode = new TestCode()
+            .WithFunctions("f", text);
 
-        Assert.Equal(expected, TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f").Message);
+        Assert.Equal(expected, TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "f").Message);
     }
 
     // Long code needs more stack than a thread of the app can have.
@@ -284,7 +287,7 @@ public sealed class StatementTests
     // Without the evaluator, whose marker a text with a } too many or too few would not end.
     private static string GetCompileError(string statements)
     {
-        IExpressionLanguage language = _code.BuildLanguage();
+        IExpressionLanguage language = _testCode.BuildLanguage();
 
         return Assert
             .Throws<InvalidOperationException>(

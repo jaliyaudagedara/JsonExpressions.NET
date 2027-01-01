@@ -41,14 +41,16 @@ public sealed class JavaScriptLanguageBuilderFacts
         string name,
         JavaScriptLibrary library)
     {
-        return builder.AddLibraries(name, library);
+        return builder
+            .AddLibraries(name, library);
     }
 
     protected override JavaScriptExpressionLanguageBuilder AddLibraries(
         JavaScriptExpressionLanguageBuilder builder,
         IReadOnlyDictionary<string, JavaScriptLibrary> libraries)
     {
-        return builder.AddLibraries(libraries);
+        return builder
+            .AddLibraries(libraries);
     }
 
     protected override JavaScriptExpressionLanguageBuilder AddFunctionsWithOwnMethod(
@@ -56,14 +58,16 @@ public sealed class JavaScriptLanguageBuilderFacts
         string name,
         string text)
     {
-        return builder.AddFunctions(name, text);
+        return builder
+            .AddFunctions(name, text);
     }
 
     protected override JavaScriptExpressionLanguageBuilder AddFunctionsWithOwnMethod(
         JavaScriptExpressionLanguageBuilder builder,
         IReadOnlyDictionary<string, string> functions)
     {
-        return builder.AddFunctions(functions);
+        return builder
+            .AddFunctions(functions);
     }
 
     protected override JavaScriptExpressionLanguage BuildWithOwnMethod(JavaScriptExpressionLanguageBuilder builder)

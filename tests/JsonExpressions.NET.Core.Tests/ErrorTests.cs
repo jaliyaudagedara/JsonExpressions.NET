@@ -98,15 +98,25 @@ public sealed class ErrorTests
     public void ConstructorAndEvaluate_NullArgument_ThrowNamingIt()
     {
         JsonExpressionEvaluator evaluator = new(new FakeLanguage());
-        ExpressionContext context = new();
-        CancellationToken token = TestContext.Current.CancellationToken;
+        ExpressionContext expressionContext = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
 
         Assert.Throws<ArgumentNullException>("language", () => new JsonExpressionEvaluator(null!));
-        Assert.Throws<ArgumentNullException>("json", () => evaluator.EvaluateJson(null!, context, token));
-        Assert.Throws<ArgumentNullException>("context", () => evaluator.EvaluateJson("1", null!, token));
-        Assert.Throws<ArgumentNullException>("context", () => evaluator.EvaluateNode(1, null!, token));
-        Assert.Throws<ArgumentNullException>("value", () => evaluator.EvaluateString(null!, context, token));
-        Assert.Throws<ArgumentNullException>("context", () => evaluator.EvaluateString("x", null!, token));
+        Assert.Throws<ArgumentNullException>(
+            "json",
+            () => evaluator.EvaluateJson(null!, expressionContext, cancellationToken));
+        Assert.Throws<ArgumentNullException>(
+            "expressionContext",
+            () => evaluator.EvaluateJson("1", null!, cancellationToken));
+        Assert.Throws<ArgumentNullException>(
+            "expressionContext",
+            () => evaluator.EvaluateNode(1, null!, cancellationToken));
+        Assert.Throws<ArgumentNullException>(
+            "value",
+            () => evaluator.EvaluateString(null!, expressionContext, cancellationToken));
+        Assert.Throws<ArgumentNullException>(
+            "expressionContext",
+            () => evaluator.EvaluateString("x", null!, cancellationToken));
     }
 
     private static string FailingPath(string propertyName)

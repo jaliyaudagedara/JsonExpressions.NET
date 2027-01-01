@@ -20,9 +20,10 @@ public sealed class FunctionTests
     [InlineData("// Doubles\nvalue => value * 2 // a number")]
     public void Evaluate_FunctionText_IsCallableByItsName(string text)
     {
-        TestCode code = new TestCode().WithFunctions("double", text);
+        TestCode testCode = new TestCode()
+            .WithFunctions("double", text);
 
-        JsonNode? result = TestEvaluator.EvaluateString("${{ double(21) }}", code.BuildLanguage());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ double(21) }}", testCode.BuildLanguage());
 
         Assert.Equal("42", result?.ToJsonString());
     }
@@ -41,14 +42,15 @@ public sealed class FunctionTests
                 return roundMoney(net * (1 + taxRate));
             }
             """;
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("roundMoney", RoundMoney)
             .WithFunctions("lineTotal", lineTotal);
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ " + expression + " }}",
-            code.BuildLanguage(),
-            TestShop.CreateContext().WithNode("taxRate", 0.15));
+            testCode.BuildLanguage(),
+            TestShop.CreateContext()
+                .WithNode("taxRate", 0.15));
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -56,11 +58,11 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_FunctionsCallingEachOther_Work()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("isEven", "n => n === 0 ? true : isOdd(n - 1)")
             .WithFunctions("isOdd", "n => n === 0 ? false : isEven(n - 1)");
 
-        JsonNode? result = TestEvaluator.EvaluateString("${{ [isEven(4), isOdd(4)] }}", code.BuildLanguage());
+        JsonNode? result = TestEvaluator.EvaluateString("${{ [isEven(4), isOdd(4)] }}", testCode.BuildLanguage());
 
         Assert.Equal("[true,false]", result?.ToJsonString());
     }
@@ -70,7 +72,9 @@ public sealed class FunctionTests
     {
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ itemCount() }}",
-            new TestCode().WithFunctions("itemCount", "() => order.items.length").BuildLanguage(),
+            new TestCode()
+                .WithFunctions("itemCount", "() => order.items.length")
+                .BuildLanguage(),
             TestShop.CreateContext());
 
         Assert.Equal("2", result?.ToJsonString());
@@ -90,7 +94,9 @@ public sealed class FunctionTests
         JsonNode? result = TestEvaluator.EvaluateJson(
             json,
             new ExpressionContext(),
-            new TestCode().WithFunctions("next", "(() => { let calls = 0; return () => ++calls; })()").BuildLanguage());
+            new TestCode()
+                .WithFunctions("next", "(() => { let calls = 0; return () => ++calls; })()")
+                .BuildLanguage());
 
         Assert.Equal("[2,1]", result?.ToJsonString());
     }
@@ -107,14 +113,14 @@ public sealed class FunctionTests
             "${{ " + declaration + " [roundMoney(1), subtotal(order.items)] }}",
             "${{ [roundMoney(1), subtotal(order.items)] }}",
         ];
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("roundMoney", RoundMoney)
             .WithFunctions("subtotal", Subtotal);
 
         JsonNode? result = TestEvaluator.EvaluateJson(
             document.ToJsonString(),
             TestShop.CreateContext(),
-            code.BuildLanguage());
+            testCode.BuildLanguage());
 
         Assert.Equal("[[0,0],[1,24.7]]", result?.ToJsonString());
     }
@@ -124,7 +130,9 @@ public sealed class FunctionTests
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ fail() }}",
-            new TestCode().WithFunctions("fail", "() => { throw new RangeError('Out of range.'); }").BuildLanguage());
+            new TestCode()
+                .WithFunctions("fail", "() => { throw new RangeError('Out of range.'); }")
+                .BuildLanguage());
 
         Assert.IsType<JavaScriptException>(exception.InnerException);
         Assert.Equal("Out of range.", exception.InnerException?.Message);
@@ -137,11 +145,11 @@ public sealed class FunctionTests
     [InlineData("subtotal", "subtotal is not defined")]
     public void Build_FunctionTextFailsWhileItIsCreated_ThrowsNamingTheFunction(string text, string expectedMessage)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("roundMoney", text)
             .WithFunctions("subtotal", Subtotal);
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "roundMoney");
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "roundMoney");
 
         Assert.Equal(expectedMessage, Assert.IsType<JavaScriptException>(cause).Message);
     }
@@ -189,9 +197,10 @@ public sealed class FunctionTests
     [InlineData("class")]
     public void Build_FunctionNameReservedInJavaScript_ThrowsNamingTheFunction(string name)
     {
-        TestCode code = new TestCode().WithFunctions(name, "() => 1");
+        TestCode testCode = new TestCode()
+            .WithFunctions(name, "() => 1");
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, name);
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, name);
 
         Assert.Equal(
             $"The name '{name}' is reserved in JavaScript.",
@@ -203,15 +212,16 @@ public sealed class FunctionTests
     [Fact]
     public void Build_FunctionTextNestedTooDeeply_ThrowsNamingTheFunction()
     {
-        TestCode code = new TestCode().WithFunctions(
-            "roundMoney",
-            TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting + 1));
+        TestCode testCode = new TestCode()
+            .WithFunctions(
+                "roundMoney",
+                TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting + 1));
 
         Exception? cause = null;
 
         Exception? unexpected = Workers.RunWithStack(
             TestEvaluator.LargeStack,
-            () => cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "roundMoney"));
+            () => cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "roundMoney"));
 
         Assert.Null(unexpected);
         Assert.Contains("nest", cause?.Message, StringComparison.OrdinalIgnoreCase);
@@ -221,12 +231,13 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_FunctionTextNestedAtTheDeepestLevel_CanBeCalled()
     {
-        TestCode code = new TestCode().WithFunctions("isSet", TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting));
+        TestCode testCode = new TestCode()
+            .WithFunctions("isSet", TestEvaluator.NestedFunction(TestEvaluator.DeepestNesting));
         JsonNode? result = null;
 
         Exception? unexpected = Workers.RunWithStack(
             TestEvaluator.LargeStack,
-            () => result = TestEvaluator.EvaluateString("${{ isSet(true) }}", code.BuildLanguage()));
+            () => result = TestEvaluator.EvaluateString("${{ isSet(true) }}", testCode.BuildLanguage()));
 
         Assert.Null(unexpected);
         Assert.True(result?.GetValue<bool>());
@@ -236,16 +247,16 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_FunctionOfTheLanguage_IsNotParsedAgain()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("double", "value => value * 2".PadRight(TestEvaluator.LongTextLength));
-        JsonExpressionEvaluator evaluator = new(code.BuildLanguage());
-        ExpressionContext context = new();
+        JsonExpressionEvaluator evaluator = new(testCode.BuildLanguage());
+        ExpressionContext expressionContext = new();
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        evaluator.EvaluateString("${{ double(21) }}", context, cancellationToken);
+        evaluator.EvaluateString("${{ double(21) }}", expressionContext, cancellationToken);
         JsonNode? result = null;
 
         long allocated = TestEvaluator.MeasureAllocation(
-            () => result = evaluator.EvaluateString("${{ double(21) }}", context, cancellationToken));
+            () => result = evaluator.EvaluateString("${{ double(21) }}", expressionContext, cancellationToken));
 
         Assert.Equal("42", result?.ToJsonString());
         Assert.True(allocated < TestEvaluator.LongTextLength, $"Allocated {allocated} bytes.");
@@ -254,8 +265,9 @@ public sealed class FunctionTests
     // The function 'roundMoney' has the text.
     private static Exception BuildExpectingRefusedFunction(string text)
     {
-        TestCode code = new TestCode().WithFunctions("roundMoney", text);
+        TestCode testCode = new TestCode()
+            .WithFunctions("roundMoney", text);
 
-        return TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "roundMoney");
+        return TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "roundMoney");
     }
 }

@@ -80,11 +80,11 @@ public sealed class SlowStatementTests
     public void Build_SlowStatementsInAFunctionOrALibrary_ThrowsAtTheTimeLimitOfTheCheck(string kind, string text)
     {
         JavaScriptExpressionLanguage baseLanguage = new(WithLimit(Limit), Limit);
-        TestCode code = TestCode.Create(kind, "work", text.Replace("WORK", _statements, StringComparison.Ordinal));
+        TestCode testCode = TestCode.Create(kind, "work", text.Replace("WORK", _statements, StringComparison.Ordinal));
         Stopwatch stopwatch = Stopwatch.StartNew();
 
         InvalidOperationException failure = Assert.Throws<InvalidOperationException>(
-            () => code.BuildLanguage(baseLanguage));
+            () => testCode.BuildLanguage(baseLanguage));
 
         Assert.InRange(stopwatch.Elapsed, TimeSpan.Zero, Bound);
         Assert.IsType<TimeoutException>(failure.InnerException);

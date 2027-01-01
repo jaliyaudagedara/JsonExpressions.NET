@@ -63,9 +63,11 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         "The builder has built its language, so nothing more can be added to it. Start a new builder from that "
         + $"language, as in new {typeof(TBuilder).Name}(language).";
 
-    private LanguageCode<TLibrary> Twice => NoCode.WithFunctions("twice", Texts.Twice);
+    private LanguageCode<TLibrary> Twice => NoCode
+        .WithFunctions("twice", Texts.Twice);
 
-    private LanguageCode<TLibrary> Answer => NoCode.WithFunctions("answer", Texts.Answer);
+    private LanguageCode<TLibrary> Answer => NoCode
+        .WithFunctions("answer", Texts.Answer);
 
     private LanguageCode<TLibrary> Shop => WithShop("shop");
 
@@ -101,7 +103,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     {
         TLanguage baseLanguage = Create(Twice);
 
-        Build(baseLanguage, Answer.WithLibraries("shop", ShopLibrary));
+        Build(
+            baseLanguage,
+            Answer
+                .WithLibraries("shop", ShopLibrary));
 
         Assert.Equal("42", Evaluate(baseLanguage, "twice(21)"));
         Assert.Throws<JsonExpressionException>(() => Evaluate(baseLanguage, "answer()"));
@@ -111,7 +116,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     [Fact]
     public void Build_NewFunctionCallsAFunctionOfTheBaseLanguage_Works()
     {
-        TLanguage language = Build(Create(Twice), NoCode.WithFunctions("fourTimes", Texts.FourTimes));
+        TLanguage language = Build(
+            Create(Twice),
+            NoCode
+                .WithFunctions("fourTimes", Texts.FourTimes));
 
         Assert.Equal("12", Evaluate(language, "fourTimes(3)"));
     }
@@ -122,7 +130,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     [InlineData("z")]
     public void Build_NewFunctionCallsAnotherNewFunction_WorksInEitherNameOrder(string callerName)
     {
-        TLanguage language = Build(Create(NoCode), Twice.WithFunctions(callerName, Texts.FourTimes));
+        TLanguage language = Build(
+            Create(NoCode),
+            Twice
+                .WithFunctions(callerName, Texts.FourTimes));
 
         Assert.Equal("12", Evaluate(language, callerName + "(3)"));
     }
@@ -130,7 +141,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     [Fact]
     public void Build_NewFunctionUsesALibraryOfTheBaseLanguage_Works()
     {
-        TLanguage language = Build(Create(Shop), NoCode.WithFunctions("twiceFromShop", Texts.TwiceFromShop));
+        TLanguage language = Build(
+            Create(Shop),
+            NoCode
+                .WithFunctions("twiceFromShop", Texts.TwiceFromShop));
 
         Assert.Equal("42", Evaluate(language, "twiceFromShop(21)"));
     }
@@ -194,7 +208,9 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         Assert.Throws<InvalidOperationException>(() => builder.AddFunctions("fourTimes", Texts.FourTimes));
         TLanguage later = Build(
             built,
-            NoCode.WithFunctions("fourTimes", Texts.FourTimes).WithLibraries("shop", ShopLibrary));
+            NoCode
+                .WithFunctions("fourTimes", Texts.FourTimes)
+                .WithLibraries("shop", ShopLibrary));
 
         Assert.Equal("84", Evaluate(built, "twice(answer())"));
         Assert.Throws<JsonExpressionException>(() => Evaluate(built, "fourTimes(1)"));
@@ -280,7 +296,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         builder.AddFunctions("broken", SharedFacts.BrokenText);
         ExpectRefused(SharedFacts.FunctionKind, "broken", () => builder.Build());
 
-        Assert.Same(builder, builder.AddFunctions("answer", Texts.Answer));
+        Assert.Same(
+            builder,
+            builder
+                .AddFunctions("answer", Texts.Answer));
         Assert.Same(builder, AddLibraries(builder, "shop", ShopLibrary));
 
         ExpectRefused(SharedFacts.FunctionKind, "broken", () => builder.Build());
@@ -309,7 +328,8 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     {
         TBuilder builder = Start();
 
-        TBuilder returned = builder.AddAnswer(Texts);
+        TBuilder returned = builder
+            .AddAnswer(Texts);
         TLanguage language = BuildWithOwnMethod(AddLibraries(returned, "shop", ShopLibrary));
 
         Assert.Same(builder, returned);
@@ -384,18 +404,20 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     public void Build_TextThatIsNotAFunction_ThrowsNamingTheFunction(string text)
     {
         TLanguage baseLanguage = Create(Twice);
-        LanguageCode<TLibrary> code = Answer.WithFunctions("broken", text);
+        LanguageCode<TLibrary> languageCode = Answer
+            .WithFunctions("broken", text);
 
-        ExpectRefused(SharedFacts.FunctionKind, "broken", () => Build(baseLanguage, code));
+        ExpectRefused(SharedFacts.FunctionKind, "broken", () => Build(baseLanguage, languageCode));
     }
 
     [Fact]
     public void Build_LibraryThatIsBroken_ThrowsNamingTheLibrary()
     {
         TLanguage baseLanguage = Create(Twice);
-        LanguageCode<TLibrary> code = Shop.WithLibraries("broken", BrokenLibrary);
+        LanguageCode<TLibrary> languageCode = Shop
+            .WithLibraries("broken", BrokenLibrary);
 
-        ExpectRefused(SharedFacts.LibraryKind, "broken", () => Build(baseLanguage, code));
+        ExpectRefused(SharedFacts.LibraryKind, "broken", () => Build(baseLanguage, languageCode));
     }
 
     // The builder is as it was, so nothing was taken out of it and nothing of it was kept as compiled.
@@ -434,7 +456,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         Exception functionCause = ExpectRefused(
             SharedFacts.FunctionKind,
             name,
-            () => Build(baseLanguage, NoCode.WithFunctions(name, Texts.Answer)));
+            () => Build(
+                baseLanguage,
+                NoCode
+                    .WithFunctions(name, Texts.Answer)));
         Exception libraryCause = ExpectRefused(SharedFacts.LibraryKind, name, () => Build(baseLanguage, WithShop(name)));
 
         Assert.Equal(expectedCause, Assert.IsType<ArgumentException>(functionCause).Message);
@@ -450,7 +475,13 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         Assert.Throws<ArgumentNullException>(() => builder.AddFunctions("answer", null!));
         Assert.Throws<ArgumentNullException>(() => AddLibraries(builder, "shop", default!));
 
-        Assert.Equal("1", Evaluate(builder.AddFunctions("answer", Texts.Answer).Build(), "answer() - 41"));
+        Assert.Equal(
+            "1",
+            Evaluate(
+                builder
+                    .AddFunctions("answer", Texts.Answer)
+                    .Build(),
+                "answer() - 41"));
     }
 
     // What can come from a document is found by Build, so that one catch there is enough.
@@ -465,7 +496,8 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
         {
             { "shop", default! },
         };
-        IExpressionLanguageBuilder withFunction = Start().AddFunctions(functions);
+        IExpressionLanguageBuilder withFunction = Start()
+            .AddFunctions(functions);
         TBuilder withLibrary = AddLibraries(Start(), libraries);
 
         Exception noText = ExpectRefused(SharedFacts.FunctionKind, "answer", () => withFunction.Build());
@@ -478,7 +510,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     [Fact]
     public void Evaluate_VariableNamedLikeANewFunctionOrLibrary_ThrowsNamingIt()
     {
-        TLanguage withFunction = Build(Create(Twice), NoCode.WithFunctions("order", Texts.Answer));
+        TLanguage withFunction = Build(
+            Create(Twice),
+            NoCode
+                .WithFunctions("order", Texts.Answer));
         TLanguage withLibrary = Build(Create(Twice), WithShop("order"));
 
         SharedFacts.EvaluateExpectingNameUsedTwice(SharedFacts.FunctionKind, withFunction);
@@ -489,8 +524,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     public void Build_LanguagesChainedInEitherOrder_KeepEverything()
     {
         const string expression = "fourTimes(1) + twiceFromShop(1) + shop.twice(1) + answer()";
-        LanguageCode<TLibrary> fourTimes = NoCode.WithFunctions("fourTimes", Texts.FourTimes);
-        LanguageCode<TLibrary> twiceFromShop = NoCode.WithFunctions("twiceFromShop", Texts.TwiceFromShop);
+        LanguageCode<TLibrary> fourTimes = NoCode
+            .WithFunctions("fourTimes", Texts.FourTimes);
+        LanguageCode<TLibrary> twiceFromShop = NoCode
+            .WithFunctions("twiceFromShop", Texts.TwiceFromShop);
         TLanguage baseLanguage = Create(Twice);
 
         TLanguage libraryFirst = Build(Build(Build(Build(baseLanguage, Shop), twiceFromShop), fourTimes), Answer);
@@ -515,7 +552,10 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
             SharedFacts.FunctionKind,
             "shop",
             takenBy: SharedFacts.LibraryKind,
-            () => Build(language, NoCode.WithFunctions("shop", Texts.Answer)));
+            () => Build(
+                language,
+                NoCode
+                    .WithFunctions("shop", Texts.Answer)));
         ExpectNameTakenInLanguage(
             SharedFacts.LibraryKind,
             "answer",
@@ -533,22 +573,28 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     {
         TLanguage baseLanguage = Create(Twice);
         JsonExpressionEvaluator baseEvaluator = new(baseLanguage);
-        JsonExpressionEvaluator newEvaluator = new(Build(baseLanguage, NoCode.WithFunctions("countOf", Texts.CountOf)));
+        JsonExpressionEvaluator newEvaluator = new(
+            Build(
+                baseLanguage,
+                NoCode
+                    .WithFunctions("countOf", Texts.CountOf)));
         CancellationToken cancellationToken = TestToken;
         string expected = JsonNode.Parse(ThreadsExpectedJson)!.ToJsonString();
 
         Workers.ForEach(
             ThreadsDocumentJson,
-            (document, context) =>
+            (document, expressionContext) =>
             {
-                Assert.Equal(expected, newEvaluator.EvaluateNode(document, context, cancellationToken)!.ToJsonString());
+                Assert.Equal(
+                    expected,
+                    newEvaluator.EvaluateNode(document, expressionContext, cancellationToken)!.ToJsonString());
                 Assert.Equal(
                     "4",
                     baseEvaluator
-                        .EvaluateString("${{ twice(order.items[0].quantity) }}", context, cancellationToken)!
+                        .EvaluateString("${{ twice(order.items[0].quantity) }}", expressionContext, cancellationToken)!
                         .ToJsonString());
                 Assert.Throws<JsonExpressionException>(
-                    () => baseEvaluator.EvaluateNode(document, context, cancellationToken));
+                    () => baseEvaluator.EvaluateNode(document, expressionContext, cancellationToken));
             });
     }
 
@@ -574,7 +620,9 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
                 string name = $"fourTimes{index}";
                 TLanguage language = Build(
                     baseLanguage,
-                    NoCode.WithFunctions(name, Texts.FourTimes).WithLibraries("shop", shop));
+                    NoCode
+                        .WithFunctions(name, Texts.FourTimes)
+                        .WithLibraries("shop", shop));
 
                 Assert.Equal("12", Evaluate(language, name + "(3)"));
                 Assert.Equal("6", Evaluate(language, "shop.twice(3)"));
@@ -736,22 +784,22 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
     }
 
     // A base language with the functions and libraries of the code.
-    private TLanguage Create(LanguageCode<TLibrary> code, int? maxResultLength = null)
+    private TLanguage Create(LanguageCode<TLibrary> languageCode, int? maxResultLength = null)
     {
-        return Build(Start(maxResultLength), code);
+        return Build(Start(maxResultLength), languageCode);
     }
 
     // A new language with everything of the base language, and the functions and libraries of the code.
-    private TLanguage Build(TLanguage baseLanguage, LanguageCode<TLibrary> code)
+    private TLanguage Build(TLanguage baseLanguage, LanguageCode<TLibrary> languageCode)
     {
-        return Build(StartFrom(baseLanguage), code);
+        return Build(StartFrom(baseLanguage), languageCode);
     }
 
-    private TLanguage Build(TBuilder builder, LanguageCode<TLibrary> code)
+    private TLanguage Build(TBuilder builder, LanguageCode<TLibrary> languageCode)
     {
-        builder.AddFunctions(code.Functions);
+        builder.AddFunctions(languageCode.Functions);
 
-        return BuildLanguage(AddLibraries(builder, code.Libraries));
+        return BuildLanguage(AddLibraries(builder, languageCode.Libraries));
     }
 
     // The interface gives the language as that of every language. It is the language's own type.
@@ -773,7 +821,8 @@ public abstract class LanguageBuilderFacts<TLanguage, TBuilder, TLibrary>
 
     private LanguageCode<TLibrary> WithShop(string name)
     {
-        return NoCode.WithLibraries(name, ShopLibrary);
+        return NoCode
+            .WithLibraries(name, ShopLibrary);
     }
 
     // Gives the result of one expression, written without its marker, as JSON text.

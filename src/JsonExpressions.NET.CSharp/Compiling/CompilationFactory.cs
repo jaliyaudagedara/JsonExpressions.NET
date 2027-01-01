@@ -33,7 +33,7 @@ internal static class CompilationFactory
         "CS0652",
     ];
 
-    private static readonly CSharpCompilationOptions _options = new(
+    private static readonly CSharpCompilationOptions _compilationOptions = new(
         OutputKind.DynamicallyLinkedLibrary,
         optimizationLevel: OptimizationLevel.Release,
         checkOverflow: true,
@@ -54,21 +54,21 @@ internal static class CompilationFactory
 
     /// <param name="assemblyName">The name of the assembly that it becomes.</param>
     /// <param name="files">The generated files.</param>
-    /// <param name="scope">The references of the text.</param>
+    /// <param name="compilationScope">The references of the text.</param>
     /// <param name="assemblies">More assemblies of the app, which only generated code can name.</param>
     /// <param name="functions">The assemblies of the functions.</param>
     public static CSharpCompilation Create(
         string assemblyName,
         IEnumerable<SyntaxTree> files,
-        CompilationScope scope,
+        CompilationScope compilationScope,
         IEnumerable<Assembly>? assemblies = null,
         IEnumerable<MetadataReference>? functions = null)
     {
         return CSharpCompilation.Create(
             assemblyName,
             files,
-            DependencyResolver.CreateReferences(scope, assemblies ?? []).Concat(functions ?? []),
-            _options);
+            DependencyResolver.CreateReferences(compilationScope, assemblies ?? []).Concat(functions ?? []),
+            _compilationOptions);
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ namespace JsonExpressions.NET.JavaScript.Parsing;
 internal static class SyntaxErrorFinder
 {
     // Allows what an engine can allow, so that the error is not about syntax that the engine has.
-    private static readonly ParserOptions _options = new()
+    private static readonly ParserOptions _parserOptions = new()
     {
         ExperimentalESFeatures = ExperimentalESFeatures.All,
         AllowReturnOutsideFunction = true,
@@ -35,7 +35,7 @@ internal static class SyntaxErrorFinder
     {
         try
         {
-            parse(new Parser(_options));
+            parse(new Parser(_parserOptions));
 
             return null;
         }

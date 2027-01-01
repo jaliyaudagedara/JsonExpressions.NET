@@ -44,14 +44,16 @@ public sealed class CSharpLanguageBuilderFacts
         string name,
         Type library)
     {
-        return builder.AddLibraries(name, library);
+        return builder
+            .AddLibraries(name, library);
     }
 
     protected override CSharpExpressionLanguageBuilder AddLibraries(
         CSharpExpressionLanguageBuilder builder,
         IReadOnlyDictionary<string, Type> libraries)
     {
-        return builder.AddLibraries(libraries);
+        return builder
+            .AddLibraries(libraries);
     }
 
     protected override CSharpExpressionLanguageBuilder AddFunctionsWithOwnMethod(
@@ -59,14 +61,16 @@ public sealed class CSharpLanguageBuilderFacts
         string name,
         string text)
     {
-        return builder.AddFunctions(name, text);
+        return builder
+            .AddFunctions(name, text);
     }
 
     protected override CSharpExpressionLanguageBuilder AddFunctionsWithOwnMethod(
         CSharpExpressionLanguageBuilder builder,
         IReadOnlyDictionary<string, string> functions)
     {
-        return builder.AddFunctions(functions);
+        return builder
+            .AddFunctions(functions);
     }
 
     protected override CSharpExpressionLanguage BuildWithOwnMethod(CSharpExpressionLanguageBuilder builder)

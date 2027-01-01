@@ -150,7 +150,10 @@ public abstract partial class LanguageFacts<TLibrary>
             ["name"] = name,
         };
 
-        JsonNode? result = EvaluateJson(json, new ExpressionContext().WithString("name", name));
+        JsonNode? result = EvaluateJson(
+            json,
+            new ExpressionContext()
+                .WithString("name", name));
 
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(result!.ToJsonString())), result.ToJsonString());
     }
@@ -162,11 +165,15 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData("listOf", "objectOf")]
     public void Evaluate_ResultOfFunctionsAtTheDepthLimit_IsGivenAndOneLevelDeeperFails(string even, string odd)
     {
-        LanguageCode<TLibrary> code = WithNestingFunctions();
+        LanguageCode<TLibrary> languageCode = WithNestingFunctions();
         JsonNode expected = Nest(42, 64, level => level % 2 == 0 ? even : odd);
 
-        Assert.Equal(expected.ToJsonString(), Evaluate(NestCalls("answer()", 64, even, odd), code: code));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(NestCalls("answer()", 65, even, odd), code: code));
+        Assert.Equal(
+            expected.ToJsonString(),
+            Evaluate(NestCalls("answer()", 64, even, odd), languageCode: languageCode));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(
+            NestCalls("answer()", 65, even, odd),
+            languageCode: languageCode));
     }
 
     [Theory]
@@ -174,14 +181,16 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData("objectOf")]
     public void Evaluate_VariableAtTheDepthLimit_IsGivenAndOneLevelAroundItFails(string function)
     {
-        LanguageCode<TLibrary> code = WithNestingFunctions();
+        LanguageCode<TLibrary> languageCode = WithNestingFunctions();
         JsonNode data = Nest(1, 64, _ => function);
-        ExpressionContext atLimit = new ExpressionContext().WithNode("data", data);
-        ExpressionContext oneBelow = new ExpressionContext().WithNode("data", Nest(1, 63, _ => function));
+        ExpressionContext atLimit = new ExpressionContext()
+            .WithNode("data", data);
+        ExpressionContext oneBelow = new ExpressionContext()
+            .WithNode("data", Nest(1, 63, _ => function));
 
         Assert.Equal(data.ToJsonString(), Evaluate("data", atLimit));
-        Assert.Equal(data.ToJsonString(), Evaluate($"{function}(data)", oneBelow, code));
-        Assert.Throws<JsonExpressionException>(() => Evaluate($"{function}(data)", atLimit, code));
+        Assert.Equal(data.ToJsonString(), Evaluate($"{function}(data)", oneBelow, languageCode));
+        Assert.Throws<JsonExpressionException>(() => Evaluate($"{function}(data)", atLimit, languageCode));
     }
 
     [Fact]
@@ -194,8 +203,10 @@ public abstract partial class LanguageFacts<TLibrary>
             ]
             """;
         JsonNode expected = Nest(1, 64, _ => "listOf");
-        ExpressionContext atLimit = new ExpressionContext().WithNode("data", expected.DeepClone());
-        ExpressionContext oneBelow = new ExpressionContext().WithNode("data", Nest(1, 63, _ => "listOf"));
+        ExpressionContext atLimit = new ExpressionContext()
+            .WithNode("data", expected.DeepClone());
+        ExpressionContext oneBelow = new ExpressionContext()
+            .WithNode("data", Nest(1, 63, _ => "listOf"));
 
         Assert.Equal(expected.ToJsonString(), EvaluateJson(json, oneBelow)?.ToJsonString());
         Assert.Throws<JsonExpressionException>(() => EvaluateJson(json, atLimit));

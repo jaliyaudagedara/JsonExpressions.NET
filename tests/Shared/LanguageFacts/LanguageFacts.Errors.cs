@@ -89,7 +89,9 @@ public abstract partial class LanguageFacts<TLibrary>
     [Fact]
     public void Evaluate_WithoutTheEvaluator_GivesTheResult()
     {
-        IExpressionLanguage language = Build(NoCode.WithFunctions("twice", Texts.Twice));
+        IExpressionLanguage language = Build(
+            NoCode
+                .WithFunctions("twice", Texts.Twice));
 
         JsonNode? result = language.Evaluate("twice(order.items[0].quantity)", TestShop.CreateContext(), TestToken);
 
@@ -120,12 +122,12 @@ public abstract partial class LanguageFacts<TLibrary>
     public void Evaluate_TokenAlreadyCancelled_ThrowsOperationCanceledException()
     {
         IExpressionLanguage language = Build(ShopFunctions);
-        ExpressionContext context = TestShop.CreateContext();
+        ExpressionContext expressionContext = TestShop.CreateContext();
         JsonExpressionEvaluator evaluator = new(language);
         CancellationToken cancelled = new(canceled: true);
 
-        Assert.ThrowsAny<OperationCanceledException>(() => language.Evaluate("twice(1)", context, cancelled));
+        Assert.ThrowsAny<OperationCanceledException>(() => language.Evaluate("twice(1)", expressionContext, cancelled));
         Assert.ThrowsAny<OperationCanceledException>(
-            () => evaluator.EvaluateString("${{ twice(1) }}", context, cancelled));
+            () => evaluator.EvaluateString("${{ twice(1) }}", expressionContext, cancelled));
     }
 }

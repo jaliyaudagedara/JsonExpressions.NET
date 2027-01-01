@@ -32,11 +32,14 @@ A user can type an expression, and it runs if you put the text into the JSON or 
 ```csharp
 string giftMessage = "Happy birthday, Jane!"; // typed by a user
 
+ExpressionContext expressionContext = new ExpressionContext()
+    .WithString("giftMessage", giftMessage);
+
 JsonNode? result = evaluator.EvaluateJson("""
     {
         "message": "${{ giftMessage }}"
     }
-    """, expressionContext.WithString("giftMessage", giftMessage));
+    """, expressionContext);
 ```
 
 ## Your data in exceptions

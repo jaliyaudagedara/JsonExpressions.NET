@@ -36,14 +36,14 @@ internal static class LanguageServices
             services.AddSingleton(new BuilderConfiguration<TBuilder>(configureBuilder));
         }
 
-        return services.AddJsonExpressions(provider =>
+        return services.AddJsonExpressions(serviceProvider =>
         {
-            TBuilder builder = createBuilder(provider.GetRequiredService<IOptions<TOptions>>().Value);
+            TBuilder builder = createBuilder(serviceProvider.GetRequiredService<IOptions<TOptions>>().Value);
 
-            foreach (BuilderConfiguration<TBuilder> configuration
-                in provider.GetServices<BuilderConfiguration<TBuilder>>())
+            foreach (BuilderConfiguration<TBuilder> builderConfiguration
+                in serviceProvider.GetServices<BuilderConfiguration<TBuilder>>())
             {
-                configuration.Configure(provider, builder);
+                builderConfiguration.Configure(serviceProvider, builder);
             }
 
             return (TLanguage)builder.Build();

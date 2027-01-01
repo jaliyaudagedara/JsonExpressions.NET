@@ -18,14 +18,14 @@ public sealed class ServicesTests
         ServiceCollection services = new();
 
         IServiceCollection returned = services.AddJsonExpressions(_ => language);
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
         JsonExpressionEvaluator<FakeLanguage> evaluator =
-            provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>();
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>();
 
         Assert.Same(services, returned);
-        Assert.Same(language, provider.GetRequiredService<FakeLanguage>());
-        Assert.Same(evaluator, provider.GetRequiredService<JsonExpressionEvaluator>());
-        Assert.Same(evaluator, provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>());
+        Assert.Same(language, serviceProvider.GetRequiredService<FakeLanguage>());
+        Assert.Same(evaluator, serviceProvider.GetRequiredService<JsonExpressionEvaluator>());
+        Assert.Same(evaluator, serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>());
         Assert.Equal("<1>", Evaluate(evaluator, "1"));
     }
 
@@ -41,13 +41,13 @@ public sealed class ServicesTests
             return new FakeLanguage();
         });
 
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         Assert.Equal(0, created);
 
-        provider.GetRequiredService<JsonExpressionEvaluator>();
-        provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>();
-        provider.GetRequiredService<FakeLanguage>();
+        serviceProvider.GetRequiredService<JsonExpressionEvaluator>();
+        serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>();
+        serviceProvider.GetRequiredService<FakeLanguage>();
 
         Assert.Equal(1, created);
     }
@@ -58,18 +58,18 @@ public sealed class ServicesTests
         ServiceCollection services = new();
         services.AddJsonExpressions(_ => new FakeLanguage());
         services.AddJsonExpressions(_ => new OtherLanguage());
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            provider.GetRequiredService<JsonExpressionEvaluator>);
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
 
         Assert.Equal(
             "JsonExpressionEvaluator cannot choose between the 2 languages that the services have. Ask for the "
             + "evaluator of one language: JsonExpressionEvaluator<FakeLanguage> or "
             + "JsonExpressionEvaluator<OtherLanguage>.",
             exception.Message);
-        Assert.Equal("<1>", Evaluate(provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>(), "1"));
-        Assert.Equal("1", Evaluate(provider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>(), "1"));
+        Assert.Equal("<1>", Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>(), "1"));
+        Assert.Equal("1", Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>(), "1"));
     }
 
     [Fact]
@@ -81,13 +81,13 @@ public sealed class ServicesTests
         int count = services.Count;
 
         services.AddJsonExpressions(_ => new FakeLanguage());
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         Assert.Equal(count, services.Count);
-        Assert.Same(first, provider.GetRequiredService<FakeLanguage>());
+        Assert.Same(first, serviceProvider.GetRequiredService<FakeLanguage>());
         Assert.Same(
-            provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>(),
-            provider.GetRequiredService<JsonExpressionEvaluator>());
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>(),
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator>());
     }
 
     [Fact]
@@ -99,10 +99,10 @@ public sealed class ServicesTests
 
         services.AddJsonExpressions(_ => new FakeLanguage());
         services.AddJsonExpressions(_ => new OtherLanguage());
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Same(own, provider.GetRequiredService<JsonExpressionEvaluator>());
-        Assert.NotSame(own, provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>());
+        Assert.Same(own, serviceProvider.GetRequiredService<JsonExpressionEvaluator>());
+        Assert.NotSame(own, serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>());
     }
 
     [Fact]
@@ -113,10 +113,10 @@ public sealed class ServicesTests
         services.AddSingleton(own);
 
         services.AddJsonExpressions(_ => new FakeLanguage());
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Same(own, provider.GetRequiredService<FakeLanguage>());
-        Assert.Equal("<1>", Evaluate(provider.GetRequiredService<JsonExpressionEvaluator>(), "1"));
+        Assert.Same(own, serviceProvider.GetRequiredService<FakeLanguage>());
+        Assert.Equal("<1>", Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator>(), "1"));
         Assert.Equal(["1"], own.Calls);
     }
 
@@ -127,11 +127,11 @@ public sealed class ServicesTests
         services.AddJsonExpressions(_ => new FakeLanguage());
         services.AddJsonExpressions(_ => new OtherLanguage());
         services.Configure<JsonExpressionEvaluatorOptions>(options => options.MaxOutputLength = 5);
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
         JsonExpressionEvaluator<FakeLanguage> fake =
-            provider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>();
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<FakeLanguage>>();
         JsonExpressionEvaluator<OtherLanguage> other =
-            provider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>();
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>();
 
         Assert.Equal("<1>", Evaluate(fake, "1"));
         Assert.Throws<JsonExpressionException>(() => Evaluate(fake, "12"));
@@ -146,10 +146,10 @@ public sealed class ServicesTests
         services.AddJsonExpressions(_ => new FakeLanguage());
         services.Configure<JsonExpressionEvaluatorOptions>(options => options.MaxOutputLength = 0);
 
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Throws<ArgumentOutOfRangeException>(provider.GetRequiredService<JsonExpressionEvaluator>);
-        Assert.NotNull(provider.GetRequiredService<FakeLanguage>());
+        Assert.Throws<ArgumentOutOfRangeException>(serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
+        Assert.NotNull(serviceProvider.GetRequiredService<FakeLanguage>());
     }
 
     [Fact]
@@ -157,9 +157,9 @@ public sealed class ServicesTests
     {
         ServiceCollection services = new();
         services.AddJsonExpressions(_ => new FakeLanguage());
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Null(provider.GetService<IExpressionLanguage>());
+        Assert.Null(serviceProvider.GetService<IExpressionLanguage>());
     }
 
     [Fact]

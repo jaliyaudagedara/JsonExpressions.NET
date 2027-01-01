@@ -35,7 +35,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
 
     private readonly ResultSerializer _resultSerializer;
 
-    private readonly CompiledCode _code;
+    private readonly CompiledCode _compiledCode;
 
     private int _compileCount;
 
@@ -54,13 +54,13 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxResultLength);
 
         _resultSerializer = new ResultSerializer(options.MaxResultLength);
-        _code = CompiledCode.Default;
+        _compiledCode = CompiledCode.Default;
     }
 
-    private CSharpExpressionLanguage(ResultSerializer resultSerializer, CompiledCode code)
+    private CSharpExpressionLanguage(ResultSerializer resultSerializer, CompiledCode compiledCode)
     {
         _resultSerializer = resultSerializer;
-        _code = code;
+        _compiledCode = compiledCode;
     }
 
     /// <inheritdoc/>
@@ -74,7 +74,7 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     /// <summary>
     /// Gets the assembly with the functions that were added last.
     /// </summary>
-    internal Assembly? FunctionsAssembly => _code.Functions.Assemblies.LastOrDefault();
+    internal Assembly? FunctionsAssembly => _compiledCode.Functions.Assemblies.LastOrDefault();
 
     /// <summary>
     /// Gives a language that also has these usings, references, functions and libraries, or this one when nothing is
@@ -91,9 +91,11 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
         IReadOnlyList<CSharpFunction> functions,
         IReadOnlyList<KeyValuePair<string, Type>> libraries)
     {
-        CompiledCode code = _code.With(usings, references, functions, libraries);
+        CompiledCode compiledCode = _compiledCode.With(usings, references, functions, libraries);
 
-        return ReferenceEquals(code, _code) ? this : new CSharpExpressionLanguage(_resultSerializer, code);
+        return ReferenceEquals(compiledCode, _compiledCode)
+            ? this
+            : new CSharpExpressionLanguage(_resultSerializer, compiledCode);
     }
 
     /// <inheritdoc/>
@@ -107,62 +109,71 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     /// <inheritdoc/>
     JsonNode? IExpressionLanguage.Evaluate(
         string expression,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(expressionContext);
 
-        CompiledExpression compiled = GetCompiled(expression, context, cancellationToken);
+        CompiledExpression compiledExpression = GetCompiled(expression, expressionContext, cancellationToken);
 
         // A running expression cannot be stopped. Writing its result asks the token again.
-        return Run(compiled, context, cancellationToken);
+        return Run(compiledExpression, expressionContext, cancellationToken);
     }
 
     /// <exception cref="ArgumentException">A variable has the name of a function or a library.</exception>
     /// <exception cref="InvalidOperationException">The expression does not compile.</exception>
-    internal CompiledExpression GetCompiled(string text, ExpressionContext context, CancellationToken cancellationToken)
+    internal CompiledExpression GetCompiled(
+        string text,
+        ExpressionContext expressionContext,
+        CancellationToken cancellationToken)
     {
-        _code.CheckVariableNames(context);
+        _compiledCode.CheckVariableNames(expressionContext);
 
-        ParsedExpression expression = _parsedExpressions.GetOrAdd(
+        ParsedExpression parsedExpression = _parsedExpressions.GetOrAdd(
             text,
             ExpressionParser.ParseMethodBody,
             cancellationToken);
-        List<string> variableNames = [.. expression.Identifiers.Where(context.Variables.ContainsKey)];
-        CompiledExpression compiled = _compiledExpressions.GetOrAdd(
+        List<string> variableNames = [.. parsedExpression.Identifiers.Where(expressionContext.Variables.ContainsKey)];
+        CompiledExpression compiledExpression = _compiledExpressions.GetOrAdd(
             new ExpressionKey(text, string.Join(',', variableNames)),
-            _ => Compile(expression, variableNames, cancellationToken),
+            _ => Compile(parsedExpression, variableNames, cancellationToken),
             cancellationToken);
 
         // The caches ask the token only for what they do not have yet.
         cancellationToken.ThrowIfCancellationRequested();
 
-        return compiled.Error is null ? compiled : throw compiled.Error.ToException();
+        return compiledExpression.Error is null ? compiledExpression : throw compiledExpression.Error.ToException();
     }
 
     private CompiledExpression Compile(
-        ParsedExpression expression,
+        ParsedExpression parsedExpression,
         List<string> variableNames,
         CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _compileCount);
 
-        return ExpressionCompiler.Compile(expression, variableNames, _code, cancellationToken);
+        return ExpressionCompiler.Compile(parsedExpression, variableNames, _compiledCode, cancellationToken);
     }
 
-    private JsonNode? Run(CompiledExpression expression, ExpressionContext context, CancellationToken cancellationToken)
+    private JsonNode? Run(
+        CompiledExpression compiledExpression,
+        ExpressionContext expressionContext,
+        CancellationToken cancellationToken)
     {
         JsonExpressionValue?[] variables =
         [
-            .. expression.VariableNames.Select(name => JsonExpressionValue.FromNode(context.Variables[name])),
+            .. compiledExpression.VariableNames.Select(
+                name => JsonExpressionValue.FromNode(expressionContext.Variables[name])),
         ];
         CultureInfo culture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         try
         {
             // Inside too, because a LINQ query runs only when its result is written.
-            return _resultSerializer.Serialize(expression.Run(variables, _code.Functions.Delegates), cancellationToken);
+            return _resultSerializer.Serialize(
+                compiledExpression.Run(variables, _compiledCode.Functions.Delegates),
+                cancellationToken);
         }
         finally
         {

@@ -76,9 +76,10 @@ public abstract partial class LanguageFacts<TLibrary>
                         order.items[1].quantity)
             }}
             """.ReplaceLineEndings(lineBreak);
-        LanguageCode<TLibrary> code = WithShop().WithFunctions("twice", Texts.Twice);
+        LanguageCode<TLibrary> languageCode = WithShop()
+            .WithFunctions("twice", Texts.Twice);
 
-        Assert.Equal("6", EvaluateWithEveryMethod(value, code));
+        Assert.Equal("6", EvaluateWithEveryMethod(value, languageCode));
     }
 
     // A tab is one column, as a space is.
@@ -120,19 +121,19 @@ public abstract partial class LanguageFacts<TLibrary>
 
     // Gives the result as JSON text, after checking that EvaluateString, EvaluateNode and EvaluateJson agree. The
     // JSON text has the value as it is typed there, with its quotes and backslashes.
-    private string EvaluateWithEveryMethod(string value, LanguageCode<TLibrary>? code = null)
+    private string EvaluateWithEveryMethod(string value, LanguageCode<TLibrary>? languageCode = null)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        JsonExpressionEvaluator evaluator = CreateEvaluator(code);
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        JsonExpressionEvaluator evaluator = CreateEvaluator(languageCode);
         JsonObject document = new()
         {
             ["value"] = value,
         };
         string json = "{\"value\":\"" + value + "\"}";
 
-        string fromString = ToJson(evaluator.EvaluateString(value, context, TestToken));
-        string fromNode = ToJson(evaluator.EvaluateNode(document, context, TestToken)?["value"]);
-        string fromJson = ToJson(evaluator.EvaluateJson(json, context, TestToken)?["value"]);
+        string fromString = ToJson(evaluator.EvaluateString(value, expressionContext, TestToken));
+        string fromNode = ToJson(evaluator.EvaluateNode(document, expressionContext, TestToken)?["value"]);
+        string fromJson = ToJson(evaluator.EvaluateJson(json, expressionContext, TestToken)?["value"]);
 
         Assert.Equal(fromString, fromNode);
         Assert.Equal(fromString, fromJson);

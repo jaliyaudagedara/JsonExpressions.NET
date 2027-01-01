@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Reflection;
 using JsonExpressions.NET.CSharp.Compiling;
 using JsonExpressions.NET.CSharp.Functions;
@@ -13,11 +12,14 @@ namespace JsonExpressions.NET.CSharp.Expressions;
 /// </summary>
 internal sealed class CompiledCode
 {
-    private CompiledCode(CompilationScope scope, LibraryTypes libraries, CompiledFunctions functions)
+    private CompiledCode(
+        CompilationScope compilationScope,
+        LibraryTypes libraryTypes,
+        CompiledFunctions compiledFunctions)
     {
-        Scope = scope;
-        Libraries = libraries;
-        Functions = functions;
+        Scope = compilationScope;
+        Libraries = libraryTypes;
+        Functions = compiledFunctions;
     }
 
     public CompilationScope Scope { get; }
@@ -35,10 +37,15 @@ internal sealed class CompiledCode
     /// Throws when a variable has the name of a function or a library. The language cannot know the variables when it
     /// is created, so every expression checks.
     /// </summary>
-    public void CheckVariableNames(ExpressionContext context)
+    public void CheckVariableNames(ExpressionContext expressionContext)
     {
-        CheckVariableNames(context, Functions.Names, LanguageMessages.FunctionKind);
-        CheckVariableNames(context, Libraries.Names, LanguageMessages.LibraryKind);
+        foreach (string name in expressionContext.Variables.Keys)
+        {
+            if (FindKind(name) is string kind)
+            {
+                throw new ArgumentException(LanguageMessages.VariableHasNameOf(kind, name));
+            }
+        }
     }
 
     /// <summary>
@@ -52,42 +59,33 @@ internal sealed class CompiledCode
         IReadOnlyList<CSharpFunction> functions,
         IReadOnlyList<KeyValuePair<string, Type>> libraries)
     {
-        CompilationScope scope = Scope.With(usings, references);
+        CompilationScope compilationScope = Scope.With(usings, references);
 
-        if (ReferenceEquals(scope, Scope) && functions.Count == 0 && libraries.Count == 0)
+        if (ReferenceEquals(compilationScope, Scope) && functions.Count == 0 && libraries.Count == 0)
         {
             return this;
         }
 
-        BuilderNames names = new(CSharpExpressionLanguage.LanguageName, ObjectMembers.Names.Contains, FindKind);
+        BuilderNames builderNames = new(CSharpExpressionLanguage.LanguageName, ObjectMembers.Names.Contains, FindKind);
         foreach (CSharpFunction function in functions)
         {
-            names.Add(LanguageMessages.FunctionKind, function.Name);
+            builderNames.Add(LanguageMessages.FunctionKind, function.Name);
         }
 
         foreach ((string name, _) in libraries)
         {
-            names.Add(LanguageMessages.LibraryKind, name);
+            builderNames.Add(LanguageMessages.LibraryKind, name);
         }
 
         LibraryTypes libraryTypes = Libraries.With(libraries);
 
-        CompiledFunctions compiledFunctions = FunctionCompiler.Compile(functions, Functions, libraryTypes, scope);
+        CompiledFunctions compiledFunctions = FunctionCompiler.Compile(
+            functions,
+            Functions,
+            libraryTypes,
+            compilationScope);
 
-        return new CompiledCode(scope, libraryTypes, compiledFunctions);
-    }
-
-    private static void CheckVariableNames(
-        ExpressionContext context,
-        ImmutableArray<string> names,
-        string kind)
-    {
-        string? name = names.FirstOrDefault(context.Variables.ContainsKey);
-
-        if (name is not null)
-        {
-            throw new ArgumentException(LanguageMessages.VariableHasNameOf(kind, name));
-        }
+        return new CompiledCode(compilationScope, libraryTypes, compiledFunctions);
     }
 
     private string? FindKind(string name)

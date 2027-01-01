@@ -18,9 +18,12 @@ public sealed class ExpressionContextTests
 
     private static readonly Dictionary<string, Func<ExpressionContext, string, ExpressionContext>> _methods = new()
     {
-        [nameof(ExpressionContext.WithJson)] = (context, name) => context.WithJson(name, "{}"),
-        [nameof(ExpressionContext.WithNode)] = (context, name) => context.WithNode(name, new JsonObject()),
-        [nameof(ExpressionContext.WithString)] = (context, name) => context.WithString(name, "John Doe"),
+        [nameof(ExpressionContext.WithJson)] = (expressionContext, name) => expressionContext
+            .WithJson(name, "{}"),
+        [nameof(ExpressionContext.WithNode)] = (expressionContext, name) => expressionContext
+            .WithNode(name, new JsonObject()),
+        [nameof(ExpressionContext.WithString)] = (expressionContext, name) => expressionContext
+            .WithString(name, "John Doe"),
     };
 
     public static TheoryData<string> Methods => [.. _methods.Keys];
@@ -53,7 +56,8 @@ public sealed class ExpressionContextTests
     [MemberData(nameof(Methods))]
     public void WithOneVariable_NameThatExists_ReplacesItInANewContext(string method)
     {
-        ExpressionContext original = new ExpressionContext().WithString("order", "first");
+        ExpressionContext original = new ExpressionContext()
+            .WithString("order", "first");
 
         ExpressionContext updated = _methods[method](original, "order");
 
@@ -72,21 +76,22 @@ public sealed class ExpressionContextTests
     [InlineData("true")]
     public void WithJson_JsonText_AddsItsValue(string json)
     {
-        ExpressionContext context = new ExpressionContext().WithJson("value", json);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithJson("value", json);
 
-        Assert.Equal(json, context.Variables["value"]!.ToJsonString());
+        Assert.Equal(json, expressionContext.Variables["value"]!.ToJsonString());
     }
 
     [Fact]
     public void With_Null_AddsANull()
     {
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithJson("json", "null")
             .WithNode("node", null)
             .WithString("string", null);
 
-        Assert.Equal(["json", "node", "string"], context.Variables.Keys.Order());
-        Assert.All(context.Variables.Values, Assert.Null);
+        Assert.Equal(["json", "node", "string"], expressionContext.Variables.Keys.Order());
+        Assert.All(expressionContext.Variables.Values, Assert.Null);
     }
 
     [Fact]
@@ -118,9 +123,10 @@ public sealed class ExpressionContextTests
             ["id"] = 1,
         };
 
-        ExpressionContext context = new ExpressionContext().WithNode("order", order);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", order);
 
-        Assert.Same(order, context.Variables["order"]);
+        Assert.Same(order, expressionContext.Variables["order"]);
     }
 
     [Theory]
@@ -141,12 +147,12 @@ public sealed class ExpressionContextTests
     [Fact]
     public void WithNode_NamesDifferingOnlyByCase_KeepsBoth()
     {
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", 1)
             .WithNode("Order", 2);
 
-        Assert.Equal(1, context.Variables["order"]!.GetValue<int>());
-        Assert.Equal(2, context.Variables["Order"]!.GetValue<int>());
+        Assert.Equal(1, expressionContext.Variables["order"]!.GetValue<int>());
+        Assert.Equal(2, expressionContext.Variables["Order"]!.GetValue<int>());
     }
 
     [Theory]
@@ -156,15 +162,16 @@ public sealed class ExpressionContextTests
     [InlineData("""{ "a": 1 }""")]
     public void WithString_AnyText_StaysText(string value)
     {
-        ExpressionContext context = new ExpressionContext().WithString("value", value);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithString("value", value);
 
-        Assert.Equal(value, context.Variables["value"]!.GetValue<string>());
+        Assert.Equal(value, expressionContext.Variables["value"]!.GetValue<string>());
     }
 
     [Fact]
     public void WithNode_NumberBooleanOrDate_BecomesTheRightNode()
     {
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("integer", long.MaxValue)
             .WithNode("decimal", 10.10m)
             .WithNode("double", 0.15)
@@ -173,13 +180,13 @@ public sealed class ExpressionContextTests
             .WithNode("noNumber", (int?)null)
             .WithNode("date", new DateTimeOffset(2026, 12, 22, 9, 30, 0, TimeSpan.Zero));
 
-        Assert.Equal("9223372036854775807", context.Variables["integer"]!.ToJsonString());
-        Assert.Equal("10.10", context.Variables["decimal"]!.ToJsonString());
-        Assert.Equal("0.15", context.Variables["double"]!.ToJsonString());
-        Assert.Equal("0.1", context.Variables["float"]!.ToJsonString());
-        Assert.Equal("true", context.Variables["boolean"]!.ToJsonString());
-        Assert.Null(context.Variables["noNumber"]);
-        Assert.Equal("\"2026-12-22T09:30:00+00:00\"", context.Variables["date"]!.ToJsonString());
+        Assert.Equal("9223372036854775807", expressionContext.Variables["integer"]!.ToJsonString());
+        Assert.Equal("10.10", expressionContext.Variables["decimal"]!.ToJsonString());
+        Assert.Equal("0.15", expressionContext.Variables["double"]!.ToJsonString());
+        Assert.Equal("0.1", expressionContext.Variables["float"]!.ToJsonString());
+        Assert.Equal("true", expressionContext.Variables["boolean"]!.ToJsonString());
+        Assert.Null(expressionContext.Variables["noNumber"]);
+        Assert.Equal("\"2026-12-22T09:30:00+00:00\"", expressionContext.Variables["date"]!.ToJsonString());
     }
 
     [Theory]

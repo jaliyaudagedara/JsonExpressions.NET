@@ -8,16 +8,16 @@ namespace JsonExpressions.NET.JavaScript.Engines;
 /// </summary>
 internal sealed class EveryStatementDeadline : Constraint
 {
-    private readonly OperationDeadlineConstraint _deadline;
+    private readonly OperationDeadlineConstraint _deadlineConstraint;
 
-    public EveryStatementDeadline(OperationDeadlineConstraint deadline)
+    public EveryStatementDeadline(OperationDeadlineConstraint deadlineConstraint)
     {
-        _deadline = deadline;
+        _deadlineConstraint = deadlineConstraint;
     }
 
     public override void Check()
     {
-        _deadline.Check();
+        _deadlineConstraint.Check();
     }
 
     // The language starts and ends the deadline, not each run of the engine.

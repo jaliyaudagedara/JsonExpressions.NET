@@ -87,10 +87,12 @@ public class JsonExpressionEvaluator
     /// Evaluates every expression in a node.
     /// </summary>
     /// <param name="node">The JSON. It is not changed. For JSON text, use <see cref="EvaluateJson"/>.</param>
-    /// <param name="context">The variables that the expressions can read.</param>
+    /// <param name="expressionContext">The variables that the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>The result, as a new node, or <see langword="null"/> for a JSON null.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="expressionContext"/> is <see langword="null"/>.
+    /// </exception>
     /// <exception cref="ArgumentException">An object has the same property name twice.</exception>
     /// <exception cref="JsonException">
     /// The JSON is nested more than 64 levels deep, or has a value that can't be read as JSON.
@@ -99,12 +101,12 @@ public class JsonExpressionEvaluator
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public JsonNode? EvaluateNode(
         JsonNode? node,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(expressionContext);
 
-        return EvaluateDocument(node, stringsAsWritten: null, context, cancellationToken);
+        return EvaluateDocument(node, stringsAsWritten: null, expressionContext, cancellationToken);
     }
 
     /// <summary>
@@ -113,11 +115,11 @@ public class JsonExpressionEvaluator
     /// <param name="json">
     /// The JSON text. For one string that is not JSON, use <see cref="EvaluateString"/>.
     /// </param>
-    /// <param name="context">The variables that the expressions can read.</param>
+    /// <param name="expressionContext">The variables that the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>The result, as a new node, or <see langword="null"/> for a JSON null.</returns>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="json"/> or <paramref name="context"/> is <see langword="null"/>.
+    /// <paramref name="json"/> or <paramref name="expressionContext"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="JsonException">
     /// The text around the code of the markers is not valid JSON, has the same property name twice, or is nested more
@@ -127,53 +129,58 @@ public class JsonExpressionEvaluator
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public JsonNode? EvaluateJson(
         string json,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(json);
-        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(expressionContext);
         cancellationToken.ThrowIfCancellationRequested();
 
         (JsonNode? document, StringsAsWritten? stringsAsWritten) = DocumentParser.Parse(json, _language);
 
-        return EvaluateDocument(document, stringsAsWritten, context, cancellationToken);
+        return EvaluateDocument(document, stringsAsWritten, expressionContext, cancellationToken);
     }
 
     /// <summary>
     /// Evaluates every expression in one string, such as <c>Hi ${{ customer.name }}</c>.
     /// </summary>
     /// <param name="value">The string. It is not read as JSON.</param>
-    /// <param name="context">The variables that the expressions can read.</param>
+    /// <param name="expressionContext">The variables that the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>
     /// The result with its type if the string is one marker, otherwise a string. <see langword="null"/> is a JSON null.
     /// </returns>
     /// <exception cref="ArgumentNullException">
-    /// <paramref name="value"/> or <paramref name="context"/> is <see langword="null"/>.
+    /// <paramref name="value"/> or <paramref name="expressionContext"/> is <see langword="null"/>.
     /// </exception>
     /// <exception cref="JsonExpressionException">An expression is not valid, failed, or passed a limit.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public JsonNode? EvaluateString(
         string value,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(value);
 
-        return EvaluateNode(JsonValue.Create(value), context, cancellationToken);
+        return EvaluateNode(JsonValue.Create(value), expressionContext, cancellationToken);
     }
 
     private JsonNode? EvaluateDocument(
         JsonNode? document,
         StringsAsWritten? stringsAsWritten,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        using EvaluationDeadline deadline = new(_evaluationTimeout, _timeProvider, cancellationToken);
-        DocumentEvaluation evaluation = new(_language, deadline, stringsAsWritten, context, _maxOutputLength);
+        using EvaluationDeadline evaluationDeadline = new(_evaluationTimeout, _timeProvider, cancellationToken);
+        DocumentEvaluation documentEvaluation = new(
+            _language,
+            evaluationDeadline,
+            stringsAsWritten,
+            expressionContext,
+            _maxOutputLength);
 
-        return evaluation.EvaluateNode(document);
+        return documentEvaluation.EvaluateNode(document);
     }
 }

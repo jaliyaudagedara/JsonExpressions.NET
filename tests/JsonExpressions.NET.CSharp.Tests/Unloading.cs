@@ -33,8 +33,8 @@ internal static class Unloading
         return new WeakReference(AssemblyLoadContext.GetLoadContext(assembly!), trackResurrection: true);
     }
 
-    public static WeakReference TrackContext(CompiledExpression expression)
+    public static WeakReference TrackContext(CompiledExpression compiledExpression)
     {
-        return TrackContext(expression.Run.Method.Module.Assembly);
+        return TrackContext(compiledExpression.Run.Method.Module.Assembly);
     }
 }

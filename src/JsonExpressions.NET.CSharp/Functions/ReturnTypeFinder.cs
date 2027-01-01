@@ -56,13 +56,13 @@ internal static class ReturnTypeFinder
         CSharpCompilation compilation,
         FunctionLambda lambda)
     {
-        SemanticModel model = compilation.GetSemanticModel(lambda.File);
-        CompileError? error = ObjectMembers.FindUse(model, lambda.Identifiers, lambda.Syntax)
-            ?? CompileError.FromFirst(model.GetDiagnostics());
+        SemanticModel semanticModel = compilation.GetSemanticModel(lambda.File);
+        CompileError? compileError = ObjectMembers.FindUse(semanticModel, lambda.Identifiers, lambda.Syntax)
+            ?? CompileError.FromFirst(semanticModel.GetDiagnostics());
 
-        if (error is not null)
+        if (compileError is not null)
         {
-            return (null, error);
+            return (null, compileError);
         }
 
         if (lambda.Syntax.ReturnType is not null)
@@ -70,7 +70,7 @@ internal static class ReturnTypeFinder
             return (lambda.Syntax.ReturnType, null);
         }
 
-        ITypeSymbol type = ((IMethodSymbol)model.GetSymbolInfo(lambda.Syntax).Symbol!).ReturnType;
+        ITypeSymbol type = ((IMethodSymbol)semanticModel.GetSymbolInfo(lambda.Syntax).Symbol!).ReturnType;
 
         if (type.SpecialType == SpecialType.System_Void)
         {
@@ -92,10 +92,10 @@ internal static class ReturnTypeFinder
         FunctionLambda lambda,
         FrozenSet<string> names)
     {
-        SemanticModel model = compilation.GetSemanticModel(lambda.File);
+        SemanticModel semanticModel = compilation.GetSemanticModel(lambda.File);
         IEnumerable<string> calls = NameFinder
             .FindMethodUses(
-                model,
+                semanticModel,
                 lambda.Identifiers,
                 lambda.Syntax,
                 names,
@@ -125,7 +125,7 @@ internal static class ReturnTypeFinder
         List<FunctionLambda> lambdas,
         List<string> cycle)
     {
-        CompileError error = CompileError.At(
+        CompileError compileError = CompileError.At(
             lambdas.Find(lambda => lambda.Name == cycle[0])!.Syntax,
             "C# cannot find the return type of functions that call themselves or each other: "
             + $"{string.Join(", ", cycle)}. Write the type before the parameters, such as int (int n) => n.");
@@ -134,7 +134,7 @@ internal static class ReturnTypeFinder
             CSharpExpressionLanguage.LanguageName,
             LanguageMessages.FunctionKind,
             cycle[0],
-            error.ToException());
+            compileError.ToException());
     }
 
     private static bool HasNoName(ITypeSymbol? type)

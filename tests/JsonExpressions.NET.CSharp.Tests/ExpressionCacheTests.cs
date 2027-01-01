@@ -108,14 +108,17 @@ public sealed class ExpressionCacheTests
         ExpressionCache<string, string> cache = new(capacity: 2);
         using ManualResetEventSlim creating = new();
         using ManualResetEventSlim finish = new();
-        using CancellationTokenSource source = new();
+        using CancellationTokenSource cancellationTokenSource = new();
         Task<string> creator = Workers.StartThread(() => cache.GetOrAdd("key", CreateLater, TestToken));
         creating.Wait(TestToken);
-        Task<string> waiter = Workers.StartThread(() => cache.GetOrAdd("key", _ => "waiter", source.Token));
+        Task<string> waiter = Workers.StartThread(() => cache.GetOrAdd(
+            "key",
+            _ => "waiter",
+            cancellationTokenSource.Token));
 
         await Task.Delay(100, TestToken);
         Assert.False(waiter.IsCompleted);
-        await source.CancelAsync();
+        await cancellationTokenSource.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter.WaitAsync(_timeout, TestToken));
         Assert.False(creator.IsCompleted);
@@ -204,11 +207,13 @@ public sealed class ExpressionCacheTests
                 order["note"] = notes[number % 8]?.DeepClone();
             }
 
-            ExpressionContext context = new ExpressionContext()
+            ExpressionContext expressionContext = new ExpressionContext()
                 .WithNode("order", order)
                 .WithNode($"unused{number}", number);
 
-            Assert.Equal(number + 1, Evaluate(language, "order.note == null ? order.id + 1 : 1 + order.id", context));
+            Assert.Equal(
+                number + 1,
+                Evaluate(language, "order.note == null ? order.id + 1 : 1 + order.id", expressionContext));
         }
 
         Assert.Equal(1, language.CompileCount);
@@ -218,10 +223,24 @@ public sealed class ExpressionCacheTests
     public void Evaluate_VariablesInAnotherOrder_CompilesOnceAndGivesEachValueItsName()
     {
         CSharpExpressionLanguage language = new();
-        ExpressionContext context = new();
+        ExpressionContext expressionContext = new();
 
-        Assert.Equal(7, Evaluate(language, "left - right", context.WithNode("left", 10).WithNode("right", 3)));
-        Assert.Equal(5, Evaluate(language, "left - right", context.WithNode("right", 1).WithNode("left", 6)));
+        Assert.Equal(
+            7,
+            Evaluate(
+                language,
+                "left - right",
+                expressionContext
+                    .WithNode("left", 10)
+                    .WithNode("right", 3)));
+        Assert.Equal(
+            5,
+            Evaluate(
+                language,
+                "left - right",
+                expressionContext
+                    .WithNode("right", 1)
+                    .WithNode("left", 6)));
         Assert.Equal(1, language.CompileCount);
     }
 
@@ -229,11 +248,12 @@ public sealed class ExpressionCacheTests
     public void Evaluate_UsedNameOnlyInSomeContexts_GivesTheResultOfEach()
     {
         CSharpExpressionLanguage language = new();
-        ExpressionContext context = new ExpressionContext().WithNode("Math", new JsonObject { ["PI"] = 3 });
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("Math", new JsonObject { ["PI"] = 3 });
 
         for (int round = 0; round < 2; round++)
         {
-            Assert.Equal(4, Evaluate(language, "Math.PI + 1", context));
+            Assert.Equal(4, Evaluate(language, "Math.PI + 1", expressionContext));
             Assert.Equal(Math.PI + 1, Evaluate(language, "Math.PI + 1", new ExpressionContext()));
         }
 
@@ -246,7 +266,7 @@ public sealed class ExpressionCacheTests
     public void Evaluate_DoesNotCompile_CompilesOnceAndGivesTheSameError(string expression)
     {
         CSharpExpressionLanguage language = new();
-        ExpressionContext context = TestShop.CreateContext();
+        ExpressionContext expressionContext = TestShop.CreateContext();
 
         string first = GetError();
 
@@ -255,7 +275,8 @@ public sealed class ExpressionCacheTests
 
         string GetError()
         {
-            return Assert.Throws<InvalidOperationException>(() => Evaluate(language, expression, context)).Message;
+            return Assert.Throws<InvalidOperationException>(
+            () => Evaluate(language, expression, expressionContext)).Message;
         }
     }
 
@@ -267,17 +288,20 @@ public sealed class ExpressionCacheTests
         string slowExpression = "new[] { 1 }.Select(a => a).Select(b => b).Sum(c => c"
             + string.Concat(Enumerable.Repeat(" + new[] { 1, 2 }.Select(d => d + 1).Sum()", 200))
             + ")";
-        using CancellationTokenSource source = new();
+        using CancellationTokenSource cancellationTokenSource = new();
         Task<bool> cancellation = Workers.StartThread(() =>
         {
             bool isCompiling = SpinWait.SpinUntil(() => language.CompileCount == 1, TimeSpan.FromMinutes(1));
-            source.Cancel();
+            cancellationTokenSource.Cancel();
 
             return isCompiling;
         });
 
         Assert.Throws<OperationCanceledException>(
-            () => ((IExpressionLanguage)language).Evaluate(slowExpression, new ExpressionContext(), source.Token));
+            () => ((IExpressionLanguage)language).Evaluate(
+                slowExpression,
+                new ExpressionContext(),
+                cancellationTokenSource.Token));
         Assert.True(await cancellation);
 
         Evaluate(language, slowExpression, new ExpressionContext());
@@ -295,13 +319,13 @@ public sealed class ExpressionCacheTests
 
         static long RunNewExpression(int number)
         {
-            CompiledExpression expression = ExpressionCompiler.Compile(
+            CompiledExpression compiledExpression = ExpressionCompiler.Compile(
                 ExpressionParser.ParseMethodBody($"new[] {{ {number} }}.Sum(n => n + {number})"),
                 [],
                 CompiledCode.Default,
                 TestToken);
             long count = JitInfo.GetCompiledMethodCount(currentThread: true);
-            expression.Run([], []);
+            compiledExpression.Run([], []);
 
             return JitInfo.GetCompiledMethodCount(currentThread: true) - count;
         }
@@ -316,8 +340,11 @@ public sealed class ExpressionCacheTests
         Assert.Equal(3, Evaluate(new CSharpExpressionLanguage(), expression, new ExpressionContext()));
     }
 
-    private static double? Evaluate(IExpressionLanguage language, string expression, ExpressionContext context)
+    private static double? Evaluate(
+        IExpressionLanguage language,
+        string expression,
+        ExpressionContext expressionContext)
     {
-        return language.Evaluate(expression, context, TestToken)?.GetValue<double>();
+        return language.Evaluate(expression, expressionContext, TestToken)?.GetValue<double>();
     }
 }

@@ -16,10 +16,10 @@ namespace JsonExpressions.NET.JavaScript.Values;
 /// Converts the result of an expression to a <see cref="JsonNode"/> with <c>JSON.stringify</c>.
 /// </summary>
 /// <remarks>
-/// Jint's serializer has no length limit, and the memory limit does not stop it. <see cref="Replace"/> is its replacer:
-/// it runs before each value is written, counts a lower bound of the length, checks the limits, and gives unchanged
-/// numbers their own text. Create it before the expression runs, so that no script can have replaced the functions it
-/// keeps.
+/// Jint's serializer has no length limit, and checks the memory limit only now and then. <see cref="Replace"/> is its
+/// replacer: it runs before each value is written, counts a lower bound of the length, checks the limits, and gives
+/// unchanged numbers their own text. Create it before the expression runs, so that no script can have replaced the
+/// functions it keeps.
 /// </remarks>
 internal sealed class ResultSerializer
 {
@@ -38,7 +38,8 @@ internal sealed class ResultSerializer
 
     private static readonly JsString _rawJsonProperty = new("rawJSON");
 
-    // The serializer runs inside this function: outside one, Jint resets the memory limit on each call of the replacer.
+    // The serializer runs inside this function: outside one, Jint resets the memory limit each time the replacer calls
+    // a function of Jint.
     private static readonly Prepared<Script> _scriptFrame = Engine.PrepareScript(
         "(stringify, value, replacer) => stringify(value, replacer)");
 
@@ -52,10 +53,11 @@ internal sealed class ResultSerializer
 
     private readonly JsValue _scriptFrameFunction;
 
-    // The replacer checks these two for every value: Jint checks only every 10,000 items of one array or object.
-    private readonly OperationDeadlineConstraint _deadline;
+    // The replacer checks these two for every value: Jint checks them only when the system clock has ticked, about
+    // every 16 ms, and every 10,000 items of one array or object.
+    private readonly OperationDeadlineConstraint _deadlineConstraint;
 
-    private readonly MemoryLimitConstraint? _memoryLimit;
+    private readonly MemoryLimitConstraint? _memoryLimitConstraint;
 
     private readonly NumberSources _numberSources;
 
@@ -67,7 +69,7 @@ internal sealed class ResultSerializer
         Engine engine,
         int maxLength,
         NumberSources numberSources,
-        OperationDeadlineConstraint deadline)
+        OperationDeadlineConstraint deadlineConstraint)
     {
         _engine = engine;
         ObjectInstance json = engine.GetValue("JSON").AsObject();
@@ -75,8 +77,8 @@ internal sealed class ResultSerializer
         _rawJsonFunction = json.Get(_rawJsonProperty);
         _stringifyFunction = json.Get(_stringifyProperty);
         _scriptFrameFunction = engine.Evaluate(_scriptFrame);
-        _deadline = deadline;
-        _memoryLimit = engine.Constraints.Find<MemoryLimitConstraint>();
+        _deadlineConstraint = deadlineConstraint;
+        _memoryLimitConstraint = engine.Constraints.Find<MemoryLimitConstraint>();
         _numberSources = numberSources;
         _maxLength = maxLength;
     }
@@ -106,8 +108,8 @@ internal sealed class ResultSerializer
 
     private JsValue Replace(JsValue holder, JsValue[] arguments)
     {
-        _deadline.Check();
-        _memoryLimit?.Check();
+        _deadlineConstraint.Check();
+        _memoryLimitConstraint?.Check();
 
         string name = arguments[0].ToString();
         JsValue value = ToRawJson(Unwrap(arguments[1]));

@@ -23,12 +23,12 @@ internal sealed record FunctionLambda(
     /// </summary>
     public static (FunctionLambda? Lambda, CompileError? Error) Create(
         string name,
-        ParsedExpression expression,
+        ParsedExpression parsedExpression,
         string className,
         string directives,
-        CompilationScope scope)
+        CompilationScope compilationScope)
     {
-        string source = CreateSource(name, expression.Text, className, directives, scope);
+        string source = CreateSource(name, parsedExpression.Text, className, directives, compilationScope);
         ExpressionSyntax text = CompilationFactory.Parse(source)
             .GetRoot()
             .DescendantNodes()
@@ -55,7 +55,7 @@ internal sealed record FunctionLambda(
                 text,
                 "The text is not a C# lambda with its parameters in parentheses, such as (decimal value) => value * "
                 + "2."))
-            : (new FunctionLambda(name, expression.Identifiers, lambda), null);
+            : (new FunctionLambda(name, parsedExpression.Identifiers, lambda), null);
     }
 
     /// <summary>
@@ -94,10 +94,10 @@ internal sealed record FunctionLambda(
         string text,
         string className,
         string directives,
-        CompilationScope scope)
+        CompilationScope compilationScope)
     {
         return GeneratedSource.CreateFile(
-            scope,
+            compilationScope,
             directives,
             $$"""
             public partial class {{className}}

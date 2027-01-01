@@ -12,11 +12,11 @@ internal sealed record CompiledExpression(
 {
     public CompileError? Error { get; init; }
 
-    public static CompiledExpression CreateFailed(CompileError error)
+    public static CompiledExpression CreateFailed(CompileError compileError)
     {
         return new CompiledExpression((_, _) => throw new UnreachableException(), VariableNames: [])
         {
-            Error = error,
+            Error = compileError,
         };
     }
 }

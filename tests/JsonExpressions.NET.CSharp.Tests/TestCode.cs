@@ -93,6 +93,8 @@ internal sealed class TestCode
             builder.AddLibraries(name, library);
         }
 
-        return builder.AddReferences(_references).AddUsings(_usings);
+        return builder
+            .AddReferences(_references)
+            .AddUsings(_usings);
     }
 }

@@ -16,8 +16,8 @@ public sealed class LoadContextTests
     [InlineData("new holder { Value = new[] { new { x = 1 } }.ToList() }", "{\"Value\":[{\"x\":1}]}")]
     public void Evaluate_PackageInItsOwnLoadContext_Works(string expression, string expected)
     {
-        PluginLoadContext context = new();
-        Assembly plugin = context.LoadFromAssemblyName(typeof(LoadContextTests).Assembly.GetName());
+        PluginLoadContext pluginLoadContext = new();
+        Assembly plugin = pluginLoadContext.LoadFromAssemblyName(typeof(LoadContextTests).Assembly.GetName());
         MethodInfo evaluate = plugin
             .GetType(typeof(LoadContextTests).FullName!)!
             .GetMethod(nameof(EvaluateWithAppCode), BindingFlags.NonPublic | BindingFlags.Static)!;
@@ -28,7 +28,7 @@ public sealed class LoadContextTests
 
     private static string EvaluateWithAppCode(string expression)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("twice", "(int number) => number * 2")
             .WithLibraries("order", typeof(ResultSerializerTests.Order))
             .WithLibraries("withoutTask", typeof(ResultSerializerTests.WithoutTask))
@@ -36,7 +36,7 @@ public sealed class LoadContextTests
             .WithLibraries("declared", typeof(ResultSerializerTests.Declared))
             .WithLibraries("derived", typeof(ResultSerializerTests.Derived));
 
-        return TestEvaluator.Evaluate(expression, code);
+        return TestEvaluator.Evaluate(expression, testCode);
     }
 
     private sealed class PluginLoadContext() : AssemblyLoadContext(name: null, isCollectible: true)

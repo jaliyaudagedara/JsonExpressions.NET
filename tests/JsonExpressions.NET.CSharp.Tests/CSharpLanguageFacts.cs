@@ -26,11 +26,11 @@ public sealed class CSharpLanguageFacts : LanguageFacts<Type>
         AssertSameHoweverWrittenOrSaved(code);
     }
 
-    protected override IExpressionLanguage Build(LanguageCode<Type> code)
+    protected override IExpressionLanguage Build(LanguageCode<Type> languageCode)
     {
         return new CSharpExpressionLanguageBuilder()
-            .AddFunctions(code.Functions)
-            .AddLibraries(code.Libraries)
+            .AddFunctions(languageCode.Functions)
+            .AddLibraries(languageCode.Libraries)
             .Build();
     }
 }

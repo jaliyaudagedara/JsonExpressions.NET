@@ -24,7 +24,7 @@ internal static class NameFinder
     /// parameter, a variable and a member with the same name.
     /// </summary>
     public static IEnumerable<IdentifierNameSyntax> FindMethodUses(
-        SemanticModel model,
+        SemanticModel semanticModel,
         FrozenSet<string> identifiers,
         SyntaxNode text,
         FrozenSet<string> methodNames,
@@ -39,13 +39,13 @@ internal static class NameFinder
 
         return FindIdentifierNodes(text)
             .Where(name => methodNames.Contains(name.Identifier.ValueText)
-                && IsMethod(model.GetSymbolInfo(name, cancellationToken)));
+                && IsMethod(semanticModel.GetSymbolInfo(name, cancellationToken)));
 
         // The candidates are there when the arguments are wrong, and for a method that is not called.
-        bool IsMethod(SymbolInfo symbol)
+        bool IsMethod(SymbolInfo symbolInfo)
         {
-            return symbol.CandidateSymbols
-                .Prepend(symbol.Symbol)
+            return symbolInfo.CandidateSymbols
+                .Prepend(symbolInfo.Symbol)
                 .OfType<IMethodSymbol>()
                 .Any(isMethod);
         }

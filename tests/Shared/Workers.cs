@@ -23,9 +23,9 @@ internal static class Workers
         for (int round = 0; round < Rounds; round++)
         {
             JsonNode document = JsonNode.Parse(documentJson)!;
-            ExpressionContext context = TestShop.CreateContext();
+            ExpressionContext expressionContext = TestShop.CreateContext();
 
-            Parallel.For(0, Count, parallelOptions, _ => evaluate(document, context));
+            Parallel.For(0, Count, parallelOptions, _ => evaluate(document, expressionContext));
         }
     }
 

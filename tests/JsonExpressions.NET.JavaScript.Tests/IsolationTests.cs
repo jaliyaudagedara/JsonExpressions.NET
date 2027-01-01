@@ -39,7 +39,10 @@ public sealed class IsolationTests
             ]
             """;
 
-        JsonNode? result = TestEvaluator.EvaluateJson(json, new ExpressionContext().WithNode("data", data));
+        JsonNode? result = TestEvaluator.EvaluateJson(
+            json,
+            new ExpressionContext()
+                .WithNode("data", data));
 
         Assert.Equal("""[5,1]""", result?.ToJsonString());
         Assert.Equal(JsonNode.Parse(DataJson)!.ToJsonString(), data.ToJsonString());

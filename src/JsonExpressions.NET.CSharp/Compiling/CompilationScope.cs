@@ -83,14 +83,16 @@ internal sealed class CompilationScope
             return this;
         }
 
-        CompilationScope scope = new([.. _namespaces, .. addedNamespaces], [.. References, .. addedReferences]);
+        CompilationScope compilationScope = new(
+            [.. _namespaces, .. addedNamespaces],
+            [.. References, .. addedReferences]);
 
         foreach (string name in addedNamespaces)
         {
-            scope.ThrowIfNotNamespace(name);
+            compilationScope.ThrowIfNotNamespace(name);
         }
 
-        return scope;
+        return compilationScope;
     }
 
     private static void ThrowIfAnyIsNull(IEnumerable<object?> entries, string kind)
@@ -119,13 +121,13 @@ internal sealed class CompilationScope
                 "A using is the name of a namespace alone, such as System.Numerics.");
         }
 
-        if (CompileThread.Run(() => FindUsingError(name)) is { } error)
+        if (CompileThread.Run(() => FindUsingError(name)) is { } compileError)
         {
             throw BuilderErrors.CreateRefusedException(
                 CSharpExpressionLanguage.LanguageName,
                 UsingKind,
                 name,
-                error.ToException());
+                compileError.ToException());
         }
     }
 

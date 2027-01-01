@@ -15,7 +15,7 @@ internal static class ExpressionEnd
     private const string CloseBrace = "}";
 
     // A regular expression is only skipped here: the engine checks it when the expression runs.
-    private static readonly TokenizerOptions _options = new()
+    private static readonly TokenizerOptions _tokenizerOptions = new()
     {
         OnRegExp = (in RegExpParsingContext _) => RegExpParseResult.ForSuccess(null, null),
     };
@@ -23,7 +23,7 @@ internal static class ExpressionEnd
     /// <returns>The index of the <c>}}</c>, or -1 when there is none before the code ends or can't be read.</returns>
     public static int Find(string code)
     {
-        Tokenizer tokenizer = new(code, 0, code.Length, SourceType.Script, sourceFile: null, _options);
+        Tokenizer tokenizer = new(code, 0, code.Length, SourceType.Script, sourceFile: null, _tokenizerOptions);
         int depth = 0;
         int slashAfterRegex = -1;
 

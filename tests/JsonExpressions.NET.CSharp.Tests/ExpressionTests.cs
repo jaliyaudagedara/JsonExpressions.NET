@@ -225,7 +225,7 @@ public sealed class ExpressionTests
     [InlineData("order", "\\u006frder.n\\u0061me")]
     public void Evaluate_VariableNamedLikeSomethingInCSharp_IsRead(string name, string expression)
     {
-        ExpressionContext context = TestEvaluator.WithJson(
+        ExpressionContext expressionContext = TestEvaluator.WithJson(
             name,
             """
             {
@@ -233,17 +233,18 @@ public sealed class ExpressionTests
             }
             """);
 
-        Assert.Equal("\"pen\"", TestEvaluator.Evaluate(expression, context));
+        Assert.Equal("\"pen\"", TestEvaluator.Evaluate(expression, expressionContext));
     }
 
     [Fact]
     public void Evaluate_PatternVariableNamedLikeAVariable_HidesItInTheLambda()
     {
         const string expression = "order.items.Any(i => i.name.ToString() is var x && x == \"pen\")";
-        ExpressionContext context = TestShop.CreateContext().WithString("x", "data");
+        ExpressionContext expressionContext = TestShop.CreateContext()
+            .WithString("x", "data");
 
-        Assert.Equal("true", TestEvaluator.Evaluate(expression, context));
-        Assert.Equal("\"data\"", TestEvaluator.Evaluate("x", context));
+        Assert.Equal("true", TestEvaluator.Evaluate(expression, expressionContext));
+        Assert.Equal("\"data\"", TestEvaluator.Evaluate("x", expressionContext));
     }
 
     [Theory]
@@ -263,7 +264,7 @@ public sealed class ExpressionTests
         string largest,
         string tooFar)
     {
-        ExpressionContext context = TestEvaluator.WithJson(
+        ExpressionContext expressionContext = TestEvaluator.WithJson(
             "data",
             $$"""
             {
@@ -276,19 +277,23 @@ public sealed class ExpressionTests
 
         Assert.Equal(
             $"[{smallest},{largest}]",
-            TestEvaluator.Evaluate($"new object[] {{ ({type})data.smallest, ({type})data.largest }}", context));
-        Assert.Equal(largest, TestEvaluator.Evaluate($"({type}?)data.largest", context));
+            TestEvaluator.Evaluate(
+                $"new object[] {{ ({type})data.smallest, ({type})data.largest }}",
+                expressionContext));
+        Assert.Equal(largest, TestEvaluator.Evaluate($"({type}?)data.largest", expressionContext));
         Assert.Equal(
             "true",
-            TestEvaluator.Evaluate($"((object)({type})data.largest).GetType() == typeof({type})", context));
-        TestEvaluator.EvaluateExpectingFailure<OverflowException>($"({type})data.tooFar", context);
+            TestEvaluator.Evaluate($"((object)({type})data.largest).GetType() == typeof({type})", expressionContext));
+        TestEvaluator.EvaluateExpectingFailure<OverflowException>($"({type})data.tooFar", expressionContext);
         Assert.Equal(
             "The number is not an integer. Use Math.Round or Math.Truncate first.",
-            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>($"({type})data.price", context).Message);
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(
+                $"({type})data.price",
+                expressionContext).Message);
         Assert.Equal(
             "The value is null or missing. Use '??' to give a default.",
             TestEvaluator
-                .EvaluateExpectingFailure<InvalidOperationException>($"({type})data.missing", context)
+                .EvaluateExpectingFailure<InvalidOperationException>($"({type})data.missing", expressionContext)
                 .Message);
     }
 
@@ -324,33 +329,33 @@ public sealed class ExpressionTests
     [InlineData("decimal")]
     public void Evaluate_CastToNullableNumber_GivesNullForNullOrMissing(string type)
     {
-        ExpressionContext context = CreateNullableContext();
+        ExpressionContext expressionContext = CreateNullableContext();
 
-        Assert.Equal("null", TestEvaluator.Evaluate($"({type}?)data.missing", context));
-        Assert.Equal("null", TestEvaluator.Evaluate($"({type}?)data.none", context));
-        Assert.Equal("7", TestEvaluator.Evaluate($"({type}?)data.missing ?? 7", context));
-        Assert.Equal("2", TestEvaluator.Evaluate($"({type}?)data.count ?? 7", context));
-        Assert.Equal("true", TestEvaluator.Evaluate($"((object?)({type}?)data.count) is {type}", context));
+        Assert.Equal("null", TestEvaluator.Evaluate($"({type}?)data.missing", expressionContext));
+        Assert.Equal("null", TestEvaluator.Evaluate($"({type}?)data.none", expressionContext));
+        Assert.Equal("7", TestEvaluator.Evaluate($"({type}?)data.missing ?? 7", expressionContext));
+        Assert.Equal("2", TestEvaluator.Evaluate($"({type}?)data.count ?? 7", expressionContext));
+        Assert.Equal("true", TestEvaluator.Evaluate($"((object?)({type}?)data.count) is {type}", expressionContext));
         Assert.Equal(
             "The value is a string, not a number.",
             TestEvaluator
-                .EvaluateExpectingFailure<InvalidOperationException>($"({type}?)data.name", context)
+                .EvaluateExpectingFailure<InvalidOperationException>($"({type}?)data.name", expressionContext)
                 .Message);
     }
 
     [Fact]
     public void Evaluate_CastToNullableBoolean_GivesNullForNullOrMissing()
     {
-        ExpressionContext context = CreateNullableContext();
+        ExpressionContext expressionContext = CreateNullableContext();
 
-        Assert.Equal("null", TestEvaluator.Evaluate("(bool?)data.missing", context));
-        Assert.Equal("null", TestEvaluator.Evaluate("(bool?)data.none", context));
-        Assert.Equal("false", TestEvaluator.Evaluate("(bool?)data.missing ?? false", context));
-        Assert.Equal("true", TestEvaluator.Evaluate("(bool?)data.vip ?? false", context));
+        Assert.Equal("null", TestEvaluator.Evaluate("(bool?)data.missing", expressionContext));
+        Assert.Equal("null", TestEvaluator.Evaluate("(bool?)data.none", expressionContext));
+        Assert.Equal("false", TestEvaluator.Evaluate("(bool?)data.missing ?? false", expressionContext));
+        Assert.Equal("true", TestEvaluator.Evaluate("(bool?)data.vip ?? false", expressionContext));
         Assert.Equal(
             "The value is a number, not a boolean.",
             TestEvaluator
-                .EvaluateExpectingFailure<InvalidOperationException>("(bool?)data.count", context)
+                .EvaluateExpectingFailure<InvalidOperationException>("(bool?)data.count", expressionContext)
                 .Message);
     }
 
@@ -374,7 +379,7 @@ public sealed class ExpressionTests
     [InlineData("data.dates.Max()", "\"2026-10-01T08:00:00Z\"")]
     public void Evaluate_SortOfTexts_IsTheOrderOfCSharp(string expression, string expected)
     {
-        ExpressionContext context = TestEvaluator.WithJson(
+        ExpressionContext expressionContext = TestEvaluator.WithJson(
             "data",
             """
             {
@@ -391,7 +396,7 @@ public sealed class ExpressionTests
             }
             """);
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, expressionContext));
     }
 
     // The casts to a nullable type are more ways from a JsonExpressionValue to a .NET value. None may make C# unsure
@@ -552,10 +557,10 @@ public sealed class ExpressionTests
     [InlineData("""{ "note": { "text": 1 }, "items": [ { "price": 1.50 }, { } ] }""", """{"text":1}""", "1.50")]
     public void Evaluate_DocumentsOfOtherShapes_Compile(string order, string expectedNote, string expectedTotal)
     {
-        ExpressionContext context = TestEvaluator.WithJson("order", order);
+        ExpressionContext expressionContext = TestEvaluator.WithJson("order", order);
 
-        Assert.Equal(expectedNote, TestEvaluator.Evaluate("order.note", context));
-        Assert.Equal(expectedTotal, TestEvaluator.Evaluate("order.items?.Sum(i => i.price ?? 0)", context));
+        Assert.Equal(expectedNote, TestEvaluator.Evaluate("order.note", expressionContext));
+        Assert.Equal(expectedTotal, TestEvaluator.Evaluate("order.items?.Sum(i => i.price ?? 0)", expressionContext));
     }
 
     [Fact]
@@ -587,7 +592,8 @@ public sealed class ExpressionTests
     {
         return JsonNode.Parse(ShopJson)!.AsObject().Aggregate(
             new ExpressionContext(),
-            (context, variable) => context.WithNode(variable.Key, variable.Value));
+            (expressionContext, variable) => expressionContext
+                .WithNode(variable.Key, variable.Value));
     }
 
     private static ExpressionContext CreateNullableContext()

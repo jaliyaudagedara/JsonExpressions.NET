@@ -25,7 +25,8 @@ public sealed class UsingsAndReferencesTests
 
     private static readonly Assembly _testAssembly = typeof(LineItem).Assembly;
 
-    private static readonly TestCode _withCryptography = new TestCode().WithUsings(Cryptography);
+    private static readonly TestCode _withCryptography = new TestCode()
+        .WithUsings(Cryptography);
 
     private static readonly TestCode _withTestAssembly = new TestCode()
         .WithUsings(TestNamespace)
@@ -40,11 +41,11 @@ public sealed class UsingsAndReferencesTests
     [Fact]
     public void Build_EntriesThatAreThereTwice_AreUsedOnce()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithUsings(TestNamespace, "System", Cryptography, TestNamespace, Cryptography)
             .WithReferences(_testAssembly, typeof(Enumerable).Assembly, _testAssembly);
 
-        Assert.Equal("35", TestEvaluator.Evaluate($"new LineItem(\"pen\", 2m, 3).Quantity + {Hash}", code));
+        Assert.Equal("35", TestEvaluator.Evaluate($"new LineItem(\"pen\", 2m, 3).Quantity + {Hash}", testCode));
     }
 
     [Fact]
@@ -68,7 +69,9 @@ public sealed class UsingsAndReferencesTests
     [Fact]
     public void Build_OnlyUsingsAndReferencesThatTheBaseLanguageHas_GivesTheBaseLanguage()
     {
-        CSharpExpressionLanguage baseLanguage = _withTestAssembly.WithUsings(Cryptography).BuildLanguage();
+        CSharpExpressionLanguage baseLanguage = _withTestAssembly
+            .WithUsings(Cryptography)
+            .BuildLanguage();
 
         CSharpExpressionLanguage language = new TestCode()
             .WithUsings(Cryptography, TestNamespace, "System.Linq")
@@ -82,10 +85,14 @@ public sealed class UsingsAndReferencesTests
     public void Build_UsingThatMakesANameOfAFunctionOfTheBaseLanguageAmbiguous_FailsOnlyNewCode()
     {
         const string isWord = "(string text) => Regex.IsMatch(text, \"^[a-z]+$\")";
-        CSharpExpressionLanguage baseLanguage = new TestCode().WithFunctions("isWord", isWord).BuildLanguage();
-        TestCode code = new TestCode().WithUsings("Shop").WithReferences(_testAssembly);
+        CSharpExpressionLanguage baseLanguage = new TestCode()
+            .WithFunctions("isWord", isWord)
+            .BuildLanguage();
+        TestCode testCode = new TestCode()
+            .WithUsings("Shop")
+            .WithReferences(_testAssembly);
 
-        CSharpExpressionLanguage language = code.BuildLanguage(baseLanguage);
+        CSharpExpressionLanguage language = testCode.BuildLanguage(baseLanguage);
 
         Assert.Equal("true", TestEvaluator.Evaluate("isWord(\"abc\") && new Parcel(1).Weight == 1", language));
         Assert.Equal(
@@ -94,7 +101,8 @@ public sealed class UsingsAndReferencesTests
         Assert.Equal(
             $"CS0104 at 1:18: {AmbiguousRegex}",
             TestEvaluator.BuildExpectingRefused(
-                code.WithFunctions("isWordToo", isWord),
+                testCode
+                    .WithFunctions("isWordToo", isWord),
                 SharedFacts.FunctionKind,
                 "isWordToo").Message);
     }
@@ -115,11 +123,11 @@ public sealed class UsingsAndReferencesTests
     [Fact]
     public void Build_UsingAndFunctionThatCSharpCannotUse_ReportsTheUsing()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("hash", $"() => {Hash}")
             .WithUsings("System.Security.Cryptograpy");
 
-        BuildExpectingRefusedUsing(code, "System.Security.Cryptograpy");
+        BuildExpectingRefusedUsing(testCode, "System.Security.Cryptograpy");
     }
 
     [Fact]
@@ -146,13 +154,14 @@ public sealed class UsingsAndReferencesTests
         "\"InterNetwork\"")]
     public void Evaluate_TypeOfAReference_IsUsableByItsFullName(string expression, string expected)
     {
-        TestCode code = new TestCode().WithReferences(_testAssembly);
+        TestCode testCode = new TestCode()
+            .WithReferences(_testAssembly);
 
         Assert.StartsWith(
             "CS0234 at 1:",
             EvaluateExpectingCompileError(expression, new CSharpExpressionLanguage()),
             StringComparison.Ordinal);
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode));
     }
 
     [Theory]
@@ -170,7 +179,9 @@ public sealed class UsingsAndReferencesTests
     [Fact]
     public void Evaluate_ReferenceThatALibraryOfTheBaseLanguageBrought_IsTheSameAssembly()
     {
-        CSharpExpressionLanguage baseLanguage = new TestCode().WithLibraries("money", typeof(Money)).BuildLanguage();
+        CSharpExpressionLanguage baseLanguage = new TestCode()
+            .WithLibraries("money", typeof(Money))
+            .BuildLanguage();
 
         CSharpExpressionLanguage language = _withTestAssembly
             .WithFunctions("double", "(Money amount) => new money(amount.Amount * 2)")
@@ -184,11 +195,17 @@ public sealed class UsingsAndReferencesTests
     {
         Assert.Equal(
             "The builder has a using that is null.",
-            Assert.Throws<InvalidOperationException>(new TestCode().WithUsings(null!, "System.IO").BuildLanguage)
+            Assert.Throws<InvalidOperationException>(
+                new TestCode()
+                    .WithUsings(null!, "System.IO")
+                    .BuildLanguage)
                 .Message);
         Assert.Equal(
             "The builder has a reference that is null.",
-            Assert.Throws<InvalidOperationException>(new TestCode().WithReferences(_testAssembly, null!).BuildLanguage)
+            Assert.Throws<InvalidOperationException>(
+                new TestCode()
+                    .WithReferences(_testAssembly, null!)
+                    .BuildLanguage)
                 .Message);
     }
 
@@ -210,7 +227,12 @@ public sealed class UsingsAndReferencesTests
         Assert.Equal(
             "CS0103 at 1:1: The name 'BigInteger' does not exist in the current context",
             EvaluateExpectingCompileError(expression, new CSharpExpressionLanguage()));
-        Assert.Equal("8", TestEvaluator.Evaluate(expression, new TestCode().WithUsings(ExampleUsing)));
+        Assert.Equal(
+            "8",
+            TestEvaluator.Evaluate(
+                expression,
+                new TestCode()
+                    .WithUsings(ExampleUsing)));
     }
 
     [Theory]
@@ -223,7 +245,10 @@ public sealed class UsingsAndReferencesTests
     {
         Assert.Equal(
             $"A using is the name of a namespace alone, such as {ExampleUsing}.",
-            BuildExpectingRefusedUsing(new TestCode().WithUsings("System.IO", entry), entry));
+            BuildExpectingRefusedUsing(
+                new TestCode()
+                    .WithUsings("System.IO", entry),
+                entry));
     }
 
     [Theory]
@@ -245,17 +270,29 @@ public sealed class UsingsAndReferencesTests
         + "Consider a 'using static' directive instead")]
     public void Build_UsingThatIsNotANamespace_GivesTheErrorOfCSharp(string entry, string expected)
     {
-        Assert.Equal(expected, BuildExpectingRefusedUsing(new TestCode().WithUsings(entry), entry));
+        Assert.Equal(
+            expected,
+            BuildExpectingRefusedUsing(
+                new TestCode()
+                    .WithUsings(entry),
+                entry));
     }
 
     // The assembly of a library is not a reference: expressions know its class only by the name of the library.
     [Fact]
     public void Build_NamespaceOnlyInTheAssemblyOfALibrary_NeedsTheReferenceToo()
     {
-        TestCode code = new TestCode().WithLibraries("money", typeof(Money)).WithUsings(TestNamespace);
+        TestCode testCode = new TestCode()
+            .WithLibraries("money", typeof(Money))
+            .WithUsings(TestNamespace);
 
-        BuildExpectingRefusedUsing(code, TestNamespace);
-        Assert.Equal("5", TestEvaluator.Evaluate("new Money(5).Amount", code.WithReferences(_testAssembly)));
+        BuildExpectingRefusedUsing(testCode, TestNamespace);
+        Assert.Equal(
+            "5",
+            TestEvaluator.Evaluate(
+                "new Money(5).Amount",
+                testCode
+                    .WithReferences(_testAssembly)));
     }
 
     // Expressions can use System.Net.IPAddress only after its assembly is a reference.
@@ -270,13 +307,16 @@ public sealed class UsingsAndReferencesTests
             StringComparison.Ordinal);
         Assert.Equal(
             "\"127.0.0.1\"",
-            TestEvaluator.Evaluate(expression, new TestCode().WithReferences(typeof(IPAddress).Assembly)));
+            TestEvaluator.Evaluate(
+                expression,
+                new TestCode()
+                    .WithReferences(typeof(IPAddress).Assembly)));
     }
 
     // Gives the message of the cause.
-    private static string BuildExpectingRefusedUsing(TestCode code, string name)
+    private static string BuildExpectingRefusedUsing(TestCode testCode, string name)
     {
-        return TestEvaluator.BuildExpectingRefused(code, "using", name).Message;
+        return TestEvaluator.BuildExpectingRefused(testCode, "using", name).Message;
     }
 
     private static string EvaluateExpectingCompileError(string expression, CSharpExpressionLanguage language)

@@ -37,49 +37,60 @@ public abstract partial class LanguageFacts<TLibrary>
     private static LanguageCode<TLibrary> NoCode { get; } = new();
 
     /// <summary>
-    /// Creates a language whose expressions can call the functions and use the libraries of <paramref name="code"/>.
+    /// Creates a language whose expressions can call the functions and use the libraries of
+    /// <paramref name="languageCode"/>.
     /// </summary>
-    protected abstract IExpressionLanguage Build(LanguageCode<TLibrary> code);
+    protected abstract IExpressionLanguage Build(LanguageCode<TLibrary> languageCode);
 
     private LanguageCode<TLibrary> WithShop(string name = "shop")
     {
-        return NoCode.WithLibraries(name, ShopLibrary);
+        return NoCode
+            .WithLibraries(name, ShopLibrary);
     }
 
     // Gives the result of one expression, written without its marker, as JSON text.
-    private string Evaluate(string expression, ExpressionContext? context = null, LanguageCode<TLibrary>? code = null)
+    private string Evaluate(
+        string expression,
+        ExpressionContext? expressionContext = null,
+        LanguageCode<TLibrary>? languageCode = null)
     {
-        return EvaluateString("${{ " + expression + " }}", context, code)?.ToJsonString() ?? "null";
+        return EvaluateString("${{ " + expression + " }}", expressionContext, languageCode)?.ToJsonString() ?? "null";
     }
 
     private JsonNode? EvaluateString(
         string value,
-        ExpressionContext? context = null,
-        LanguageCode<TLibrary>? code = null)
+        ExpressionContext? expressionContext = null,
+        LanguageCode<TLibrary>? languageCode = null)
     {
-        return CreateEvaluator(code).EvaluateString(value, context ?? new ExpressionContext(), TestToken);
+        return CreateEvaluator(languageCode).EvaluateString(
+            value,
+            expressionContext ?? new ExpressionContext(),
+            TestToken);
     }
 
     private JsonNode? EvaluateJson(
         string json,
-        ExpressionContext? context = null,
-        LanguageCode<TLibrary>? code = null)
+        ExpressionContext? expressionContext = null,
+        LanguageCode<TLibrary>? languageCode = null)
     {
-        return CreateEvaluator(code).EvaluateJson(json, context ?? new ExpressionContext(), TestToken);
+        return CreateEvaluator(languageCode).EvaluateJson(
+            json,
+            expressionContext ?? new ExpressionContext(),
+            TestToken);
     }
 
-    private JsonExpressionException EvaluateExpectingFailure(string expression, ExpressionContext context)
+    private JsonExpressionException EvaluateExpectingFailure(string expression, ExpressionContext expressionContext)
     {
-        return Assert.Throws<JsonExpressionException>(() => Evaluate(expression, context));
+        return Assert.Throws<JsonExpressionException>(() => Evaluate(expression, expressionContext));
     }
 
-    private Exception BuildExpectingRefused(string kind, string name, LanguageCode<TLibrary> code)
+    private Exception BuildExpectingRefused(string kind, string name, LanguageCode<TLibrary> languageCode)
     {
-        return SharedFacts.ExpectRefused(DisplayName, kind, name, () => Build(code));
+        return SharedFacts.ExpectRefused(DisplayName, kind, name, () => Build(languageCode));
     }
 
-    private JsonExpressionEvaluator CreateEvaluator(LanguageCode<TLibrary>? code = null)
+    private JsonExpressionEvaluator CreateEvaluator(LanguageCode<TLibrary>? languageCode = null)
     {
-        return new JsonExpressionEvaluator(Build(code ?? NoCode));
+        return new JsonExpressionEvaluator(Build(languageCode ?? NoCode));
     }
 }

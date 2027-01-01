@@ -31,9 +31,9 @@ public interface IExpressionLanguage
     /// <see cref="JsonExpressionException"/>.
     /// </summary>
     /// <param name="expression">The text between <c>${{</c> and <c>}}</c>, trimmed and never empty.</param>
-    /// <param name="context">The variables. Do not change them.</param>
+    /// <param name="expressionContext">The variables. Do not change them.</param>
     /// <param name="cancellationToken">Cancelled by the app, or by the timeout of the evaluation.</param>
     /// <returns>A new node, or <see langword="null"/> for a JSON null. Never return a node that you keep.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is cancelled.</exception>
-    JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken);
+    JsonNode? Evaluate(string expression, ExpressionContext expressionContext, CancellationToken cancellationToken);
 }

@@ -60,13 +60,16 @@ internal static class SharedFacts
     /// </summary>
     public static void EvaluateExpectingNameUsedTwice(string kind, IExpressionLanguage language)
     {
-        ExpressionContext context = TestShop.CreateContext();
+        ExpressionContext expressionContext = TestShop.CreateContext();
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => new JsonExpressionEvaluator(language).EvaluateString("${{ 1 }}", context, cancellationToken));
+            () => new JsonExpressionEvaluator(language).EvaluateString(
+                "${{ 1 }}",
+                expressionContext,
+                cancellationToken));
         ArgumentException direct = Assert.Throws<ArgumentException>(
-            () => language.Evaluate("1", context, cancellationToken));
+            () => language.Evaluate("1", expressionContext, cancellationToken));
 
         Assert.Equal("$", exception.Path);
         Assert.Equal(direct.Message, Assert.IsType<ArgumentException>(exception.InnerException).Message);
