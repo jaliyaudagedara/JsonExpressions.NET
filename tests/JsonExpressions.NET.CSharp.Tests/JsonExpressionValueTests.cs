@@ -118,6 +118,7 @@ public sealed class JsonExpressionValueTests
     {
         Assert.Equal(10.5m, (decimal)JsonExpressionValue.FromNode(JsonValue.Create(10.5)));
         Assert.Equal(1e300, (double)JsonExpressionValue.FromNode(JsonValue.Create(1e300)));
+        Assert.Equal(1e30f, (float)JsonExpressionValue.FromNode(JsonValue.Create(1e30)));
         Assert.Equal(10.10m, (decimal)JsonExpressionValue.FromNode(JsonValue.Create(10.10m)));
         Assert.Equal(long.MinValue, (long)JsonExpressionValue.FromNode(JsonValue.Create(long.MinValue)));
         Assert.Equal(ulong.MaxValue, (decimal)JsonExpressionValue.FromNode(JsonValue.Create(ulong.MaxValue)));
@@ -194,12 +195,19 @@ public sealed class JsonExpressionValueTests
     [Theory]
     [InlineData("2.5")]
     [InlineData("\"2\"")]
+    [InlineData("1e10000")]
     [InlineData("1e999999999")]
     [InlineData("1e-999999999")]
     [InlineData("1e99999999999")]
     public void To_NotAnIntegerOrTooLong_ThrowsJsonException(string json)
     {
         Assert.Throws<JsonException>(() => Parse(json).To<BigInteger>());
+    }
+
+    [Fact]
+    public void To_IntegerWithTheMostDigitsAllowed_IsExact()
+    {
+        Assert.Equal(BigInteger.Pow(10, 9_999), Parse("1e9999").To<BigInteger>());
     }
 
     [Fact]

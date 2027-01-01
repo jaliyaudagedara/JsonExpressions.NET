@@ -161,7 +161,7 @@ public sealed class LanguageOptionsTests
                 TimeSpan.FromMilliseconds(engineTimeoutMilliseconds)),
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             TestEvaluator.BusyLoopFor300Milliseconds,
             options);
 
@@ -174,7 +174,7 @@ public sealed class LanguageOptionsTests
         FormatException expected = new("Not a SKU.");
         Func<string, string> formatSku = _ => throw expected;
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ formatSku('PEN-01') }}",
             WithEngineDelegate("formatSku", formatSku));
 

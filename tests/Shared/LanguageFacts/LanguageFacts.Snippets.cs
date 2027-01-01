@@ -129,6 +129,12 @@ public abstract partial class LanguageFacts<TLibrary>
                 string saved = document.ToJsonString(jsonSerializerOptions);
 
                 AddJson($"saved, {lines}", saved, alone);
+
+                // As programs write it for HTML.
+                if (saved.Contains("</", StringComparison.Ordinal))
+                {
+                    AddJson($"saved for HTML, {lines}", saved.Replace("</", "<\\/", StringComparison.Ordinal), alone);
+                }
             }
         }
 

@@ -37,6 +37,15 @@ public sealed class ExpressionEndTests
     }
 
     [Fact]
+    public void EvaluateString_MarkerNotClosedAfterText_GivesItsIndex()
+    {
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => TestEvaluator.EvaluateString("abc ${{ x", new FakeLanguage()));
+
+        Assert.Equal(NotClosed.Replace("index 0", "index 4", StringComparison.Ordinal), exception.Message);
+    }
+
+    [Fact]
     public void EvaluateString_LanguageWithItsOwnWay_EndsEachMarkerWhereTheLanguageSays()
     {
         EndFindingLanguage language = new(code => code.IndexOf("#}}", StringComparison.Ordinal) + 1);

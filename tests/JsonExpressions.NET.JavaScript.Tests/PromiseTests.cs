@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Jint;
 
@@ -11,6 +12,26 @@ public sealed class PromiseTests
         JsonNode? result = TestEvaluator.EvaluateString("${{ Promise.resolve(42) }}");
 
         Assert.Equal("42", result?.ToJsonString());
+    }
+
+    // 1.5 seconds of code and a whole time limit after it would be 3.5 seconds.
+    [Fact]
+    public void Evaluate_PromiseThatNeverSettlesAfterSlowCode_GetsOnlyTheTimeThatIsLeft()
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            ExpressionTimeout = TimeSpan.FromSeconds(4),
+            MaxMemoryBytes = int.MaxValue,
+            MaxStatements = TestEvaluator.ManyStatements,
+        };
+        Stopwatch stopwatch = Stopwatch.StartNew();
+
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
+            "${{ for (let start = Date.now(); Date.now() - start < 3000;) {} new Promise(() => {}) }}",
+            options);
+
+        Assert.IsType<TimeoutException>(exception.InnerException);
+        Assert.InRange(stopwatch.Elapsed, TimeSpan.FromSeconds(3.9), TimeSpan.FromSeconds(6.5));
     }
 
     // Straight from the language: the evaluator would make a cancellation of any exception.
@@ -47,7 +68,7 @@ public sealed class PromiseTests
             },
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ (async () => { await later(); return call(); })() }}",
             options);
 

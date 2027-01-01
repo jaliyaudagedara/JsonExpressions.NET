@@ -21,7 +21,7 @@ public sealed class SafetyTests
         };
         string json = "[" + string.Join(',', Enumerable.Repeat("[]", 200_000)) + "]";
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ items.length }}",
             options,
             TestEvaluator.WithJson("items", json));
@@ -71,7 +71,7 @@ public sealed class SafetyTests
             MaxStatements = 1000,
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ for(;;){} }}", options);
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure("${{ for(;;){} }}", options);
 
         Assert.IsType<StatementsCountOverflowException>(exception.InnerException);
     }
@@ -87,7 +87,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_RecursionBeyondConfiguredDepth_Throws()
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             RecursionTo(5),
             WithMaxRecursionDepth(3));
 
@@ -110,7 +110,7 @@ public sealed class SafetyTests
             MaxMemoryBytes = 1024 * 1024,
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(AllocateAboutTwoMegabytes, options);
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(AllocateAboutTwoMegabytes, options);
 
         Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
     }
@@ -122,7 +122,7 @@ public sealed class SafetyTests
     [InlineData("${{ Function('return System')() }}")]
     public void Evaluate_ClrAccess_Throws(string value)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(value);
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(value);
 
         JavaScriptException error = Assert.IsType<JavaScriptException>(exception.InnerException);
         Assert.Equal("ReferenceError", error.Error.AsObject().Get("name").AsString());
@@ -141,7 +141,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_DynamicImport_Throws()
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ import('x') }}");
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure("${{ import('x') }}");
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
@@ -168,7 +168,7 @@ public sealed class SafetyTests
     {
         const int depth = 200_000;
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ " + new string('[', depth) + new string(']', depth) + " }}");
 
         Assert.IsType<InsufficientExecutionStackException>(exception.InnerException);
@@ -179,7 +179,7 @@ public sealed class SafetyTests
     {
         Stopwatch stopwatch = Stopwatch.StartNew();
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,30000) }}");
 
         Assert.IsType<JavaScriptException>(exception.InnerException);
@@ -194,7 +194,7 @@ public sealed class SafetyTests
             ExpressionTimeout = TimeSpan.FromMilliseconds(500),
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ /(a+)+$/.test('a'.repeat(40)+'!') }}",
             options);
 
@@ -214,7 +214,7 @@ public sealed class SafetyTests
         };
         Stopwatch stopwatch = Stopwatch.StartNew();
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ var rows = new Array(1000).fill(new Array(1000).fill(1)); "
                 + "new Array(5000).fill(rows).forEach(Function.prototype.call.bind(rows.join)) }}",
             options);
@@ -233,7 +233,7 @@ public sealed class SafetyTests
             ConfigureEngine = engineOptions => engineOptions.Constraints.RegexTimeout = regexTimeout,
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ /(a+)+$/.test('a'.repeat(40)+'!') }}",
             options);
 
@@ -261,7 +261,7 @@ public sealed class SafetyTests
         };
         Stopwatch stopwatch = Stopwatch.StartNew();
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ " + expression + " }}",
             options);
 
@@ -288,7 +288,7 @@ public sealed class SafetyTests
                 }))),
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ " + expression + " }}",
             options);
 
@@ -305,7 +305,7 @@ public sealed class SafetyTests
             MaxResultLength = int.MaxValue,
         };
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ new Array(100).fill(new Proxy(new Array(9999), {})) }}",
             options);
 
@@ -331,9 +331,10 @@ public sealed class SafetyTests
         JsonExpressionException? exception = null;
 
         long allocated = TestEvaluator.MeasureAllocation(
-            () => exception = TestEvaluator.EvaluateExpectingFailure("${{ " + expression + " }}", options));
+            () => exception = TestEvaluator.EvaluateStringExpectingFailure("${{ " + expression + " }}", options));
 
-        Assert.IsType<InvalidOperationException>(exception?.InnerException);
+        InvalidOperationException inner = Assert.IsType<InvalidOperationException>(exception?.InnerException);
+        Assert.Equal("The result is longer than the limit of 4194304 characters of JSON.", inner.Message);
         Assert.True(allocated < AllocationBound, $"Allocated {allocated} bytes.");
     }
 
@@ -361,17 +362,18 @@ public sealed class SafetyTests
     [InlineData("-(10n ** 30n)", 31)]
     public void Evaluate_ResultOverConfiguredLength_Throws(string expression, int maxResultLength)
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ " + expression + " }}",
             WithMaxResultLength(maxResultLength));
 
-        Assert.IsType<InvalidOperationException>(exception.InnerException);
+        InvalidOperationException inner = Assert.IsType<InvalidOperationException>(exception.InnerException);
+        Assert.Equal($"The result is longer than the limit of {maxResultLength} characters of JSON.", inner.Message);
     }
 
     [Fact]
     public void Evaluate_ResultNestedDeeperThanJsonNodeDepth_Throws()
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(ResultNestedTo(65));
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(ResultNestedTo(65));
 
         Assert.IsAssignableFrom<JsonException>(exception.InnerException);
     }
@@ -387,7 +389,7 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_VariableNestedDeeperThanJintParseDepth_ThrowsNamingTheVariable()
     {
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ typeof data }}",
             expressionContext: WithNestedVariable(65));
 
@@ -505,7 +507,7 @@ public sealed class SafetyTests
         TestCode testCode = new TestCode()
             .WithFunctions("work", text);
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+        JsonExpressionException exception = TestEvaluator.EvaluateStringExpectingFailure(
             "${{ work() }}",
             testCode.BuildLanguage(options));
 
