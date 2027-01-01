@@ -5,6 +5,7 @@ namespace JsonExpressions.NET.CSharp.Compiling;
 /// </summary>
 internal static class CompileThread
 {
+    // AssemblyLoader makes the machine code on this thread too, because that needs as much stack as Roslyn.
     private const int StackSize = 16 * 1024 * 1024;
 
     public static T Run<T>(Func<T> function)
