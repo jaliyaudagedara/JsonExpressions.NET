@@ -66,8 +66,10 @@ public sealed class ResultSerializerTests
                 [_dateTime] = 4,
                 ['x'] = 5,
                 [true] = 6,
+                [Level.Low] = 7,
+                [(Level)9] = 8,
             },
-            "{\"json\":1,\"1.5\":2,\"Monday\":3,\"2026-12-22T09:30:00Z\":4,\"x\":5,\"true\":6}"),
+            "{\"json\":1,\"1.5\":2,\"Monday\":3,\"2026-12-22T09:30:00Z\":4,\"x\":5,\"true\":6,\"lowest\":7,\"9\":8}"),
         ["array"] = (new object?[] { 1, "a", null }, "[1,\"a\",null]"),
         ["sequence"] = (Enumerable.Range(1, 3).Where(number => number != 2), "[1,3]"),
         ["pairs"] = (
@@ -571,6 +573,7 @@ public sealed class ResultSerializerTests
 
     public enum Level : byte
     {
+        [JsonStringEnumMemberName("lowest")]
         Low,
         High,
     }
