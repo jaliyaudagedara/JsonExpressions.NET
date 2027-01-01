@@ -161,6 +161,22 @@ public sealed class StatementTests
         Assert.Equal("5000", result);
     }
 
+    // C# and the machine code both need a large stack for it. Without one for C#, the test fails. Without one for the
+    // machine code, the test process ends with a stack overflow.
+    [Fact]
+    public void Evaluate_LongSum_WorksOnASmallStack()
+    {
+        string sum = string.Join(" + ", Enumerable.Repeat("one", 2000));
+        string? result = null;
+
+        Exception? exception = Workers.RunWithStack(
+            256 * 1024,
+            () => result = TestEvaluator.Evaluate(sum, TestEvaluator.WithJson("one", "1")));
+
+        Assert.Null(exception);
+        Assert.Equal("2000", result);
+    }
+
     // Without the evaluator, whose marker a text with a } too many or too few would not end.
     private static string GetCompileError(string statements)
     {
