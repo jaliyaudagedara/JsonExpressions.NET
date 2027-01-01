@@ -30,6 +30,7 @@ public sealed class UnloadTests
     [InlineData("new holder {{ Value = new[] {{ new {{ number = {0} }} }}.ToList() }}")]
     [InlineData("new holder {{ Value = new[] {{ new {{ number = {0} }} }}.ToDictionary(item => item.number) }}")]
     [InlineData("new holder {{ Value = new[] {{ new[] {{ new {{ number = {0} }} }}.ToList() }} }}")]
+    [InlineData("new holder {{ Value = new[] {{ new[] {{ new {{ number = {0} }} }}.ToList() }}.ToList() }}")]
     [InlineData(
         "order.items.Select(item => item.price > 5 ? item.price : throw new FormatException(\"{0}\"))",
         typeof(FormatException))]
