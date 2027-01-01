@@ -1,9 +1,9 @@
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// When the work on one document must end: after its time limit, or when the caller cancels.
+/// When one evaluation must end: after its time limit, or when the caller cancels.
 /// </summary>
-internal sealed class DocumentDeadline : IDisposable
+internal sealed class EvaluationDeadline : IDisposable
 {
     private readonly TimeProvider _timeProvider;
 
@@ -14,7 +14,7 @@ internal sealed class DocumentDeadline : IDisposable
     /// <param name="timeout">The time limit.</param>
     /// <param name="timeProvider">Measures elapsed time only: the timer of the token is always the system's.</param>
     /// <param name="callerToken">The token of the caller.</param>
-    public DocumentDeadline(TimeSpan timeout, TimeProvider timeProvider, CancellationToken callerToken)
+    public EvaluationDeadline(TimeSpan timeout, TimeProvider timeProvider, CancellationToken callerToken)
     {
         Timeout = timeout;
         CallerToken = callerToken;

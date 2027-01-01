@@ -366,11 +366,11 @@ public sealed class ErrorTests
     }
 
     [Fact]
-    public void EvaluateString_LastExpressionPassesDocumentTimeout_IsReportedAsATimeout()
+    public void EvaluateString_LastExpressionPassesEvaluationTimeout_IsReportedAsATimeout()
     {
         JsonExpressionEvaluatorOptions options = new()
         {
-            DocumentTimeout = TimeSpan.FromSeconds(2),
+            EvaluationTimeout = TimeSpan.FromSeconds(2),
         };
 
         // It waits for a timer, as the time limit does. When the thread pool is busy, both are late.

@@ -13,11 +13,11 @@ namespace JsonExpressions.NET;
 public class JsonExpressionEvaluator
 {
     // The longest delay CancellationTokenSource.CancelAfter accepts.
-    private const long MaxDocumentTimeoutMilliseconds = uint.MaxValue - 1;
+    private const long MaxEvaluationTimeoutMilliseconds = uint.MaxValue - 1;
 
     private readonly IExpressionLanguage _language;
 
-    private readonly TimeSpan _documentTimeout;
+    private readonly TimeSpan _evaluationTimeout;
 
     private readonly int _maxOutputLength;
 
@@ -51,21 +51,21 @@ public class JsonExpressionEvaluator
         options ??= new JsonExpressionEvaluatorOptions();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.MaxOutputLength);
 
-        TimeSpan documentTimeout = options.DocumentTimeout;
-        bool isInRange = documentTimeout > TimeSpan.Zero
-            && documentTimeout.TotalMilliseconds <= MaxDocumentTimeoutMilliseconds;
+        TimeSpan evaluationTimeout = options.EvaluationTimeout;
+        bool isInRange = evaluationTimeout > TimeSpan.Zero
+            && evaluationTimeout.TotalMilliseconds <= MaxEvaluationTimeoutMilliseconds;
 
-        if (!isInRange && documentTimeout != Timeout.InfiniteTimeSpan)
+        if (!isInRange && evaluationTimeout != Timeout.InfiniteTimeSpan)
         {
             throw new ArgumentOutOfRangeException(
-                $"{nameof(options)}.{nameof(options.DocumentTimeout)}",
-                documentTimeout,
-                $"The option '{nameof(options.DocumentTimeout)}' must be positive and at most about 49 days, or "
+                $"{nameof(options)}.{nameof(options.EvaluationTimeout)}",
+                evaluationTimeout,
+                $"The option '{nameof(options.EvaluationTimeout)}' must be positive and at most about 49 days, or "
                 + "Timeout.InfiniteTimeSpan.");
         }
 
         _language = language;
-        _documentTimeout = documentTimeout;
+        _evaluationTimeout = evaluationTimeout;
         _maxOutputLength = options.MaxOutputLength;
         _timeProvider = timeProvider;
     }
@@ -86,14 +86,14 @@ public class JsonExpressionEvaluator
     /// <summary>
     /// Evaluates every expression in a node.
     /// </summary>
-    /// <param name="node">The document. It is not changed. For JSON text, use <see cref="EvaluateJson"/>.</param>
+    /// <param name="node">The JSON. It is not changed. For JSON text, use <see cref="EvaluateJson"/>.</param>
     /// <param name="context">The variables that the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
-    /// <returns>A new document, or <see langword="null"/> for a JSON null.</returns>
+    /// <returns>The result, as a new node, or <see langword="null"/> for a JSON null.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">An object has the same property name twice.</exception>
     /// <exception cref="JsonException">
-    /// The document is nested more than 64 levels deep, or has a value that can't be read as JSON.
+    /// The JSON is nested more than 64 levels deep, or has a value that can't be read as JSON.
     /// </exception>
     /// <exception cref="JsonExpressionException">An expression is not valid, failed, or passed a limit.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
@@ -111,11 +111,11 @@ public class JsonExpressionEvaluator
     /// Evaluates every expression in JSON text.
     /// </summary>
     /// <param name="json">
-    /// The document. For one string that is not JSON text, use <see cref="EvaluateString"/>.
+    /// The JSON text. For one string that is not JSON, use <see cref="EvaluateString"/>.
     /// </param>
     /// <param name="context">The variables that the expressions can read.</param>
     /// <param name="cancellationToken">Cancels the evaluation.</param>
-    /// <returns>A new document, or <see langword="null"/> for a JSON null.</returns>
+    /// <returns>The result, as a new node, or <see langword="null"/> for a JSON null.</returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="json"/> or <paramref name="context"/> is <see langword="null"/>.
     /// </exception>
@@ -171,7 +171,7 @@ public class JsonExpressionEvaluator
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        using DocumentDeadline deadline = new(_documentTimeout, _timeProvider, cancellationToken);
+        using EvaluationDeadline deadline = new(_evaluationTimeout, _timeProvider, cancellationToken);
         DocumentEvaluation evaluation = new(_language, deadline, stringsAsWritten, context, _maxOutputLength);
 
         return evaluation.EvaluateNode(document);

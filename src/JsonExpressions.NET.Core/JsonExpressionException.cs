@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// An expression failed, or a document passed a limit. <see cref="Exception.InnerException"/> has the cause.
+/// An expression failed, or an evaluation passed a limit. <see cref="Exception.InnerException"/> has the cause.
 /// </summary>
 /// <remarks>
 /// The inner exception can contain values of variables. The message of this exception does not.

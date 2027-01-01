@@ -91,13 +91,13 @@ public sealed class SlowStatementTests
     }
 
     [Fact]
-    public void Evaluate_SlowStatements_ThrowsAtTheDocumentTimeout()
+    public void Evaluate_SlowStatements_ThrowsAtTheEvaluationTimeout()
     {
         JsonExpressionEvaluator evaluator = new(
             new JavaScriptExpressionLanguage(WithLimit(TestEvaluator.GenerousBound * 10)),
             new JsonExpressionEvaluatorOptions
             {
-                DocumentTimeout = Limit,
+                EvaluationTimeout = Limit,
             });
 
         JsonExpressionException exception = AssertEndsWith<TimeoutException>(
@@ -106,7 +106,7 @@ public sealed class SlowStatementTests
                 new ExpressionContext(),
                 TestContext.Current.CancellationToken));
 
-        Assert.StartsWith("The document did not finish", exception.Message, StringComparison.Ordinal);
+        Assert.StartsWith("The evaluation did not finish", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

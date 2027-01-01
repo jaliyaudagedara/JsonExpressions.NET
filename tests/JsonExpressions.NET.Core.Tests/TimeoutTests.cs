@@ -17,7 +17,7 @@ public sealed class TimeoutTests
     public void EvaluateJson_TimeoutDuringSecondExpression_ThrowsWithItsPath()
     {
         FakeLanguage language = new(blockOnCall: 2);
-        JsonExpressionEvaluator evaluator = new(language, WithDocumentTimeout(TimeSpan.FromSeconds(2)));
+        JsonExpressionEvaluator evaluator = new(language, WithEvaluationTimeout(TimeSpan.FromSeconds(2)));
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
             () => evaluator.EvaluateJson(
@@ -32,12 +32,12 @@ public sealed class TimeoutTests
         Assert.Equal(["a", "b"], language.Calls);
     }
 
-    // The token's timer is 30 real seconds away, so only the elapsed time can end the document.
+    // The token's timer is 30 real seconds away, so only the elapsed time can end the evaluation.
     [Theory]
     [InlineData(1, "$[0]", "a")]
     [InlineData(2, "$[1]", "b")]
     [InlineData(3, "$[2]", "c")]
-    public void EvaluateJson_DeadlinePassedDuringAnExpressionBeforeTimerFires_ThrowsDocumentTimeoutThere(
+    public void EvaluateJson_DeadlinePassedDuringAnExpressionBeforeTimerFires_ThrowsEvaluationTimeoutThere(
         int slowCall,
         string expectedPath,
         string expectedExpression)
@@ -64,9 +64,9 @@ public sealed class TimeoutTests
                 TestContext.Current.CancellationToken));
 
         TimeoutException inner = Assert.IsType<TimeoutException>(exception.InnerException);
-        Assert.Equal("The document did not finish within 00:00:30.", inner.Message);
+        Assert.Equal("The evaluation did not finish within 00:00:30.", inner.Message);
         Assert.Equal(
-            $"The document did not finish within 00:00:30. It stopped at the 'Fake' expression at "
+            $"The evaluation did not finish within 00:00:30. It stopped at the 'Fake' expression at "
             + $"'{expectedPath}'.",
             exception.Message);
         Assert.Equal(expectedPath, exception.Path);
@@ -137,9 +137,9 @@ public sealed class TimeoutTests
         Assert.IsType<FormatException>(exception.InnerException);
     }
 
-    // The token's timer is 30 real seconds away, so only the elapsed time can end the document.
+    // The token's timer is 30 real seconds away, so only the elapsed time can end the evaluation.
     [Fact]
-    public void EvaluateString_DeadlinePassedAndTheLanguageThrowsAnotherException_ThrowsDocumentTimeout()
+    public void EvaluateString_DeadlinePassedAndTheLanguageThrowsAnotherException_ThrowsEvaluationTimeout()
     {
         ManualTimeProvider timeProvider = new();
         FakeLanguage language = new(_ =>
@@ -157,7 +157,7 @@ public sealed class TimeoutTests
                 TestContext.Current.CancellationToken));
 
         TimeoutException inner = Assert.IsType<TimeoutException>(exception.InnerException);
-        Assert.Equal("The document did not finish within 00:00:30.", inner.Message);
+        Assert.Equal("The evaluation did not finish within 00:00:30.", inner.Message);
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class TimeoutTests
         });
         JsonExpressionEvaluator evaluator = new(
             language,
-            WithDocumentTimeout(Timeout.InfiniteTimeSpan),
+            WithEvaluationTimeout(Timeout.InfiniteTimeSpan),
             timeProvider);
 
         JsonNode? result = evaluator.EvaluateJson(
@@ -190,7 +190,7 @@ public sealed class TimeoutTests
         caller.CancelAfter(TimeSpan.FromMilliseconds(50));
         JsonExpressionEvaluator evaluator = new(
             new FakeLanguage(blockOnCall: 1),
-            WithDocumentTimeout(Timeout.InfiniteTimeSpan));
+            WithEvaluationTimeout(Timeout.InfiniteTimeSpan));
 
         OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
             () => evaluator.EvaluateJson(ThreeExpressions, new ExpressionContext(), caller.Token));
@@ -202,25 +202,25 @@ public sealed class TimeoutTests
     [InlineData(0)]
     [InlineData(-2)]
     [InlineData(uint.MaxValue)]
-    public void Constructor_DocumentTimeoutThatIsNotAllowed_ThrowsNamingTheOption(long milliseconds)
+    public void Constructor_EvaluationTimeoutThatIsNotAllowed_ThrowsNamingTheOption(long milliseconds)
     {
-        JsonExpressionEvaluatorOptions options = WithDocumentTimeout(TimeSpan.FromMilliseconds(milliseconds));
+        JsonExpressionEvaluatorOptions options = WithEvaluationTimeout(TimeSpan.FromMilliseconds(milliseconds));
 
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
             () => new JsonExpressionEvaluator(new FakeLanguage(), options));
 
-        Assert.Equal("options.DocumentTimeout", exception.ParamName);
+        Assert.Equal("options.EvaluationTimeout", exception.ParamName);
         Assert.StartsWith(
-            "The option 'DocumentTimeout' must be positive and at most about 49 days, or Timeout.InfiniteTimeSpan.",
+            "The option 'EvaluationTimeout' must be positive and at most about 49 days, or Timeout.InfiniteTimeSpan.",
             exception.Message,
             StringComparison.Ordinal);
     }
 
-    private static JsonExpressionEvaluatorOptions WithDocumentTimeout(TimeSpan documentTimeout)
+    private static JsonExpressionEvaluatorOptions WithEvaluationTimeout(TimeSpan evaluationTimeout)
     {
         return new JsonExpressionEvaluatorOptions
         {
-            DocumentTimeout = documentTimeout,
+            EvaluationTimeout = evaluationTimeout,
         };
     }
 }

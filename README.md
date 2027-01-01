@@ -33,7 +33,7 @@ The result:
 
 There are three parts:
 
-- **The document** is JSON with expressions in it.
+- **The JSON** has expressions in it.
 - **The context** is your data: the variables that expressions read.
 - **The language** is how expressions are written, JavaScript or C#, and what they can call.
 

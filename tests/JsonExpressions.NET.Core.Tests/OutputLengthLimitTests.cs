@@ -53,8 +53,10 @@ public sealed class OutputLengthLimitTests
         Assert.Equal("$[2]", exception.Path);
         Assert.Equal("text", exception.Expression);
         Assert.Equal("Fake", exception.Language);
-        Assert.Contains("MaxOutputLength", exception.Message, StringComparison.Ordinal);
-        Assert.Contains("25", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            "The expressions produced more than 25 characters, the MaxOutputLength limit. It stopped at the 'Fake' "
+            + "expression at '$[2]'.",
+            exception.Message);
         Assert.DoesNotContain("abcdefghij", exception.ToString(), StringComparison.Ordinal);
         InvalidOperationException inner = Assert.IsType<InvalidOperationException>(exception.InnerException);
         Assert.Equal("The output is longer than the limit of 25 characters.", inner.Message);

@@ -7,13 +7,13 @@ using JsonExpressions.NET.Shared;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Goes through one document within its time limit, runs each expression and builds the result.
+/// Goes through one document within the time limit of the evaluation, runs each expression and builds the result.
 /// </summary>
 internal sealed class DocumentEvaluation
 {
     private readonly IExpressionLanguage _language;
 
-    private readonly DocumentDeadline _deadline;
+    private readonly EvaluationDeadline _deadline;
 
     // Only there when the caller gave the document as valid JSON text.
     private readonly StringsAsWritten? _stringsAsWritten;
@@ -30,7 +30,7 @@ internal sealed class DocumentEvaluation
 
     public DocumentEvaluation(
         IExpressionLanguage language,
-        DocumentDeadline deadline,
+        EvaluationDeadline deadline,
         StringsAsWritten? stringsAsWritten,
         ExpressionContext context,
         int maxOutputLength)
@@ -141,7 +141,7 @@ internal sealed class DocumentEvaluation
             throw CreateLanguageException(expression, exception);
         }
 
-        // A language can ignore the token, and a document must not succeed after its time is over.
+        // A language can ignore the token, and an evaluation must not succeed after its time is over.
         ThrowIfCanceledOrPastDeadline(expression);
 
         _outputLength += output.Length;
@@ -179,7 +179,7 @@ internal sealed class DocumentEvaluation
     private JsonExpressionException CreateTimeoutException(string expression)
     {
         string path = _path.ToString();
-        string message = $"The document did not finish within {_deadline.Timeout}.";
+        string message = $"The evaluation did not finish within {_deadline.Timeout}.";
 
         return new JsonExpressionException(
             $"{message} It stopped at the '{_language.Name}' expression at '{path}'.",
@@ -194,7 +194,7 @@ internal sealed class DocumentEvaluation
         string path = _path.ToString();
 
         return new JsonExpressionException(
-            $"The document's expressions produced more than {_maxOutputLength} characters, the "
+            $"The expressions produced more than {_maxOutputLength} characters, the "
             + $"MaxOutputLength limit. It stopped at the '{_language.Name}' expression at '{path}'.",
             path,
             expression,
