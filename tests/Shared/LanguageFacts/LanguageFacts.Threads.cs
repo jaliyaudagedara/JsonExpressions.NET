@@ -92,7 +92,7 @@ public abstract partial class LanguageFacts<TLibrary>
 
     // Each evaluator has a language of its own, and all read the same variables.
     [Fact]
-    public void EvaluateNode_OneContextUsedBySeveralEvaluatorsOnManyThreads_GivesEveryResult()
+    public void EvaluateJson_OneContextUsedBySeveralEvaluatorsOnManyThreads_GivesEveryResult()
     {
         ExpressionContext expressionContext = TestShop.CreateContext();
         CancellationToken cancellationToken = TestToken;

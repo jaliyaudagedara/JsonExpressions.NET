@@ -27,11 +27,6 @@ public abstract partial class LanguageFacts<TLibrary>
     /// </summary>
     protected abstract TLibrary ShopLibrary { get; }
 
-    /// <summary>
-    /// Gets a library that the language cannot use.
-    /// </summary>
-    protected abstract TLibrary BrokenLibrary { get; }
-
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     private static LanguageCode<TLibrary> NoCode { get; } = new();

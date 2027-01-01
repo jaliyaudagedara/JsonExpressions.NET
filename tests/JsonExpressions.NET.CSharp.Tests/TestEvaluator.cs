@@ -5,12 +5,9 @@ namespace JsonExpressions.NET.CSharp.Tests;
 
 internal static class TestEvaluator
 {
-    public static JsonNode? EvaluateString(
-        string value,
-        CSharpExpressionLanguageOptions? options = null,
-        JsonExpressionEvaluatorOptions? evaluatorOptions = null)
+    public static JsonNode? EvaluateString(string value, JsonExpressionEvaluatorOptions? evaluatorOptions = null)
     {
-        return EvaluateString(value, new CSharpExpressionLanguage(options), evaluatorOptions: evaluatorOptions);
+        return EvaluateString(value, new CSharpExpressionLanguage(), evaluatorOptions: evaluatorOptions);
     }
 
     public static JsonNode? EvaluateString(

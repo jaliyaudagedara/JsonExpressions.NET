@@ -10,7 +10,6 @@ internal static class SnippetContext
         return new ExpressionContext()
             .WithString("text", "a1 \"b22\"\nc")
             .WithString("path", @"C:\temp\new")
-            .WithString("name", "John Doe's")
             .WithJson(
                 "customers",
                 """

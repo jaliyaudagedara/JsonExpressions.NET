@@ -2,7 +2,6 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\NameMessages.cs" Link="NameMessages.cs" />
-    <Compile Include="..\Shared\OtherLanguage.cs" Link="OtherLanguage.cs" />
   </ItemGroup>
 
   <ItemGroup>

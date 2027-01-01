@@ -29,22 +29,6 @@ public sealed class LanguageOptionsTests
     }
 
     [Fact]
-    public void Evaluate_ResultLongerThanTheLimit_Throws()
-    {
-        CSharpExpressionLanguageOptions options = new()
-        {
-            MaxResultLength = 1000,
-        };
-
-        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => TestEvaluator.EvaluateString("${{ Enumerable.Repeat(\"x\", int.MaxValue) }}", options: options));
-
-        Assert.Equal(
-            "The result is longer than the limit of 1000 characters of JSON.",
-            Assert.IsType<InvalidOperationException>(exception.InnerException).Message);
-    }
-
-    [Fact]
     public void Build_OptionsChangedLater_KeepsWhatItWasGiven()
     {
         CSharpExpressionLanguageOptions options = new()

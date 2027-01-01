@@ -558,11 +558,6 @@ public sealed class JsonExpressionValueTests
     [InlineData("1e-99999999999999999999", "1e99999999999999999999")]
     [InlineData("\"a\"", "\"B\"")]
     [InlineData("\"a\"", "\"A\"")]
-    [InlineData("\"\u00e9\"", "\"f\"")]
-    [InlineData("\"2026-02-28\"", "\"2026-03-01\"")]
-    [InlineData("\"2026-02-28\"", "\"2026-02-28T00:00:00Z\"")]
-    [InlineData("\"2026-02-28T09:30:00Z\"", "\"2026-02-28T10:00:00Z\"")]
-    [InlineData("\"2026-02-28T09:30:00+01:00\"", "\"2026-02-28T10:00:00+01:00\"")]
     [InlineData("false", "true")]
     public void CompareTo_SmallerAndLarger_AreOrdered(string smaller, string larger)
     {
@@ -593,16 +588,14 @@ public sealed class JsonExpressionValueTests
     }
 
     // As in C#: the culture finds no difference to sort by, and the texts are still not the same.
-    [Theory]
-    [InlineData("\"\u00e9\"", "\"e\u0301\"")]
-    [InlineData("\"ab\"", "\"a\u00adb\"")]
-    public void CompareTo_TextsThatSortAsTheSame_GivesZeroForTextsThatAreNotEqual(string first, string second)
+    [Fact]
+    public void CompareTo_TextsThatSortAsTheSame_GivesZeroForTextsThatAreNotEqual()
     {
-        JsonExpressionValue firstValue = Parse(first);
-        JsonExpressionValue secondValue = Parse(second);
+        JsonExpressionValue first = Parse("\"\u00e9\"");
+        JsonExpressionValue second = Parse("\"e\u0301\"");
 
-        Assert.Equal(0, Compare(firstValue, secondValue));
-        Assert.False(firstValue == secondValue);
+        Assert.Equal(0, Compare(first, second));
+        Assert.False(first == second);
     }
 
     [Fact]

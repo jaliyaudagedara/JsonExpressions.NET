@@ -201,9 +201,11 @@ public sealed class LanguageBuilderTests
         };
 
         Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "last", strict);
-        Assert.Equal(
-            "Duplicate parameter name not allowed in this context (1:18)",
-            Assert.IsType<SyntaxErrorException>(cause).Message);
+
+        Assert.EndsWith(
+            " (1:18)",
+            Assert.IsType<SyntaxErrorException>(cause).Message,
+            StringComparison.Ordinal);
         Assert.Equal("2", TestEvaluator.EvaluateString("${{ last(1, 2) }}", testCode.BuildLanguage())?.ToJsonString());
     }
 

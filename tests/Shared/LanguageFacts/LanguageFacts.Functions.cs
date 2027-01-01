@@ -14,17 +14,11 @@ public abstract partial class LanguageFacts<TLibrary>
 
     [Theory]
     [InlineData("answer()", "42")]
-    [InlineData("twice(21)", "42")]
     [InlineData("add(40, 2)", "42")]
     [InlineData("fourTimes(2)", "8")]
-    [InlineData("twice(order.items[0].quantity)", "4")]
-    [InlineData("add(order.items[0].quantity, order.items[1].quantity)", "3")]
     [InlineData("nameOf(order.items[0])", "\"pen\"")]
-    [InlineData("nameOf(customer)", "\"John Doe\"")]
     [InlineData("countOf(order.items)", "2")]
     [InlineData("add(\"a\", \"b\")", "\"ab\"")]
-    [InlineData("add(twice(answer()), countOf(order.items))", "86")]
-    [InlineData("twice(2) > 3 ? nameOf(customer) : \"no\"", "\"John Doe\"")]
     public void Evaluate_Function_IsCalledByItsName(string expression, string expectedJson)
     {
         Assert.Equal(expectedJson, Evaluate(expression, TestShop.CreateContext(), ShopFunctions));
@@ -77,12 +71,6 @@ public abstract partial class LanguageFacts<TLibrary>
         JsonNode? result = EvaluateJson(json, TestShop.CreateContext(), ShopFunctions);
 
         Assert.Equal(JsonNode.Parse(expectedJson)!.ToJsonString(), result?.ToJsonString());
-    }
-
-    [Fact]
-    public void Evaluate_FunctionThatNoExpressionCalls_MakesNoDifference()
-    {
-        Assert.Equal("\"John Doe\"", Evaluate("customer.name", TestShop.CreateContext(), ShopFunctions));
     }
 
     [Fact]

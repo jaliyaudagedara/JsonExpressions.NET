@@ -85,7 +85,6 @@
   <Folder Name="/tests/Shared/">
     <File Path="tests/Shared/GarbageCollection.cs" />
     <File Path="tests/Shared/NameMessages.cs" />
-    <File Path="tests/Shared/OtherLanguage.cs" />
     <File Path="tests/Shared/SnippetContext.cs" />
     <File Path="tests/Shared/TestShop.cs" />
     <File Path="tests/Shared/Workers.cs" />

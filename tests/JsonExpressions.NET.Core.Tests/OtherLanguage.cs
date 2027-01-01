@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace JsonExpressions.NET.Tests;
+namespace JsonExpressions.NET.Core.Tests;
 
 /// <summary>
 /// A language that no package of JsonExpressions.NET has. The result of an expression is its text.

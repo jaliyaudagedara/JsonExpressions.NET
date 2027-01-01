@@ -16,8 +16,7 @@ internal sealed record Example(int Line, string Language, string Text, string Re
 internal sealed record Output(int Line, string Language, string Text);
 
 /// <summary>
-/// The examples of a page that have a result. A page writes one in three ways: in a table, in the column before the one
-/// named <c>Result</c>.
+/// The examples of a page that have a result. A page writes one in a table, a sentence or a block.
 /// </summary>
 internal sealed partial class PageExamples
 {

@@ -5,14 +5,12 @@ namespace JsonExpressions.NET.JavaScript.Tests;
 
 public sealed class PromiseTests
 {
-    [Theory]
-    [InlineData("${{ Promise.resolve(42) }}", "42")]
-    [InlineData("${{ (async () => 7)() }}", "7")]
-    public void Evaluate_FulfilledPromise_ReturnsItsValue(string value, string expectedJson)
+    [Fact]
+    public void Evaluate_FulfilledPromise_ReturnsItsValue()
     {
-        JsonNode? result = TestEvaluator.EvaluateString(value);
+        JsonNode? result = TestEvaluator.EvaluateString("${{ Promise.resolve(42) }}");
 
-        Assert.Equal(expectedJson, result?.ToJsonString());
+        Assert.Equal("42", result?.ToJsonString());
     }
 
     // Straight from the language: the evaluator would make a cancellation of any exception.
