@@ -59,14 +59,6 @@ public sealed partial class JsonExpressionValue
     }
 
     /// <summary>
-    /// Gives a <see cref="byte"/> as JSON.
-    /// </summary>
-    public static implicit operator JsonExpressionValue(byte value)
-    {
-        return new JsonExpressionValue(JsonValue.Create(value));
-    }
-
-    /// <summary>
     /// Gives a <see cref="ushort"/> as JSON.
     /// </summary>
     public static implicit operator JsonExpressionValue(ushort value)
