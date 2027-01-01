@@ -69,16 +69,7 @@ public sealed partial class JsonExpressionValue :
     /// <param name="index">The position, from zero.</param>
     /// <exception cref="ArgumentOutOfRangeException">There is nothing at that position.</exception>
     /// <exception cref="InvalidOperationException">The value is not an array.</exception>
-    public JsonExpressionValue? this[int index]
-    {
-        get
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(index);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, ArrayNode.Count);
-
-            return FromNode(ArrayNode[index]);
-        }
-    }
+    public JsonExpressionValue? this[int index] => FromNode(ArrayNode[index]);
 
     /// <summary>
     /// Gets an item of an array, also counted from the end, as in <c>[^1]</c>.
