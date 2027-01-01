@@ -1,4 +1,6 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using Jint.Runtime;
 using JsonExpressions.NET.Tests;
 
 namespace JsonExpressions.NET.JavaScript.Tests;
@@ -18,6 +20,73 @@ public sealed class ExpressionEndTests
     public void FindExpressionEnd_RegularExpressionThatEndsTooEarly_FindsNoEnd(string code)
     {
         Assert.Equal(-1, _language.FindExpressionEnd(code + " }}"));
+    }
+
+    // Programs write </ as <\/ for HTML, so it does not say that a person typed the code. A regular expression that
+    // would end at that slash is still read as it is written.
+    [Theory]
+    [InlineData("""text.split('\\n').join('/') + '<\/p>'""", "one/two</p>")]
+    [InlineData("""text.replace(/\\n/g, ' / ') + '<\/p>'""", "one / two</p>")]
+    [InlineData("""text.replace(/\n/g, '<\/b>')""", "one</b>two")]
+    [InlineData("""'a<\/b>c'.replace(/<\/b>/g, '-')""", "a-c")]
+    [InlineData("""'a<\/b>c'.split(/<\/b>/).join('/')""", "a/c")]
+    [InlineData("""'a</i>c'.replace(/<\/i/g, '')""", "a>c")]
+    [InlineData("""'a</i>c'.replace(/<\/i/i, '')""", "a>c")]
+    [InlineData("""'a</b>c'.replace(/<\/(b)/g, '-$1')""", "a-b>c")]
+    [InlineData("""'a</b>c'.replace(/<\/[b]/g, '')""", "a>c")]
+    [InlineData("""'a<//i>c'.replace(/<\/+i/g, '')""", "a>c")]
+    [InlineData("""'a<i>c'.replace(/<\/g, '-') + '/'""", "a-i>c/")]
+    [InlineData("""'a</i>c'.replace(/<\/i|b/g, '')""", "a>c")]
+    [InlineData("""/<\/i>/.test('a') || /<\/s>/.test('</s>') ? 'b' : 'c'""", "b")]
+    [InlineData("""/<\/?i>/.test('a') || /<\/s>/.test('</s>') ? 'b' : 'c'""", "b")]
+    [InlineData("""/<\/.+>/.test('a') || /<\/s>/.test('</s>') ? 'b' : 'c'""", "b")]
+    public void EvaluateJson_EscapedSlashAfterLessThan_KeepsTheMeaningOfTheOtherBackslashes(
+        string code,
+        string expected)
+    {
+        JsonNode? result = TestEvaluator.EvaluateJson(
+            "{ \"a\": \"${{ " + code + " }}\" }",
+            new ExpressionContext().WithString("text", "one\ntwo").WithNode("i", 1));
+
+        Assert.Equal(expected, result!["a"]!.GetValue<string>());
+    }
+
+    // A statement can end at a line break without a semicolon.
+    [Theory]
+    [InlineData("const open = /</g\\n// don't count }}\\nreturn 'a<b'.replace(open, '&lt;')")]
+    [InlineData("const open = /</g\n// don't count }}\nreturn 'a<b'.replace(open, '&lt;')")]
+    [InlineData("const open = /</g // it's <\nconst quote = /\"/g\nreturn 'a<b'.replace(open, '&lt;')")]
+    public void EvaluateJson_RegularExpressionOfLessThanAtTheEndOfALine_IsRead(string code)
+    {
+        JsonNode? result = TestEvaluator.EvaluateJson("[\"${{ " + code + " }}\"]", new ExpressionContext());
+
+        Assert.Equal("a&lt;b", result![0]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("${{ 'a<b'.split(i > 1 && /</ || />/).length }}, ${{ 1 // }}\\n + 1 }}", "1, 2")]
+    [InlineData("${{ const sign = i > 1 && /</g || />/g; /* it's }} */ return 'a>b'.replace(sign, '-') }}", "a-b")]
+    public void EvaluateJson_RegularExpressionOfLessThanBeforeOr_IsRead(string value, string expected)
+    {
+        JsonNode? result = TestEvaluator.EvaluateJson(
+            "[\"" + value + "\"]",
+            new ExpressionContext().WithNode("i", 1));
+
+        Assert.Equal(expected, result![0]!.GetValue<string>());
+    }
+
+    // As JSON, /\\/ is /\/, which goes on to the next slash.
+    [Theory]
+    [InlineData("""/\\/.test('a') ? 4 / 2 : 3""", "3")]
+    [InlineData("""/\\/.test('a') ? 4 / 2 / 2 : 3""", "3")]
+    [InlineData("""'a\\b'.split(/\\/).length / 2""", "1")]
+    public void EvaluateJson_EscapedBackslashInRegularExpressionBeforeADivision_IsReadAsWritten(
+        string code,
+        string expectedJson)
+    {
+        JsonNode? result = TestEvaluator.EvaluateJson("[\"${{ " + code + " }}\"]", new ExpressionContext());
+
+        Assert.Equal(expectedJson, result![0]!.ToJsonString());
     }
 
     // JavaScript then says what is wrong with the code. The slash after the marker has nothing to do with it.
@@ -65,6 +134,39 @@ public sealed class ExpressionEndTests
         JsonNode? result = TestEvaluator.EvaluateString(value);
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
+    }
+
+    // Plain quotes make the text wrong as JSON, and the wrong code is still an error of JavaScript.
+    [Theory]
+    [InlineData("""order["\x"]""")]
+    [InlineData("""["a", "\u12"]""")]
+    [InlineData("""["a", 0x]""")]
+    [InlineData("""["a", { b: 1_ }]""")]
+    public void EvaluateJson_WrongEscapeOrNumberBesidePlainQuotes_GivesTheErrorOfJavaScript(string code)
+    {
+        JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
+            () => TestEvaluator.EvaluateJson(
+                "{ \"a\": \"${{ " + code + " }}\", \"b\": \"${{ \"c\" }}\" }",
+                new ExpressionContext()));
+
+        Assert.Equal("$.a", exception.Path);
+        Assert.Equal(code, exception.Expression);
+        Assert.IsType<JavaScriptException>(exception.InnerException);
+    }
+
+    [Fact]
+    public void EvaluateJson_QuoteNotClosedBesidePlainQuotes_IsNotClosedByAnotherString()
+    {
+        const string json = """["${{ "x" + 'a }}", "it's ${{ 1 }}"]""";
+
+        JsonException exception = Assert.ThrowsAny<JsonException>(
+            () => TestEvaluator.EvaluateJson(json, new ExpressionContext()));
+
+        Assert.StartsWith(
+            "The 'JavaScript' language finds no '}}' that ends this marker.",
+            exception.Message,
+            StringComparison.Ordinal);
+        Assert.Equal(2, exception.BytePositionInLine);
     }
 
     // The marker then ends where its quotes and braces end, so that JavaScript says what is wrong.

@@ -24,6 +24,13 @@ internal static class TestEvaluator
             TestContext.Current.CancellationToken);
     }
 
+    public static JsonNode? EvaluateJson(string json)
+    {
+        JsonExpressionEvaluator evaluator = new(new CSharpExpressionLanguage());
+
+        return evaluator.EvaluateJson(json, new ExpressionContext(), TestContext.Current.CancellationToken);
+    }
+
     /// <summary>
     /// Evaluates one expression, written without its marker, and gives the result as JSON text.
     /// </summary>

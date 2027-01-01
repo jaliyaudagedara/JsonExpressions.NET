@@ -102,6 +102,10 @@ internal static class JavaScriptSnippets
         """
         /a/.test('a') / 2
         """,
+        """
+        const open = /</g // it's }}
+        return 'a<b'.replace(open, '&lt;')
+        """,
     ];
 
     // Valid JSON when typed on one line, and code after JSON has read the backslashes.

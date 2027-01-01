@@ -50,7 +50,8 @@ internal sealed class JsonStringContent
 
     /// <summary>
     /// Returns whether text has both <c>/</c> and <c>\/</c>. Most programs write every slash the same way, so a
-    /// person typed these: a regular expression has plain slashes around it, and escaped ones inside.
+    /// person typed these: a regular expression has plain slashes around it, and escaped ones inside. Programs also
+    /// write only the slash of <c>&lt;/</c> as <c>&lt;\/</c>, for HTML, so that one does not count.
     /// </summary>
     public static bool HasTypedSlashes(ReadOnlySpan<char> text)
     {
@@ -65,8 +66,9 @@ internal sealed class JsonStringContent
             }
             else if (text[index] == '\\')
             {
+                bool isAfterLessThan = index > 0 && text[index - 1] == '<';
                 index++;
-                hasEscaped |= index < text.Length && text[index] == '/';
+                hasEscaped |= !isAfterLessThan && index < text.Length && text[index] == '/';
             }
         }
 

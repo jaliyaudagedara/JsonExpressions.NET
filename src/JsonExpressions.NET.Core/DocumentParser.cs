@@ -24,7 +24,7 @@ internal static class DocumentParser
         catch (JsonException exception) when (exception.LineNumber is not null)
         {
             JsonRewrite jsonRewrite = new(json);
-            int openMarkerStart = MarkerRewriter.Rewrite(json, language, jsonRewrite);
+            int openMarkerStart = MarkerRewriter.Rewrite(json, language, jsonRewrite, countsQuotesAfterMiss: true);
 
             if (openMarkerStart >= 0)
             {

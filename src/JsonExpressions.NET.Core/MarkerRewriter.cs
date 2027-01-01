@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace JsonExpressions.NET;
 
 /// <summary>
-/// Reads text in which the code of a marker can be JSON, or as its author typed it, with its quotes, backslashes and
-/// line breaks. Each marker is read by itself. Everything else keeps the rules of JSON.
+/// Makes valid JSON of text in which the code of a marker can be as its author typed it, with its quotes, backslashes
+/// and line breaks. Each marker is read by itself. Everything else keeps the rules of JSON.
 /// </summary>
 internal sealed class MarkerRewriter
 {
@@ -14,24 +14,44 @@ internal sealed class MarkerRewriter
 
     private readonly JsonRewrite _jsonRewrite;
 
-    private MarkerRewriter(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
+    private readonly bool _countsQuotesAfterMiss;
+
+    // The first marker for which the language found no end, or -1.
+    private int _missedMarkerStart = -1;
+
+    private MarkerRewriter(
+        string json,
+        IExpressionLanguage language,
+        JsonRewrite jsonRewrite,
+        bool countsQuotesAfterMiss)
     {
         _json = json;
         _language = language;
         _jsonRewrite = jsonRewrite;
+        _countsQuotesAfterMiss = countsQuotesAfterMiss;
     }
 
     /// <summary>
-    /// Writes the code of every marker in a string value as JSON, unless it is JSON already. It stops at the first
-    /// marker without an end, so text without any end is read once.
+    /// Writes the code of every marker in a string value as JSON, unless it is JSON already. The language is not asked
+    /// again after the first marker for which it finds no end, so text without any end is read once.
     /// </summary>
     /// <param name="json">The text.</param>
     /// <param name="language">The language, which finds the end of each marker.</param>
     /// <param name="jsonRewrite">Gets the code as JSON.</param>
-    /// <returns>The index of the marker for which the language finds no end, or -1.</returns>
-    public static int Rewrite(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
+    /// <param name="countsQuotesAfterMiss">
+    /// Whether quotes and braces are counted when the language finds no end, so that the language itself reports code
+    /// that it cannot read.
+    /// </param>
+    /// <returns>
+    /// -1 if every marker has an end, otherwise the index of the first one for which the language finds none.
+    /// </returns>
+    public static int Rewrite(
+        string json,
+        IExpressionLanguage language,
+        JsonRewrite jsonRewrite,
+        bool countsQuotesAfterMiss)
     {
-        return new MarkerRewriter(json, language, jsonRewrite).ReadDocument();
+        return new MarkerRewriter(json, language, jsonRewrite, countsQuotesAfterMiss).ReadDocument();
     }
 
     private int ReadDocument()
@@ -62,11 +82,11 @@ internal sealed class MarkerRewriter
                     isNameNext = (objects & 1) == 1;
                     break;
                 case '"':
-                    index = ReadString(index, hasMarkers: !isNameNext, out int openMarkerStart);
+                    index = ReadString(index, hasMarkers: !isNameNext);
 
-                    if (openMarkerStart >= 0)
+                    if (index < 0)
                     {
-                        return openMarkerStart;
+                        return _missedMarkerStart;
                     }
 
                     isNameNext = false;
@@ -77,8 +97,8 @@ internal sealed class MarkerRewriter
         return -1;
     }
 
-    // Returns the index after the closing quote.
-    private int ReadString(int index, bool hasMarkers, out int openMarkerStart)
+    // Returns the index after the closing quote, or -1 when a marker has no end.
+    private int ReadString(int index, bool hasMarkers)
     {
         while (index < _json.Length)
         {
@@ -86,8 +106,7 @@ internal sealed class MarkerRewriter
 
             if (character == '"')
             {
-                index++;
-                break;
+                return index + 1;
             }
 
             if (character == '\\')
@@ -96,16 +115,12 @@ internal sealed class MarkerRewriter
             }
             else if (hasMarkers && IsMarkerStart(index))
             {
-                int markerEnd = ReadMarker(index + StringValueParser.MarkerStart.Length);
+                index = ReadMarker(index);
 
-                if (markerEnd < 0)
+                if (index < 0)
                 {
-                    openMarkerStart = index;
-
-                    return index;
+                    return -1;
                 }
-
-                index = markerEnd;
             }
             else
             {
@@ -113,13 +128,54 @@ internal sealed class MarkerRewriter
             }
         }
 
-        openMarkerStart = -1;
-
         return index;
     }
 
+    // Returns the index after the marker, or -1 when it has no end.
+    private int ReadMarker(int markerStart)
+    {
+        int codeStart = markerStart + StringValueParser.MarkerStart.Length;
+
+        if (_missedMarkerStart < 0)
+        {
+            int markerEnd = ReadAsLanguage(codeStart);
+
+            if (markerEnd >= 0)
+            {
+                return markerEnd;
+            }
+
+            _missedMarkerStart = markerStart;
+        }
+
+        return _countsQuotesAfterMiss ? ReadByQuotes(codeStart) : -1;
+    }
+
+    // The first }} is the end, unless it is inside quotes or braces: a quote that is not closed could otherwise end in
+    // another string value.
+    private int ReadByQuotes(int codeStart)
+    {
+        int codeLength = _json.AsSpan(codeStart).IndexOf(StringValueParser.MarkerEnd);
+
+        if (codeLength < 0)
+        {
+            return -1;
+        }
+
+        int markerEnd = codeStart + codeLength + StringValueParser.MarkerEnd.Length;
+
+        if (MarkerEndFinder.FindDefault(_json.AsSpan(codeStart..markerEnd)) < 0)
+        {
+            return -1;
+        }
+
+        WriteAsJson(codeStart, codeLength);
+
+        return markerEnd;
+    }
+
     // Returns the index after the marker, or -1 when its code has no end, neither as written nor as JSON.
-    private int ReadMarker(int codeStart)
+    private int ReadAsLanguage(int codeStart)
     {
         foreach (string text in MarkerEndFinder.GetCopies(_json, codeStart))
         {
