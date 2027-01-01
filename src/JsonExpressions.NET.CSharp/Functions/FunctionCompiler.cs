@@ -22,8 +22,8 @@ internal static class FunctionCompiler
     public static CompiledFunctions Compile(
         IReadOnlyList<CSharpFunction> functions,
         CompiledFunctions existing,
-        LibraryTypes libraries,
-        CompilationScope scope)
+        LibraryTypes libraryTypes,
+        CompilationScope compilationScope)
     {
         if (functions.Count == 0)
         {
@@ -34,7 +34,7 @@ internal static class FunctionCompiler
             .Where(function => function.Delegate is null)
             .ToDictionary(function => function.Name, Parse);
 
-        return CompileThread.Run(() => CompileOnThisThread(functions, texts, existing, libraries, scope));
+        return CompileThread.Run(() => CompileOnThisThread(functions, texts, existing, libraryTypes, compilationScope));
     }
 
     private static ParsedExpression Parse(CSharpFunction function)
@@ -48,31 +48,31 @@ internal static class FunctionCompiler
                 LanguageMessages.FunctionHasNoText);
         }
 
-        ParsedExpression expression = ExpressionParser.ParseExpression(function.Text);
+        ParsedExpression parsedExpression = ExpressionParser.ParseExpression(function.Text);
 
-        return expression.Error is null
-            ? expression
-            : throw CreateRefusedException(function.Name, expression.Error);
+        return parsedExpression.Error is null
+            ? parsedExpression
+            : throw CreateRefusedException(function.Name, parsedExpression.Error);
     }
 
     private static CompiledFunctions CompileOnThisThread(
         IReadOnlyList<CSharpFunction> functions,
         Dictionary<string, ParsedExpression> texts,
         CompiledFunctions existing,
-        LibraryTypes libraries,
-        CompilationScope scope)
+        LibraryTypes libraryTypes,
+        CompilationScope compilationScope)
     {
         List<FunctionLambda> lambdas = [];
-        foreach ((string name, ParsedExpression expression) in texts)
+        foreach ((string name, ParsedExpression parsedExpression) in texts)
         {
-            (FunctionLambda? lambda, CompileError? error) = FunctionLambda.Create(
+            (FunctionLambda? lambda, CompileError? compileError) = FunctionLambda.Create(
                 name,
-                expression,
+                parsedExpression,
                 existing.NextClassName,
-                libraries.Directives,
-                scope);
+                libraryTypes.Directives,
+                compilationScope);
 
-            lambdas.Add(lambda ?? throw CreateRefusedException(name, error!));
+            lambdas.Add(lambda ?? throw CreateRefusedException(name, compileError!));
         }
 
         // Until C# has found the return type of a method, it has that of the data.
@@ -97,20 +97,20 @@ internal static class FunctionCompiler
                 .. lambdas.Select(lambda => lambda.File),
                 .. files.Values,
             ],
-            scope,
+            compilationScope,
             [
-                .. libraries.Assemblies,
+                .. libraryTypes.Assemblies,
                 .. delegates.SelectMany(function => TypeNames.FindAssemblies(function.Delegate!.GetType())),
             ],
             existing.References);
 
         foreach (FunctionLambda lambda in ReturnTypeFinder.OrderByCalls(compilation, lambdas))
         {
-            (TypeSyntax? returnType, CompileError? error) = ReturnTypeFinder.Find(compilation, lambda);
+            (TypeSyntax? returnType, CompileError? compileError) = ReturnTypeFinder.Find(compilation, lambda);
 
             if (returnType is null)
             {
-                throw CreateRefusedException(lambda.Name, error!);
+                throw CreateRefusedException(lambda.Name, compileError!);
             }
 
             SyntaxTree file = lambda.CreateMethodFile(returnType);
@@ -137,13 +137,13 @@ internal static class FunctionCompiler
     {
         foreach ((string name, SyntaxTree file) in files)
         {
-            CompileError? error = CompileError.FromFirst(
+            CompileError? compileError = CompileError.FromFirst(
                 diagnostics.Where(diagnostic => diagnostic.Location.SourceTree == file),
                 _ => null);
 
-            if (error is not null)
+            if (compileError is not null)
             {
-                return CreateRefusedException(name, error);
+                return CreateRefusedException(name, compileError);
             }
         }
 
@@ -152,12 +152,12 @@ internal static class FunctionCompiler
             CompileError.FromFirst(diagnostics, _ => null)!.ToException());
     }
 
-    private static InvalidOperationException CreateRefusedException(string name, CompileError error)
+    private static InvalidOperationException CreateRefusedException(string name, CompileError compileError)
     {
         return BuilderErrors.CreateRefusedException(
             CSharpExpressionLanguage.LanguageName,
             LanguageMessages.FunctionKind,
             name,
-            error.ToException());
+            compileError.ToException());
     }
 }

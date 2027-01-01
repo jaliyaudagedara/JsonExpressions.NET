@@ -39,19 +39,19 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     [Fact]
     public void Add_NoLambda_GivesOneLanguageAndOneEvaluatorToTheWholeApp()
     {
-        using ServiceProvider provider = Add(new ServiceCollection()).BuildServiceProvider(Strict);
-        using IServiceScope scope = provider.CreateScope();
+        using ServiceProvider serviceProvider = Add(new ServiceCollection()).BuildServiceProvider(Strict);
+        using IServiceScope serviceScope = serviceProvider.CreateScope();
 
         JsonExpressionEvaluator<TLanguage> evaluator =
-            provider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
 
         Assert.Equal("2", Evaluate(evaluator, "1 + 1"));
-        Assert.Same(evaluator, provider.GetRequiredService<JsonExpressionEvaluator>());
-        Assert.Same(evaluator, scope.ServiceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>());
-        Assert.Same(evaluator, scope.ServiceProvider.GetRequiredService<JsonExpressionEvaluator>());
+        Assert.Same(evaluator, serviceProvider.GetRequiredService<JsonExpressionEvaluator>());
+        Assert.Same(evaluator, serviceScope.ServiceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>());
+        Assert.Same(evaluator, serviceScope.ServiceProvider.GetRequiredService<JsonExpressionEvaluator>());
         Assert.Same(
-            provider.GetRequiredService<TLanguage>(),
-            scope.ServiceProvider.GetRequiredService<TLanguage>());
+            serviceProvider.GetRequiredService<TLanguage>(),
+            serviceScope.ServiceProvider.GetRequiredService<TLanguage>());
     }
 
     [Fact]
@@ -83,24 +83,24 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         ServiceCollection services = new();
         services.AddSingleton(Texts);
 
-        Add(services, (provider, builder) => builder.AddFunctions(
+        Add(services, (serviceProvider, builder) => builder.AddFunctions(
             "twice",
-            provider.GetRequiredService<LanguageTexts>().Twice));
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+            serviceProvider.GetRequiredService<LanguageTexts>().Twice));
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Equal("42", Evaluate(provider, "twice(21)"));
+        Assert.Equal("42", Evaluate(serviceProvider, "twice(21)"));
     }
 
     [Fact]
     public void Add_ConfigureOptionsAndConfigureBuilder_DoesBoth()
     {
-        using ServiceProvider provider = Add(
+        using ServiceProvider serviceProvider = Add(
             new ServiceCollection(),
             options => SetMaxResultLength(options, SharedFacts.MaxResultLength),
             (_, builder) => builder.AddFunctions("twice", Texts.Twice)).BuildServiceProvider(Strict);
 
-        Assert.Equal("42", Evaluate(provider, "twice(21)"));
-        Assert.Throws<JsonExpressionException>(() => Evaluate(provider, SharedFacts.LongResult));
+        Assert.Equal("42", Evaluate(serviceProvider, "twice(21)"));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(serviceProvider, SharedFacts.LongResult));
     }
 
     [Fact]
@@ -133,13 +133,13 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
                 calls.Add("builder 2");
                 builder.AddFunctions("answer", Texts.Answer);
             });
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Equal("84", Evaluate(provider, "twice(answer())"));
-        Assert.Equal(SharedFacts.LongResult, Evaluate(provider, SharedFacts.LongResult));
+        Assert.Equal("84", Evaluate(serviceProvider, "twice(answer())"));
+        Assert.Equal(SharedFacts.LongResult, Evaluate(serviceProvider, SharedFacts.LongResult));
         Assert.Same(
-            provider.GetRequiredService<JsonExpressionEvaluator>(),
-            provider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>());
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator>(),
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>());
         Assert.Equal(["options 1", "options 2", "builder 1", "builder 2"], calls);
         Assert.Single(services, service => service.ServiceType == typeof(TLanguage));
         Assert.Single(services, service => service.ServiceType == typeof(JsonExpressionEvaluator<TLanguage>));
@@ -165,17 +165,17 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             services.Configure<TOptions>(options => SetMaxResultLength(options, SharedFacts.MaxResultLength));
         }
 
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Throws<JsonExpressionException>(() => Evaluate(provider, SharedFacts.LongResult));
+        Assert.Throws<JsonExpressionException>(() => Evaluate(serviceProvider, SharedFacts.LongResult));
     }
 
     [Fact]
     public void Add_TheInterfaceOfEveryLanguage_IsNotAService()
     {
-        using ServiceProvider provider = Add(new ServiceCollection()).BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = Add(new ServiceCollection()).BuildServiceProvider(Strict);
 
-        Assert.Null(provider.GetService<IExpressionLanguage>());
+        Assert.Null(serviceProvider.GetService<IExpressionLanguage>());
     }
 
     [Fact]
@@ -213,7 +213,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             builder.AddFunctions("broken", SharedFacts.BrokenText);
         });
 
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         Assert.Equal(0, builds);
         Assert.All(
@@ -222,7 +222,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
                 DisplayName,
                 SharedFacts.FunctionKind,
                 "broken",
-                () => provider.GetRequiredService(service)));
+                () => serviceProvider.GetRequiredService(service)));
         Assert.Equal(3, builds);
     }
 
@@ -236,7 +236,7 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             Interlocked.Increment(ref builds);
             builder.AddFunctions("twice", Texts.Twice);
         });
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
         using Barrier barrier = new(Workers.Count);
 
         JsonExpressionEvaluator[] evaluators = await Task.WhenAll(
@@ -245,8 +245,8 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
                 barrier.SignalAndWait(TestToken);
 
                 return worker % 2 == 0
-                    ? provider.GetRequiredService<JsonExpressionEvaluator>()
-                    : provider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
+                    ? serviceProvider.GetRequiredService<JsonExpressionEvaluator>()
+                    : serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
             })));
 
         Assert.Equal(1, builds);
@@ -261,9 +261,9 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         services.AddScoped<EvaluatorUser>();
         Add(services);
 
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
-        using IServiceScope scope = provider.CreateScope();
-        EvaluatorUser user = scope.ServiceProvider.GetRequiredService<EvaluatorUser>();
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
+        using IServiceScope serviceScope = serviceProvider.CreateScope();
+        EvaluatorUser user = serviceScope.ServiceProvider.GetRequiredService<EvaluatorUser>();
 
         Assert.Same(user.OfLanguage, user.OfOnlyLanguage);
     }
@@ -290,10 +290,10 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             services.AddSingleton(own);
         }
 
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
-        Assert.Same(own, provider.GetRequiredService<TLanguage>());
-        Assert.Equal("2", Evaluate(provider, "1 + 1"));
+        Assert.Same(own, serviceProvider.GetRequiredService<TLanguage>());
+        Assert.Equal("2", Evaluate(serviceProvider, "1 + 1"));
         Assert.Equal(0, runs);
     }
 
@@ -302,13 +302,13 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
     {
         ServiceCollection services = new();
         services.AddScoped(_ => Texts);
-        Add(services, (provider, builder) => builder.AddFunctions(
+        Add(services, (serviceProvider, builder) => builder.AddFunctions(
             "twice",
-            provider.GetRequiredService<LanguageTexts>().Twice));
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+            serviceProvider.GetRequiredService<LanguageTexts>().Twice));
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            provider.GetRequiredService<JsonExpressionEvaluator>);
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
 
         Assert.Contains("scoped service", exception.Message, StringComparison.Ordinal);
     }
@@ -319,18 +319,20 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         ServiceCollection services = new();
         Add(services);
         services.AddJsonExpressions(_ => new OtherLanguage());
-        using ServiceProvider provider = services.BuildServiceProvider(Strict);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(Strict);
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            provider.GetRequiredService<JsonExpressionEvaluator>);
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
 
         Assert.Equal(
             "JsonExpressionEvaluator cannot choose between the 2 languages that the services have. Ask for the "
             + $"evaluator of one language: JsonExpressionEvaluator<{typeof(TLanguage).Name}> or "
             + "JsonExpressionEvaluator<OtherLanguage>.",
             exception.Message);
-        Assert.Equal("2", Evaluate(provider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>(), "1 + 1"));
-        Assert.Equal("\"1\"", Evaluate(provider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>(), "1"));
+        Assert.Equal("2", Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>(), "1 + 1"));
+        Assert.Equal(
+            "\"1\"",
+            Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator<OtherLanguage>>(), "1"));
     }
 
     // Every language gives the same list, with the names of the parameters, so a method that one package gets and
@@ -401,9 +403,9 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             parameter => parameter == nullParameter ? null : arguments[parameter.ParameterType])];
     }
 
-    private static string Evaluate(IServiceProvider provider, string expression)
+    private static string Evaluate(IServiceProvider serviceProvider, string expression)
     {
-        return Evaluate(provider.GetRequiredService<JsonExpressionEvaluator>(), expression);
+        return Evaluate(serviceProvider.GetRequiredService<JsonExpressionEvaluator>(), expression);
     }
 
     // Gives the result of one expression, written without its marker, as JSON text.

@@ -43,16 +43,16 @@ internal static class ExpressionParser
         return CompileThread.Run(() => Create(text, read(text)));
     }
 
-    private static ParsedExpression Create(string text, TextSyntax syntax)
+    private static ParsedExpression Create(string text, TextSyntax textSyntax)
     {
-        return syntax.Error is null
+        return textSyntax.Error is null
             ? new ParsedExpression(
                 text,
-                syntax.Root is BlockSyntax,
-                NameFinder.FindIdentifiers(syntax.Root),
-                NameFinder.FindPropertyNames(syntax.Root),
+                textSyntax.Root is BlockSyntax,
+                NameFinder.FindIdentifiers(textSyntax.Root),
+                NameFinder.FindPropertyNames(textSyntax.Root),
                 Error: null)
-            : CreateFailed(text, syntax.Error);
+            : CreateFailed(text, textSyntax.Error);
     }
 
     private static TextSyntax ReadMethodBody(string text)
@@ -68,9 +68,9 @@ internal static class ExpressionParser
 
         // Text that is wrong in both forms is in the one of which C# reads more. Text without a statement, such as
         // a comment alone, is an expression that is missing.
-        CompileError? error = statements.SyntaxError;
+        CompileError? compileError = statements.SyntaxError;
         bool hasStatements = statements.Root is BlockSyntax { Statements.Count: > 0 }
-            && (error is null || error.Position > expression.SyntaxError.Position);
+            && (compileError is null || compileError.Position > expression.SyntaxError.Position);
 
         return hasStatements ? statements : expression;
     }
@@ -201,9 +201,9 @@ internal static class ExpressionParser
         return errors;
     }
 
-    private static ParsedExpression CreateFailed(string text, CompileError error)
+    private static ParsedExpression CreateFailed(string text, CompileError compileError)
     {
-        return new ParsedExpression(text, HasStatements: false, [], [], error);
+        return new ParsedExpression(text, HasStatements: false, [], [], compileError);
     }
 
     // SyntaxError is the first mistake in the syntax. Error is why the text cannot be used, also for another reason.

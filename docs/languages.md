@@ -16,11 +16,14 @@ public sealed class UpperCaseLanguage : IExpressionLanguage
 {
     public string Name => "UpperCase";
 
-    public JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken)
+    public JsonNode? Evaluate(
+        string expression,
+        ExpressionContext expressionContext,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!context.Variables.TryGetValue(expression, out JsonNode? value))
+        if (!expressionContext.Variables.TryGetValue(expression, out JsonNode? value))
         {
             throw new KeyNotFoundException("The context has no variable with this name.");
         }

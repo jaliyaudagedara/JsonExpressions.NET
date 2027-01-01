@@ -23,28 +23,28 @@ internal static class DocumentParser
         }
         catch (JsonException exception) when (exception.LineNumber is not null)
         {
-            JsonRewrite asWritten = new(json);
-            int openMarkerStart = MarkersAsWritten.Read(json, language, asWritten);
+            JsonRewrite jsonRewrite = new(json);
+            int openMarkerStart = MarkersAsWritten.Read(json, language, jsonRewrite);
 
             if (openMarkerStart >= 0)
             {
-                throw asWritten.CreateException(
+                throw jsonRewrite.CreateException(
                     DescribeMarkerWithoutEnd(json.AsSpan(openMarkerStart), language),
                     openMarkerStart,
                     exception);
             }
 
-            return (Parse(asWritten), StringsAsWritten: null);
+            return (Parse(jsonRewrite), StringsAsWritten: null);
         }
     }
 
-    private static JsonNode? Parse(JsonRewrite asWritten)
+    private static JsonNode? Parse(JsonRewrite jsonRewrite)
     {
         try
         {
-            return JsonText.Parse(asWritten.GetText());
+            return JsonText.Parse(jsonRewrite.GetText());
         }
-        catch (JsonException exception) when (asWritten.MoveToCallerText(exception) is JsonException moved)
+        catch (JsonException exception) when (jsonRewrite.MoveToCallerText(exception) is JsonException moved)
         {
             throw moved;
         }

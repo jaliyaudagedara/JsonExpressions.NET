@@ -25,14 +25,14 @@ internal static class ObjectMembers
     /// Gives an error when some text uses a method of the generated class, or <see langword="null"/>.
     /// </summary>
     public static CompileError? FindUse(
-        SemanticModel model,
+        SemanticModel semanticModel,
         FrozenSet<string> identifiers,
         SyntaxNode text,
         CancellationToken cancellationToken = default)
     {
         IdentifierNameSyntax? use = NameFinder
             .FindMethodUses(
-                model,
+                semanticModel,
                 identifiers,
                 text,
                 Names,

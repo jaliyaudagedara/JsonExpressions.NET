@@ -30,9 +30,10 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData("""{"a":{"b":[1.50,{"c":null}]},"d":"e"}""")]
     public void Evaluate_VariableOfEachJsonKind_IsGivenBackUnchanged(string json)
     {
-        ExpressionContext context = new ExpressionContext().WithJson("value", json);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithJson("value", json);
 
-        Assert.Equal(JsonNode.Parse(json)?.ToJsonString() ?? "null", Evaluate("value", context));
+        Assert.Equal(JsonNode.Parse(json)?.ToJsonString() ?? "null", Evaluate("value", expressionContext));
     }
 
     [Theory]
@@ -94,12 +95,12 @@ public abstract partial class LanguageFacts<TLibrary>
                 "name": "John Doe"
             }
             """);
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", order)
             .WithNode("customer", customer)
             .WithString("nothing", null);
 
-        Assert.Equal(expectedJson, Evaluate(expression, context));
+        Assert.Equal(expectedJson, Evaluate(expression, expressionContext));
     }
 
     [Theory]
@@ -123,35 +124,38 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData("orderId2")]
     public void Evaluate_ValidName_ReadsTheVariable(string name)
     {
-        ExpressionContext context = new ExpressionContext().WithString(name, "pen");
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithString(name, "pen");
 
-        Assert.Equal("\"pen\"", Evaluate(name, context));
+        Assert.Equal("\"pen\"", Evaluate(name, expressionContext));
     }
 
     [Fact]
     public void Evaluate_NamesThatDifferOnlyInCase_AreTwoValues()
     {
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithString("order", "lower")
             .WithString("Order", "upper");
 
-        Assert.Equal("\"lower upper\"", Evaluate("order + \" \" + Order", context));
+        Assert.Equal("\"lower upper\"", Evaluate("order + \" \" + Order", expressionContext));
     }
 
     [Fact]
     public void Evaluate_ValueThatWrapsADotNetDecimal_KeepsItsText()
     {
-        ExpressionContext context = new ExpressionContext().WithNode("price", JsonValue.Create(10.10m));
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("price", JsonValue.Create(10.10m));
 
-        Assert.Equal("10.10", Evaluate("price", context));
+        Assert.Equal("10.10", Evaluate("price", expressionContext));
     }
 
     [Fact]
     public void Evaluate_VariableThatIsNotRead_CanBeBroken()
     {
-        ExpressionContext context = new ExpressionContext().WithNode("total", new JsonArray(double.NaN));
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("total", new JsonArray(double.NaN));
 
-        Assert.Equal("2", Evaluate("1 + 1", context));
+        Assert.Equal("2", Evaluate("1 + 1", expressionContext));
     }
 
     [Theory]
@@ -168,7 +172,10 @@ public abstract partial class LanguageFacts<TLibrary>
             """);
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => Evaluate(expression, new ExpressionContext().WithNode("data", data)));
+            () => Evaluate(
+                expression,
+                new ExpressionContext()
+                    .WithNode("data", data)));
 
         Assert.Contains("amount", exception.InnerException?.ToString(), StringComparison.Ordinal);
     }
@@ -176,16 +183,18 @@ public abstract partial class LanguageFacts<TLibrary>
     [Fact]
     public void Evaluate_Variable_IsNotChangedAndTheResultIsANewNode()
     {
-        ExpressionContext context = TestShop.CreateContext();
+        ExpressionContext expressionContext = TestShop.CreateContext();
         JsonExpressionEvaluator evaluator = CreateEvaluator();
 
-        JsonNode? first = evaluator.EvaluateString("${{ order }}", context, TestToken);
+        JsonNode? first = evaluator.EvaluateString("${{ order }}", expressionContext, TestToken);
         first!["items"]!.AsArray().Clear();
-        JsonNode? second = evaluator.EvaluateString("${{ order }}", context, TestToken);
+        JsonNode? second = evaluator.EvaluateString("${{ order }}", expressionContext, TestToken);
 
-        Assert.NotSame(context.Variables["order"], first);
+        Assert.NotSame(expressionContext.Variables["order"], first);
         Assert.NotSame(first, second);
-        Assert.True(JsonNode.DeepEquals(TestShop.CreateContext().Variables["order"], context.Variables["order"]));
+        Assert.True(JsonNode.DeepEquals(
+            TestShop.CreateContext().Variables["order"],
+            expressionContext.Variables["order"]));
         Assert.True(JsonNode.DeepEquals(TestShop.CreateContext().Variables["order"], second));
     }
 }

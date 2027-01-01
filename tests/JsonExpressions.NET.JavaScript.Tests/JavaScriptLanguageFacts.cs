@@ -33,11 +33,11 @@ public sealed class JavaScriptLanguageFacts : LanguageFacts<JavaScriptLibrary>
         AssertSameHoweverWrittenOrSaved(code, followsJsonOnOneLine: true);
     }
 
-    protected override IExpressionLanguage Build(LanguageCode<JavaScriptLibrary> code)
+    protected override IExpressionLanguage Build(LanguageCode<JavaScriptLibrary> languageCode)
     {
         return new JavaScriptExpressionLanguageBuilder()
-            .AddFunctions(code.Functions)
-            .AddLibraries(code.Libraries)
+            .AddFunctions(languageCode.Functions)
+            .AddLibraries(languageCode.Libraries)
             .Build();
     }
 }

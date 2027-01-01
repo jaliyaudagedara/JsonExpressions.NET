@@ -38,9 +38,9 @@ public sealed class StringAsNodeAnalyzer : DiagnosticAnalyzer
         context.RegisterOperationAction(CheckArgument, OperationKind.Argument);
     }
 
-    private static void CheckArgument(OperationAnalysisContext context)
+    private static void CheckArgument(OperationAnalysisContext operationAnalysisContext)
     {
-        IArgumentOperation argument = (IArgumentOperation)context.Operation;
+        IArgumentOperation argument = (IArgumentOperation)operationAnalysisContext.Operation;
 
         if (argument.Parameter is not { Name: "node", ContainingSymbol: IMethodSymbol method })
         {
@@ -64,7 +64,11 @@ public sealed class StringAsNodeAnalyzer : DiagnosticAnalyzer
 
         foreach (IOperation text in strings)
         {
-            context.ReportDiagnostic(Diagnostic.Create(_rule, text.Syntax.GetLocation(), forJson, forText));
+            operationAnalysisContext.ReportDiagnostic(Diagnostic.Create(
+                _rule,
+                text.Syntax.GetLocation(),
+                forJson,
+                forText));
         }
     }
 

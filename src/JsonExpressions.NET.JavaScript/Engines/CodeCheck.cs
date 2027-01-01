@@ -13,13 +13,13 @@ namespace JsonExpressions.NET.JavaScript.Engines;
 /// </summary>
 internal sealed class CodeCheck
 {
-    private readonly EngineConfiguration _configuration;
+    private readonly EngineConfiguration _engineConfiguration;
 
-    private readonly OperationDeadlineConstraint _deadline = new();
+    private readonly OperationDeadlineConstraint _deadlineConstraint = new();
 
-    public CodeCheck(EngineConfiguration configuration)
+    public CodeCheck(EngineConfiguration engineConfiguration)
     {
-        _configuration = configuration;
+        _engineConfiguration = engineConfiguration;
     }
 
     /// <summary>
@@ -31,46 +31,49 @@ internal sealed class CodeCheck
         KeyValuePair<string, string>[] functions,
         KeyValuePair<string, JavaScriptLibrary>[] libraries)
     {
-        Options engineOptions = _configuration.CreateOptions(_deadline);
+        Options engineOptions = _engineConfiguration.CreateOptions(_deadlineConstraint);
         using Engine engine = new(engineOptions);
-        CodeBinder binder = new(engine);
+        CodeBinder codeBinder = new(engine);
 
-        _deadline.Begin(_configuration.CodeCheckTimeout, CancellationToken.None);
+        _deadlineConstraint.Begin(_engineConfiguration.CodeCheckTimeout, CancellationToken.None);
 
-        BuilderNames names = new(
+        BuilderNames builderNames = new(
             JavaScriptExpressionLanguage.LanguageName,
             ReservedNames.Contains,
             checkedCode.FindKind);
 
         // The new code can use the functions that were checked before, so the engine needs them too.
-        List<KeyValuePair<string, JsValue>> createdFunctions = binder.CreateFunctions(checkedCode);
+        List<KeyValuePair<string, JsValue>> createdFunctions = codeBinder.CreateFunctions(checkedCode);
         List<KeyValuePair<string, Prepared<Script>>> newFunctions = CheckNewFunctions(
-            binder,
+            codeBinder,
             new FunctionParser(engineOptions.Strict),
-            names,
+            builderNames,
             functions,
             createdFunctions);
-        List<KeyValuePair<string, Prepared<Script>>> newLibraries = ParseNewLibraries(binder, names, libraries);
+        List<KeyValuePair<string, Prepared<Script>>> newLibraries = ParseNewLibraries(
+            codeBinder,
+            builderNames,
+            libraries);
 
         // As in an expression: a library can read a function or another library by its name while it loads.
-        binder.SetNames(createdFunctions, checkedCode.Libraries);
-        RunLibraries(binder, binder.SetNames(functions: [], newLibraries));
+        codeBinder.SetNames(createdFunctions, checkedCode.Libraries);
+        RunLibraries(codeBinder, codeBinder.SetNames(functions: [], newLibraries));
 
         return checkedCode.With(newFunctions, newLibraries);
     }
 
     // Parses each new function and creates it, and adds what it created to createdFunctions.
     private static List<KeyValuePair<string, Prepared<Script>>> CheckNewFunctions(
-        CodeBinder binder,
-        FunctionParser parser,
-        BuilderNames names,
+        CodeBinder codeBinder,
+        FunctionParser functionParser,
+        BuilderNames builderNames,
         KeyValuePair<string, string>[] functions,
         List<KeyValuePair<string, JsValue>> createdFunctions)
     {
         List<KeyValuePair<string, Prepared<Script>>> newFunctions = new(functions.Length);
         foreach ((string name, string text) in functions)
         {
-            names.Add(LanguageMessages.FunctionKind, name);
+            builderNames.Add(LanguageMessages.FunctionKind, name);
 
             // A dictionary can give a null text.
             if (string.IsNullOrWhiteSpace(text))
@@ -82,25 +85,29 @@ internal sealed class CodeCheck
                     LanguageMessages.FunctionHasNoText);
             }
 
-            Prepared<Script> script = Run(binder, LanguageMessages.FunctionKind, name, () => parser.Parse(text));
+            Prepared<Script> script = Run(
+                codeBinder,
+                LanguageMessages.FunctionKind,
+                name,
+                () => functionParser.Parse(text));
             newFunctions.Add(new(name, script));
             createdFunctions.Add(new(
                 name,
-                Run(binder, LanguageMessages.FunctionKind, name, () => binder.CreateFunction(script))));
+                Run(codeBinder, LanguageMessages.FunctionKind, name, () => codeBinder.CreateFunction(script))));
         }
 
         return newFunctions;
     }
 
     private static List<KeyValuePair<string, Prepared<Script>>> ParseNewLibraries(
-        CodeBinder binder,
-        BuilderNames names,
+        CodeBinder codeBinder,
+        BuilderNames builderNames,
         KeyValuePair<string, JavaScriptLibrary>[] libraries)
     {
         List<KeyValuePair<string, Prepared<Script>>> newLibraries = new(libraries.Length);
         foreach ((string name, JavaScriptLibrary library) in libraries)
         {
-            names.Add(LanguageMessages.LibraryKind, name);
+            builderNames.Add(LanguageMessages.LibraryKind, name);
 
             // A dictionary can give a null library.
             if (library is null)
@@ -112,28 +119,28 @@ internal sealed class CodeCheck
                     LanguageMessages.LibraryIsNull);
             }
 
-            newLibraries.Add(new(name, Run(binder, LanguageMessages.LibraryKind, name, library.Parse)));
+            newLibraries.Add(new(name, Run(codeBinder, LanguageMessages.LibraryKind, name, library.Parse)));
         }
 
         return newLibraries;
     }
 
-    private static void RunLibraries(CodeBinder binder, IReadOnlyList<LibraryLoader> loaders)
+    private static void RunLibraries(CodeBinder codeBinder, IReadOnlyList<LibraryLoader> loaders)
     {
         foreach (LibraryLoader loader in loaders)
         {
-            Run(binder, LanguageMessages.LibraryKind, loader.Name, loader.Read);
+            Run(codeBinder, LanguageMessages.LibraryKind, loader.Name, loader.Read);
         }
     }
 
     // A failure that names its library already is passed on.
-    private static T Run<T>(CodeBinder binder, string kind, string name, Func<T> step)
+    private static T Run<T>(CodeBinder codeBinder, string kind, string name, Func<T> step)
     {
         try
         {
             return step();
         }
-        catch (Exception exception) when (!binder.LibraryFailures.Contains(exception))
+        catch (Exception exception) when (!codeBinder.LibraryFailures.Contains(exception))
         {
             throw BuilderErrors.CreateRefusedException(
                 JavaScriptExpressionLanguage.LanguageName,

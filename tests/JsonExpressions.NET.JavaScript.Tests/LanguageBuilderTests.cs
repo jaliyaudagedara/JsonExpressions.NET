@@ -153,23 +153,23 @@ public sealed class LanguageBuilderTests
     [Fact]
     public void Build_TwoBrokenLibraries_ThrowsForTheFirstInNameOrder()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("second", JavaScriptLibrary.FromText("throw new Error();"))
             .WithLibraries("first", JavaScriptLibrary.FromText("throw new Error();"))
             .WithLibraries("third", JavaScriptLibrary.FromText("throw new Error();"));
 
-        TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "first");
+        TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "first");
     }
 
     // The library that is read fails, so it is the one that is named, not the one that reads it.
     [Fact]
     public void Build_LibraryReadsABrokenLibraryWhileLoading_ThrowsForTheBrokenOne()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("first", JavaScriptLibrary.FromText("exports.value = second.value;"))
             .WithLibraries("second", JavaScriptLibrary.FromText("throw new Error();"));
 
-        TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "second");
+        TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "second");
     }
 
     [Fact]
@@ -180,9 +180,10 @@ public sealed class LanguageBuilderTests
         {
             ConfigureEngine = _ => throw expected,
         };
-        TestCode code = new TestCode().WithFunctions("twice", Twice);
+        TestCode testCode = new TestCode()
+            .WithFunctions("twice", Twice);
 
-        FormatException exception = Assert.Throws<FormatException>(() => code.BuildLanguage(options));
+        FormatException exception = Assert.Throws<FormatException>(() => testCode.BuildLanguage(options));
 
         Assert.Same(expected, exception);
     }
@@ -192,17 +193,18 @@ public sealed class LanguageBuilderTests
     public void Build_StrictEngine_RefusesFunctionTextThatOnlySloppyModeAllows()
     {
         const string text = "function (value, value) { return value; }";
-        TestCode code = new TestCode().WithFunctions("last", text);
+        TestCode testCode = new TestCode()
+            .WithFunctions("last", text);
         JavaScriptExpressionLanguageOptions strict = new()
         {
             ConfigureEngine = engineOptions => engineOptions.Strict(),
         };
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "last", strict);
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "last", strict);
         Assert.Equal(
             "Duplicate parameter name not allowed in this context (1:18)",
             Assert.IsType<SyntaxErrorException>(cause).Message);
-        Assert.Equal("2", TestEvaluator.EvaluateString("${{ last(1, 2) }}", code.BuildLanguage())?.ToJsonString());
+        Assert.Equal("2", TestEvaluator.EvaluateString("${{ last(1, 2) }}", testCode.BuildLanguage())?.ToJsonString());
     }
 
     [Theory]
@@ -225,11 +227,12 @@ public sealed class LanguageBuilderTests
     public void Build_ExpressionTimeoutLongerThanTheShortestCodeCheckTimeout_AllowsThatLong()
     {
         JavaScriptExpressionLanguageOptions options = WithoutOtherLimits(TimeSpan.FromSeconds(30));
-        TestCode code = new TestCode().WithLibraries(
-            "shop",
-            JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
+        TestCode testCode = new TestCode()
+            .WithLibraries(
+                "shop",
+                JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
 
-        JavaScriptExpressionLanguage language = code.BuildLanguage(
+        JavaScriptExpressionLanguage language = testCode.BuildLanguage(
             new JavaScriptExpressionLanguage(options, TimeSpan.FromMilliseconds(50)));
 
         Assert.Equal("1", Evaluate(language, "shop.value"));
@@ -260,10 +263,10 @@ public sealed class LanguageBuilderTests
     [InlineData(SharedFacts.LibraryKind, EndlessLoop)]
     public void Build_CodeRunsTooManyStatements_ThrowsNamingIt(string kind, string text)
     {
-        TestCode code = TestCode.Create(kind, "work", text);
+        TestCode testCode = TestCode.Create(kind, "work", text);
 
         Assert.IsType<StatementsCountOverflowException>(
-            TestEvaluator.BuildExpectingRefused(code, kind, "work"));
+            TestEvaluator.BuildExpectingRefused(testCode, kind, "work"));
     }
 
     // Loading one of these takes over 100 statements, so three together are well past the limit.
@@ -275,14 +278,14 @@ public sealed class LanguageBuilderTests
         {
             MaxStatements = 250,
         };
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("first", JavaScriptLibrary.FromText(text))
             .WithLibraries("second", JavaScriptLibrary.FromText(text))
             .WithLibraries("third", JavaScriptLibrary.FromText(text));
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ first.value + second.value }}",
-            code.BuildLanguage(options));
+            testCode.BuildLanguage(options));
 
         Assert.Equal("2", result?.ToJsonString());
     }
@@ -295,20 +298,20 @@ public sealed class LanguageBuilderTests
             MaxStatements = TestEvaluator.ManyStatements,
             MaxMemoryBytes = 4L * 1024 * 1024,
         };
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText("var a = []; for (;;) a.push('x'.repeat(1000));"));
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop", options);
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "shop", options);
         Assert.IsType<MemoryLimitExceededException>(cause);
     }
 
     [Fact]
     public void Build_LibraryRecursesTooDeeply_ThrowsNamingTheLibrary()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText("(function f() { return f() + 1; })();"));
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop");
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "shop");
         Assert.IsType<RecursionDepthOverflowException>(cause);
     }
 
@@ -331,7 +334,9 @@ public sealed class LanguageBuilderTests
             ConfigureEngine = configureEngine,
         };
 
-        return new TestCode().WithFunctions(functionName, functionText).BuildLanguage(options);
+        return new TestCode()
+            .WithFunctions(functionName, functionText)
+            .BuildLanguage(options);
     }
 
     private static JavaScriptExpressionLanguage CreateWithCountedLibrary(Action loaded)
@@ -348,7 +353,9 @@ public sealed class LanguageBuilderTests
 
     private static JavaScriptExpressionLanguage WithAnswer(JavaScriptExpressionLanguage language)
     {
-        return new JavaScriptExpressionLanguageBuilder(language).AddFunctions("answer", "() => 42").Build();
+        return new JavaScriptExpressionLanguageBuilder(language)
+            .AddFunctions("answer", "() => 42")
+            .Build();
     }
 
     private static JavaScriptExpressionLanguage WithShop(JavaScriptExpressionLanguage language, string text)
@@ -380,12 +387,12 @@ public sealed class LanguageBuilderTests
     }
 
     private static InvalidOperationException BuildExpectingTimeLimit(
-        TestCode code,
+        TestCode testCode,
         JavaScriptExpressionLanguageOptions options,
         TimeSpan shortestCodeCheckTimeout)
     {
         JavaScriptExpressionLanguage language = new(options, shortestCodeCheckTimeout);
 
-        return TestEvaluator.BuildExpectingTimeLimit(() => code.BuildLanguage(language), shortestCodeCheckTimeout);
+        return TestEvaluator.BuildExpectingTimeLimit(() => testCode.BuildLanguage(language), shortestCodeCheckTimeout);
     }
 }

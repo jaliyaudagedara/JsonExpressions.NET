@@ -116,7 +116,7 @@ public sealed class SafetyTests
     {
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [typeof System, typeof importNamespace, typeof data.GetType, typeof data.Parent] }}",
-            context: TestEvaluator.WithJson("data", "{}"));
+            expressionContext: TestEvaluator.WithJson("data", "{}"));
 
         Assert.Equal("""["undefined","undefined","undefined","undefined"]""", result?.ToJsonString());
     }
@@ -375,7 +375,7 @@ public sealed class SafetyTests
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ typeof data }}",
-            context: WithNestedVariable(65));
+            expressionContext: WithNestedVariable(65));
 
         ArgumentException bindingFailure = Assert.IsType<ArgumentException>(exception.InnerException);
         Assert.Contains("'data'", bindingFailure.Message, StringComparison.Ordinal);
@@ -385,7 +385,9 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_VariableNestedAtJintParseDepth_Succeeds()
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ typeof data }}", context: WithNestedVariable(64));
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ typeof data }}",
+            expressionContext: WithNestedVariable(64));
 
         Assert.Equal("object", result?.GetValue<string>());
     }
@@ -425,14 +427,14 @@ public sealed class SafetyTests
         {
             MaxStatements = 250,
         };
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("first", text)
             .WithFunctions("second", text)
             .WithFunctions("third", text);
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ first() + second() + third() }}",
-            code.BuildLanguage(options));
+            testCode.BuildLanguage(options));
 
         Assert.Equal("3", result?.ToJsonString());
     }
@@ -447,14 +449,14 @@ public sealed class SafetyTests
         {
             MaxMemoryBytes = 4L * 1024 * 1024,
         };
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("first", text)
             .WithFunctions("second", text)
             .WithFunctions("third", text);
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ first() + second() + third() }}",
-            code.BuildLanguage(options));
+            testCode.BuildLanguage(options));
 
         Assert.Equal("3", result?.ToJsonString());
     }
@@ -483,9 +485,10 @@ public sealed class SafetyTests
     [Fact]
     public void Evaluate_CallerCancelsDuringFunction_ThrowsOperationCanceled()
     {
-        TestCode code = new TestCode().WithFunctions("work", "() => { while(true){} }");
+        TestCode testCode = new TestCode()
+            .WithFunctions("work", "() => { while(true){} }");
 
-        AssertCallerCancellationEndsLoop("work()", code.BuildLanguage(WithLongExpressionTimeout()));
+        AssertCallerCancellationEndsLoop("work()", testCode.BuildLanguage(WithLongExpressionTimeout()));
     }
 
     [Fact]
@@ -522,11 +525,12 @@ public sealed class SafetyTests
         JavaScriptExpressionLanguageOptions options)
         where TInnerException : Exception
     {
-        TestCode code = new TestCode().WithFunctions("work", text);
+        TestCode testCode = new TestCode()
+            .WithFunctions("work", text);
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ work() }}",
-            code.BuildLanguage(options));
+            testCode.BuildLanguage(options));
 
         Assert.IsType<TInnerException>(exception.InnerException, exactMatch: false);
     }
@@ -592,7 +596,8 @@ public sealed class SafetyTests
             data = new JsonArray(data);
         }
 
-        return new ExpressionContext().WithNode("data", data);
+        return new ExpressionContext()
+            .WithNode("data", data);
     }
 
     private static JavaScriptExpressionLanguageOptions WithMaxRecursionDepth(int depth)

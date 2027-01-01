@@ -79,8 +79,8 @@ public abstract partial class LanguageFacts<TLibrary>
     {
         IExpressionLanguage language = Build(NoCode);
         JsonExpressionEvaluator evaluator = new(language);
-        ExpressionContext context = SnippetContext.Create();
-        string alone = ToJson(language.Evaluate(code, context, TestToken));
+        ExpressionContext expressionContext = SnippetContext.Create();
+        string alone = ToJson(language.Evaluate(code, expressionContext, TestToken));
         List<string> expected = [];
         List<string> actual = [];
 
@@ -99,15 +99,18 @@ public abstract partial class LanguageFacts<TLibrary>
 
             string typedJson = "{ \"x\": \"" + value + "\" }";
 
-            Add($"typed, {lines}", typed, () => evaluator.EvaluateJson(typedJson, context, TestToken)?["x"]);
-            Add($"string, {lines}", alone, () => evaluator.EvaluateString(value, context, TestToken));
-            Add($"node, {lines}", alone, () => evaluator.EvaluateNode(document, context, TestToken)?["x"]);
+            Add($"typed, {lines}", typed, () => evaluator.EvaluateJson(typedJson, expressionContext, TestToken)?["x"]);
+            Add($"string, {lines}", alone, () => evaluator.EvaluateString(value, expressionContext, TestToken));
+            Add($"node, {lines}", alone, () => evaluator.EvaluateNode(document, expressionContext, TestToken)?["x"]);
 
-            foreach (JsonSerializerOptions? options in new[] { null, _relaxed, _indented })
+            foreach (JsonSerializerOptions? jsonSerializerOptions in new[] { null, _relaxed, _indented })
             {
-                string saved = document.ToJsonString(options);
+                string saved = document.ToJsonString(jsonSerializerOptions);
 
-                Add($"saved, {lines}: {saved}", alone, () => evaluator.EvaluateJson(saved, context, TestToken)?["x"]);
+                Add(
+                    $"saved, {lines}: {saved}",
+                    alone,
+                    () => evaluator.EvaluateJson(saved, expressionContext, TestToken)?["x"]);
             }
         }
 
@@ -115,7 +118,7 @@ public abstract partial class LanguageFacts<TLibrary>
         {
             string value = "${{ " + code + " }}";
             string typed = followsJsonOnOneLine
-                ? EvaluateOrGetError(() => evaluator.EvaluateString(ReadAsJson(value), context, TestToken))
+                ? EvaluateOrGetError(() => evaluator.EvaluateString(ReadAsJson(value), expressionContext, TestToken))
                 : alone;
 
             AddEveryWay("one line", value, typed);

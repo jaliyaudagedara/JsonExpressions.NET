@@ -35,15 +35,15 @@ public sealed class FunctionTests
     [InlineData("System.GC.KeepAlive(1)")]
     public void Evaluate_ExpressionThatGivesNoValue_GivesTheErrorOfCSharp(string expression)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("noReturn", "(decimal value) =>\n{\n    decimal twice = value * 2;\n}")
             .WithFunctions("act", (int value) => GC.KeepAlive(value))
             .WithFunctions("viaOther", "(int value) => { noReturn(value); act(value); return value; }");
 
-        Assert.Equal("2", TestEvaluator.Evaluate("viaOther(2)", code));
+        Assert.Equal("2", TestEvaluator.Evaluate("viaOther(2)", testCode));
         Assert.Equal(
             "CS0029 at 1:1: Cannot implicitly convert type 'void' to 'object'",
-            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message);
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message);
     }
 
     // What the message about an anonymous type advises.
@@ -53,7 +53,7 @@ public sealed class FunctionTests
     [InlineData("(JsonExpressionValue order) => new holder { Value = order.id }", "f(order).Value", "\"A-1001\"")]
     public void Evaluate_FunctionReturnsPropertiesAsAdvised_Works(string text, string expression, string expected)
     {
-        ExpressionContext context = TestEvaluator.WithJson(
+        ExpressionContext expressionContext = TestEvaluator.WithJson(
             "order",
             """
             {
@@ -61,11 +61,11 @@ public sealed class FunctionTests
                 "items": []
             }
             """);
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("holder", typeof(ResultSerializerTests.Holder))
             .WithFunctions("f", text);
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     [Theory]
@@ -74,10 +74,11 @@ public sealed class FunctionTests
     [InlineData("lineTotal(rate: 0, item: order.items[1])", "4.50")]
     public void Evaluate_FunctionOfDataAndNumber_GivesItsResult(string expression, string expected)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = new TestCode().WithFunctions("lineTotal", LineTotal);
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = new TestCode()
+            .WithFunctions("lineTotal", LineTotal);
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     [Theory]
@@ -104,10 +105,11 @@ public sealed class FunctionTests
     [InlineData("// Doubles\n(int x) => x * 2 // a number", "f(21)", "42")]
     public void Evaluate_FunctionText_IsCallableByItsName(string text, string expression, string expected)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = new TestCode().WithFunctions("f", text);
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = new TestCode()
+            .WithFunctions("f", text);
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     [Theory]
@@ -116,10 +118,12 @@ public sealed class FunctionTests
     [InlineData("System")]
     public void Evaluate_FunctionPassedToAMethod_IsUsed(string name)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = WithFunctions(name, "(JsonExpressionValue item) => item.name");
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = WithFunctions(name, "(JsonExpressionValue item) => item.name");
 
-        Assert.Equal("""["pen","notebook"]""", TestEvaluator.Evaluate($"order.items.Select({name})", code, context));
+        Assert.Equal(
+            """["pen","notebook"]""",
+            TestEvaluator.Evaluate($"order.items.Select({name})", testCode, expressionContext));
     }
 
     [Theory]
@@ -140,12 +144,12 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_FunctionsCallOthersInDepth_InferEveryReturnType()
     {
-        TestCode code = WithFunctions("a", "(int x) => new[] { x }.Select(c).ToList()")
+        TestCode testCode = WithFunctions("a", "(int x) => new[] { x }.Select(c).ToList()")
             .WithFunctions("b", "(int x) => x + 0.5m")
             .WithFunctions("c", "(int x) => (b(x), d(x).ToString())")
             .WithFunctions("d", "string (int x) => x > 0 ? d(x - 1) : $\"{b(x)}\"");
 
-        Assert.Equal("\"2.5 0.5\"", TestEvaluator.Evaluate("$\"{a(2)[0].Item1} {a(2)[0].Item2}\"", code));
+        Assert.Equal("\"2.5 0.5\"", TestEvaluator.Evaluate("$\"{a(2)[0].Item1} {a(2)[0].Item2}\"", testCode));
     }
 
     // A name that is not the function does not make it one that calls itself.
@@ -168,9 +172,10 @@ public sealed class FunctionTests
     [InlineData("(int x) => { int y = new[] { x }.Select(g => g).First(); return y + g(x); }")]
     public void Evaluate_NameIsAParameterAndAFunction_TheCallIsFound(string text)
     {
-        TestCode code = WithFunctions("f", text).WithFunctions("g", "(int x) => x * 10");
+        TestCode testCode = WithFunctions("f", text)
+            .WithFunctions("g", "(int x) => x * 10");
 
-        Assert.Equal("22", TestEvaluator.Evaluate("f(2)", code));
+        Assert.Equal("22", TestEvaluator.Evaluate("f(2)", testCode));
     }
 
     // When functions call each other, the return type of one of them is enough.
@@ -179,9 +184,10 @@ public sealed class FunctionTests
     [InlineData("int (int n) => n == 0 ? 0 : g(n - 1) + 1", "4")]
     public void Evaluate_RecursionWithReturnType_Works(string text, string expected)
     {
-        TestCode code = WithFunctions("f", text).WithFunctions("g", "(int n) => n == 0 ? 0 : f(n - 1) + 1");
+        TestCode testCode = WithFunctions("f", text)
+            .WithFunctions("g", "(int n) => n == 0 ? 0 : f(n - 1) + 1");
 
-        Assert.Equal(expected, TestEvaluator.Evaluate("f(4)", code));
+        Assert.Equal(expected, TestEvaluator.Evaluate("f(4)", testCode));
     }
 
     [Theory]
@@ -191,11 +197,11 @@ public sealed class FunctionTests
         string text,
         string expectedNames)
     {
-        TestCode code = WithFunctions("a", "(int n) => f(n)")
+        TestCode testCode = WithFunctions("a", "(int n) => f(n)")
             .WithFunctions("f", text)
             .WithFunctions("g", "(int n) => n == 0 ? 0 : f(n - 1) + 1");
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f");
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "f");
 
         Assert.Equal(
             "Error at 1:1: C# cannot find the return type of functions that call themselves or each other: "
@@ -250,11 +256,12 @@ public sealed class FunctionTests
     {
         const string text =
             "async (int x) => { Span<int> s = stackalloc int[1]; await System.Threading.Tasks.Task.Yield(); return s[0]; }";
-        TestCode code = WithFunctions("f", text).WithFunctions("good", "() => 1");
+        TestCode testCode = WithFunctions("f", text)
+            .WithFunctions("good", "() => 1");
 
         Assert.StartsWith(
             "CS4007: ",
-            TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f").Message,
+            TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "f").Message,
             StringComparison.Ordinal);
     }
 
@@ -277,9 +284,10 @@ public sealed class FunctionTests
     [InlineData("(int x) => new[] { x }.Select(static y => twice(y)).First()")]
     public void Build_FunctionNotValidCSharp_ShowsNoGeneratedName(string text)
     {
-        TestCode code = WithFunctions("f", text).WithFunctions("twice", "(int x) => x * 2");
+        TestCode testCode = WithFunctions("f", text)
+            .WithFunctions("twice", "(int x) => x * 2");
 
-        string message = TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "f").Message;
+        string message = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "f").Message;
 
         Assert.Matches("^CS[0-9]+ at 1:[0-9]+: ", message);
         Assert.DoesNotContain("ξ", message, StringComparison.Ordinal);
@@ -295,10 +303,10 @@ public sealed class FunctionTests
     [InlineData("new[] { 1 }.Select(lineTotal)")]
     public void Evaluate_FunctionUsedWrongly_ShowsNoGeneratedName(string expression)
     {
-        TestCode code = WithFunctions("lineTotal", LineTotal);
+        TestCode testCode = WithFunctions("lineTotal", LineTotal);
 
         string message = TestEvaluator
-            .EvaluateExpectingFailure<InvalidOperationException>(expression, code)
+            .EvaluateExpectingFailure<InvalidOperationException>(expression, testCode)
             .Message;
 
         Assert.Matches("^CS[0-9]+ at 1:[0-9]+: ", message);
@@ -313,20 +321,21 @@ public sealed class FunctionTests
     [InlineData("a", "b", "int (int x) => nope")]
     public void Build_CalledFunctionFails_NamesThatOne(string caller, string called, string text)
     {
-        TestCode code = WithFunctions(caller, $"(int x) => {called}(x)").WithFunctions(called, text);
+        TestCode testCode = WithFunctions(caller, $"(int x) => {called}(x)")
+            .WithFunctions(called, text);
 
-        TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, called);
+        TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, called);
     }
 
     [Theory]
     [MemberData(nameof(ReservedNames.All), MemberType = typeof(ReservedNames))]
     public void Build_ReservedFunctionName_ThrowsNamingTheFunction(string name)
     {
-        TestCode code = WithFunctions(name, "() => 1");
+        TestCode testCode = WithFunctions(name, "() => 1");
 
         Assert.Equal(
             $"The name '{name}' is reserved in C#.",
-            TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, name).Message);
+            TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, name).Message);
     }
 
     [Theory]
@@ -364,10 +373,10 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_LambdaParameterNamedLikeAFunction_IsTheParameter()
     {
-        TestCode code = WithFunctions("item", "(int x) => x * 10");
+        TestCode testCode = WithFunctions("item", "(int x) => x * 10");
 
-        Assert.Equal("[2]", TestEvaluator.Evaluate("new[] { 1 }.Select(item => item + 1)", code));
-        Assert.Equal("[11]", TestEvaluator.Evaluate("new[] { 1 }.Select(x => item(x) + 1)", code));
+        Assert.Equal("[2]", TestEvaluator.Evaluate("new[] { 1 }.Select(item => item + 1)", testCode));
+        Assert.Equal("[11]", TestEvaluator.Evaluate("new[] { 1 }.Select(x => item(x) + 1)", testCode));
     }
 
     // A function is a member of the generated class, and each of these comes before it or apart from it.
@@ -385,7 +394,7 @@ public sealed class FunctionTests
     [InlineData("System.Math.Abs(-1) + Math()", "8")]
     public void Evaluate_NameOfAFunctionUsedForSomethingElseToo_EachUseIsRight(string expression, string expected)
     {
-        ExpressionContext context = TestEvaluator.WithJson(
+        ExpressionContext expressionContext = TestEvaluator.WithJson(
             "order",
             """
             {
@@ -393,7 +402,7 @@ public sealed class FunctionTests
             }
             """);
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, _withNamesUsedTwice, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, _withNamesUsedTwice, expressionContext));
     }
 
     // A name that is also a method of LINQ or of JsonExpressionValue reads the property, as in an expression.
@@ -410,11 +419,11 @@ public sealed class FunctionTests
         string expression,
         string expected)
     {
-        TestCode code = WithFunctions("viaFunction", $"object (JsonExpressionValue order) => {expression}");
-        ExpressionContext context = TestShop.CreateContext();
+        TestCode testCode = WithFunctions("viaFunction", $"object (JsonExpressionValue order) => {expression}");
+        ExpressionContext expressionContext = TestShop.CreateContext();
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
-        Assert.Equal(expected, TestEvaluator.Evaluate("viaFunction(order)", code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
+        Assert.Equal(expected, TestEvaluator.Evaluate("viaFunction(order)", testCode, expressionContext));
     }
 
     [Fact]
@@ -435,9 +444,9 @@ public sealed class FunctionTests
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
         try
         {
-            TestCode code = WithFunctions("text", "(double x) => $\"{x}\"");
+            TestCode testCode = WithFunctions("text", "(double x) => $\"{x}\"");
 
-            Assert.Equal("\"1.5\"", TestEvaluator.Evaluate("text(1.5)", code));
+            Assert.Equal("\"1.5\"", TestEvaluator.Evaluate("text(1.5)", testCode));
         }
         finally
         {
@@ -448,9 +457,9 @@ public sealed class FunctionTests
     [Fact]
     public void Evaluate_TokenCancelledInsideAFunction_ThrowsOperationCanceledException()
     {
-        using CancellationTokenSource source = new();
-        AppContext.SetData("FunctionTests.Source", source);
-        TestCode code = WithFunctions(
+        using CancellationTokenSource cancellationTokenSource = new();
+        AppContext.SetData("FunctionTests.Source", cancellationTokenSource);
+        TestCode testCode = WithFunctions(
             "cancel",
             """
             () =>
@@ -460,12 +469,12 @@ public sealed class FunctionTests
             }
             """);
 
-        IExpressionLanguage language = code.BuildLanguage();
+        IExpressionLanguage language = testCode.BuildLanguage();
 
         OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
-            () => language.Evaluate("cancel()", new ExpressionContext(), source.Token));
+            () => language.Evaluate("cancel()", new ExpressionContext(), cancellationTokenSource.Token));
 
-        Assert.Equal(source.Token, exception.CancellationToken);
+        Assert.Equal(cancellationTokenSource.Token, exception.CancellationToken);
     }
 
     [Fact]
@@ -477,6 +486,7 @@ public sealed class FunctionTests
 
     private static TestCode WithFunctions(string name, string text)
     {
-        return new TestCode().WithFunctions(name, text);
+        return new TestCode()
+            .WithFunctions(name, text);
     }
 }

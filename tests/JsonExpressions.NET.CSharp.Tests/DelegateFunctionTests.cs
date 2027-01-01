@@ -15,23 +15,23 @@ public sealed class DelegateFunctionTests
     [Fact]
     public void Evaluate_Lambda_IsCalled()
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = WithRoundMoney(new TestCode());
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = WithRoundMoney(new TestCode());
 
-        Assert.Equal("10.13", TestEvaluator.Evaluate("roundMoney(10.126m)", code, context));
+        Assert.Equal("10.13", TestEvaluator.Evaluate("roundMoney(10.126m)", testCode, expressionContext));
         Assert.Equal(
             "14.60",
-            TestEvaluator.Evaluate("order.items.Sum(item => roundMoney(item.price))", code, context));
+            TestEvaluator.Evaluate("order.items.Sum(item => roundMoney(item.price))", testCode, expressionContext));
     }
 
     [Fact]
     public void Evaluate_MethodGroup_IsCalled()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("half", Half)
             .WithFunctions("abs", (Func<decimal, decimal>)Math.Abs);
 
-        Assert.Equal("1.25", TestEvaluator.Evaluate("half(abs(-2.5m))", code));
+        Assert.Equal("1.25", TestEvaluator.Evaluate("half(abs(-2.5m))", testCode));
 
         static decimal Half(decimal value)
         {
@@ -43,24 +43,26 @@ public sealed class DelegateFunctionTests
     public void Evaluate_Closure_ReadsWhatItCaptured()
     {
         decimal rate = 0.15m;
-        TestCode code = new TestCode().WithFunctions(
-            "addTax",
-            (decimal value) => value * (1 + rate));
+        TestCode testCode = new TestCode()
+            .WithFunctions(
+                "addTax",
+                (decimal value) => value * (1 + rate));
 
-        Assert.Equal("115.00", TestEvaluator.Evaluate("addTax(100)", code));
+        Assert.Equal("115.00", TestEvaluator.Evaluate("addTax(100)", testCode));
 
         rate = 0.5m;
 
-        Assert.Equal("150.0", TestEvaluator.Evaluate("addTax(100)", code));
+        Assert.Equal("150.0", TestEvaluator.Evaluate("addTax(100)", testCode));
     }
 
     [Fact]
     public void Evaluate_FuncVariable_IsCalled()
     {
         Func<string, int, string> repeat = (text, count) => string.Concat(Enumerable.Repeat(text, count));
-        TestCode code = new TestCode().WithFunctions("repeat", repeat);
+        TestCode testCode = new TestCode()
+            .WithFunctions("repeat", repeat);
 
-        Assert.Equal("\"ababab\"", TestEvaluator.Evaluate("repeat(\"ab\", 3)", code));
+        Assert.Equal("\"ababab\"", TestEvaluator.Evaluate("repeat(\"ab\", 3)", testCode));
     }
 
     [Theory]
@@ -70,12 +72,13 @@ public sealed class DelegateFunctionTests
     [InlineData("order.items.Select(item => rate(item.price, 0))", "[10,4]")]
     public void Evaluate_PublicDelegateWithDefaultValueAndParams_HasThem(string expression, string expected)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = new TestCode().WithFunctions(
-            "rate",
-            new Rate((amount, digits, extra) => Math.Round(amount, digits) + extra.Length));
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = new TestCode()
+            .WithFunctions(
+                "rate",
+                new Rate((amount, digits, extra) => Math.Round(amount, digits) + extra.Length));
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     [Theory]
@@ -83,9 +86,10 @@ public sealed class DelegateFunctionTests
     [InlineData("parse(\"x\", out int number) ? number : -1", "-1")]
     public void Evaluate_PublicDelegateWithOut_GivesTheValue(string expression, string expected)
     {
-        TestCode code = new TestCode().WithFunctions("parse", new TryParse(int.TryParse));
+        TestCode testCode = new TestCode()
+            .WithFunctions("parse", new TryParse(int.TryParse));
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode));
     }
 
     [Theory]
@@ -98,11 +102,11 @@ public sealed class DelegateFunctionTests
     [InlineData("new[] { 1.005m }.Select(roundMoney)", "[1.01]")]
     public void Evaluate_DelegateCalledLaterOrOnAnotherThread_IsTheOneOfTheLanguage(string expression, string expected)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = WithRoundMoney(new TestCode())
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = WithRoundMoney(new TestCode())
             .WithFunctions("twice", "(decimal value) => roundMoney(value) * 2");
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     [Fact]
@@ -127,7 +131,7 @@ public sealed class DelegateFunctionTests
     [Fact]
     public void Evaluate_NestedGenericArrayNullableAndTupleTypes_AreWrittenRight()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("make", () =>
                 new Box<int>.Inner<string>
                 {
@@ -143,16 +147,18 @@ public sealed class DelegateFunctionTests
             .WithFunctions("grid", ((int Number, string Text) pair) => new[,] { { pair.Number, pair.Text.Length } })
             .WithFunctions("swap", ((int Number, string Text) pair) => (pair.Text, pair.Number));
 
-        Assert.Equal("\"1a\"", TestEvaluator.Evaluate("read(make())", code));
-        Assert.Equal("null", TestEvaluator.Evaluate("boxes(null)", code));
+        Assert.Equal("\"1a\"", TestEvaluator.Evaluate("read(make())", testCode));
+        Assert.Equal("null", TestEvaluator.Evaluate("boxes(null)", testCode));
         Assert.Equal(
             "3",
-            TestEvaluator.Evaluate("sum(new Dictionary<string, List<int[]>> { [\"a\"] = [new[] { 1, 2 }] })", code));
-        Assert.Equal("4", TestEvaluator.Evaluate("half(null) ?? half(8)", code));
-        Assert.Equal("8", TestEvaluator.Evaluate("grid((7, \"x\"))[0, 0] + grid((7, \"x\"))[0, 1]", code));
+            TestEvaluator.Evaluate(
+                "sum(new Dictionary<string, List<int[]>> { [\"a\"] = [new[] { 1, 2 }] })",
+                testCode));
+        Assert.Equal("4", TestEvaluator.Evaluate("half(null) ?? half(8)", testCode));
+        Assert.Equal("8", TestEvaluator.Evaluate("grid((7, \"x\"))[0, 0] + grid((7, \"x\"))[0, 1]", testCode));
 
         // The names of a tuple's parts are not part of the delegate's type.
-        Assert.Equal("1", TestEvaluator.Evaluate("swap((1, \"a\")).Item2", code));
+        Assert.Equal("1", TestEvaluator.Evaluate("swap((1, \"a\")).Item2", testCode));
     }
 
     [Theory]
@@ -189,12 +195,14 @@ public sealed class DelegateFunctionTests
     public void Evaluate_TwoLanguagesWithOneFunctionName_EachCallsItsOwnDelegate()
     {
         const string value = "${{ label(\"x\") + label(\"x\") }}";
-        TestCode inner = new TestCode().WithFunctions("label", (string text) => text.ToUpperInvariant());
+        TestCode inner = new TestCode()
+            .WithFunctions("label", (string text) => text.ToUpperInvariant());
         JsonExpressionEvaluator innerEvaluator = new(inner.BuildLanguage());
-        TestCode outer = new TestCode().WithFunctions(
-            "label",
-            (string text) =>
-                innerEvaluator.EvaluateString(value, new ExpressionContext(), TestToken)!.GetValue<string>() + "!");
+        TestCode outer = new TestCode()
+            .WithFunctions(
+                "label",
+                (string text) =>
+                    innerEvaluator.EvaluateString(value, new ExpressionContext(), TestToken)!.GetValue<string>() + "!");
         JsonExpressionEvaluator outerEvaluator = new(outer.BuildLanguage());
 
         Assert.Equal(
@@ -206,10 +214,11 @@ public sealed class DelegateFunctionTests
     public void Evaluate_DelegateThrows_PassesTheExceptionOnUnchanged()
     {
         FormatException thrown = new("Out of range.");
-        TestCode code = new TestCode().WithFunctions("fail", int () => throw thrown);
-        IExpressionLanguage language = code.BuildLanguage();
+        TestCode testCode = new TestCode()
+            .WithFunctions("fail", int () => throw thrown);
+        IExpressionLanguage language = testCode.BuildLanguage();
 
-        Assert.Same(thrown, TestEvaluator.EvaluateExpectingFailure<FormatException>("fail()", code));
+        Assert.Same(thrown, TestEvaluator.EvaluateExpectingFailure<FormatException>("fail()", testCode));
         Assert.Same(
             thrown,
             Assert.Throws<FormatException>(() => language.Evaluate("fail()", new ExpressionContext(), TestToken)));
@@ -223,11 +232,12 @@ public sealed class DelegateFunctionTests
         CultureInfo.CurrentCulture = german;
         try
         {
-            TestCode code = new TestCode().WithFunctions(
-                "text",
-                (decimal value) => $"{CultureInfo.CurrentCulture.Name}|{value}");
+            TestCode testCode = new TestCode()
+                .WithFunctions(
+                    "text",
+                    (decimal value) => $"{CultureInfo.CurrentCulture.Name}|{value}");
 
-            Assert.Equal("\"|1.5\"", TestEvaluator.Evaluate("text(1.5m)", code));
+            Assert.Equal("\"|1.5\"", TestEvaluator.Evaluate("text(1.5m)", testCode));
             Assert.Same(german, CultureInfo.CurrentCulture);
         }
         finally
@@ -241,21 +251,21 @@ public sealed class DelegateFunctionTests
     public void Evaluate_DelegateWithoutResultOrWithATask_BehavesAsTextDoes()
     {
         int calls = 0;
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("log", () => { calls++; })
             .WithFunctions("load", () => Task.FromResult(3));
         TestCode text = new TestCode()
             .WithFunctions("log", "() => { }")
             .WithFunctions("load", "() => System.Threading.Tasks.Task.FromResult(3)");
 
-        Assert.Equal("1", TestEvaluator.Evaluate("((Func<int>)(() => { log(); return 1; }))()", code));
+        Assert.Equal("1", TestEvaluator.Evaluate("((Func<int>)(() => { log(); return 1; }))()", testCode));
         Assert.Equal(1, calls);
-        Assert.Equal("3", TestEvaluator.Evaluate("load().Result", code));
+        Assert.Equal("3", TestEvaluator.Evaluate("load().Result", testCode));
         Assert.All(
             ["log()", "load()"],
             expression => Assert.Equal(
                 TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, text).Message,
-                TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message));
+                TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message));
     }
 
     [Theory]
@@ -272,38 +282,38 @@ public sealed class DelegateFunctionTests
     [InlineData("twice(\"a\")", "CS1503 at 1:7: Argument 1: cannot convert from 'string' to 'decimal'")]
     public void Evaluate_DelegateUsedWrongly_ShowsNoGeneratedName(string expression, string expected)
     {
-        TestCode code = WithAddresses(WithRoundMoney(new TestCode()))
+        TestCode testCode = WithAddresses(WithRoundMoney(new TestCode()))
             .WithFunctions("twice", "(decimal value) => roundMoney(value) * 2");
 
         Assert.Equal(
             expected,
-            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message);
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message);
     }
 
     [Fact]
     public void Build_TextFunctionUsesADelegateWrongly_NamesTheTextFunction()
     {
-        TestCode code = WithRoundMoney(new TestCode())
+        TestCode testCode = WithRoundMoney(new TestCode())
             .WithFunctions("twice", "(string value) => roundMoney(value) * 2");
 
         Assert.Equal(
             "CS1503 at 1:30: Argument 1: cannot convert from 'string' to 'decimal'",
-            TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "twice").Message);
+            TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "twice").Message);
     }
 
     // The assembly of the type has only an extern alias, so an expression cannot name the type.
     [Fact]
     public void Evaluate_TypeOfADelegateFromAnAssemblyWithoutALibrary_CanBeUsedButNotNamed()
     {
-        TestCode code = WithAddresses(new TestCode());
+        TestCode testCode = WithAddresses(new TestCode());
 
-        Assert.Equal("\"127.0.0.1\"", TestEvaluator.Evaluate("text(local())", code));
-        Assert.Equal("\"InterNetwork\"", TestEvaluator.Evaluate("local().AddressFamily.ToString()", code));
+        Assert.Equal("\"127.0.0.1\"", TestEvaluator.Evaluate("text(local())", testCode));
+        Assert.Equal("\"InterNetwork\"", TestEvaluator.Evaluate("local().AddressFamily.ToString()", testCode));
         Assert.Contains(
             "'IPAddress'",
             TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(
                 "System.Net.IPAddress.Loopback",
-                code).Message,
+                testCode).Message,
             StringComparison.Ordinal);
     }
 
@@ -312,15 +322,20 @@ public sealed class DelegateFunctionTests
     public void Evaluate_TypeOfADelegate_CanBeNamedOnlyWhenItsAssemblyIsAReference()
     {
         const string expression = "price(new JsonExpressions.NET.CSharp.Tests.LineItem(\"pen\", 2.5m, 2))";
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("price", (LineItem item) => item.Price * item.Quantity)
             .WithLibraries("money", typeof(Money));
 
         Assert.StartsWith(
             "CS0234 at 1:38: ",
-            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message,
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message,
             StringComparison.Ordinal);
-        Assert.Equal("5.0", TestEvaluator.Evaluate(expression, code.WithReferences(typeof(LineItem).Assembly)));
+        Assert.Equal(
+            "5.0",
+            TestEvaluator.Evaluate(
+                expression,
+                testCode
+                    .WithReferences(typeof(LineItem).Assembly)));
     }
 
     [Theory]
@@ -328,12 +343,12 @@ public sealed class DelegateFunctionTests
     [InlineData("new[] { 1m }.Select(static value => twice(value))", "CS8821 at 1:37: ")]
     public void Evaluate_StaticLambdaCallsAFunction_DoesNotCompile(string expression, string expected)
     {
-        TestCode code = WithRoundMoney(new TestCode())
+        TestCode testCode = WithRoundMoney(new TestCode())
             .WithFunctions("twice", "(decimal value) => value * 2");
 
         Assert.StartsWith(
             expected,
-            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message,
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message,
             StringComparison.Ordinal);
     }
 
@@ -346,19 +361,25 @@ public sealed class DelegateFunctionTests
     [InlineData("get_f", "get_f()")]
     public void Evaluate_DelegateNamedLikeSomethingInCSharp_IsCalled(string name, string expression)
     {
-        Assert.Equal("1", TestEvaluator.Evaluate(expression, new TestCode().WithFunctions(name, () => 1)));
+        Assert.Equal(
+            "1",
+            TestEvaluator.Evaluate(
+                expression,
+                new TestCode()
+                    .WithFunctions(name, () => 1)));
     }
 
-    private static TestCode WithRoundMoney(TestCode code)
+    private static TestCode WithRoundMoney(TestCode testCode)
     {
-        return code.WithFunctions(
-            "roundMoney",
-            (decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero));
+        return testCode
+            .WithFunctions(
+                "roundMoney",
+                (decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero));
     }
 
-    private static TestCode WithAddresses(TestCode code)
+    private static TestCode WithAddresses(TestCode testCode)
     {
-        return code
+        return testCode
             .WithFunctions("local", () => IPAddress.Loopback)
             .WithFunctions("text", (IPAddress address) => address.ToString());
     }
@@ -375,7 +396,8 @@ public sealed class DelegateFunctionTests
             }
             """;
 
-        return new ExpressionContext().WithJson("order", orderJson);
+        return new ExpressionContext()
+            .WithJson("order", orderJson);
     }
 
     private static TestCode CreateConversionCode()
@@ -392,7 +414,9 @@ public sealed class DelegateFunctionTests
     {
         byte[] captured = new byte[1000];
         Func<int> function = () => captured.Length;
-        CSharpExpressionLanguage language = new TestCode().WithFunctions("size", function).BuildLanguage();
+        CSharpExpressionLanguage language = new TestCode()
+            .WithFunctions("size", function)
+            .BuildLanguage();
         IExpressionLanguage evaluated = language;
 
         Assert.Equal(

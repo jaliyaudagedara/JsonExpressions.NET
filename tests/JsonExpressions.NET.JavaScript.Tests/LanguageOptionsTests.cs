@@ -94,7 +94,8 @@ public sealed class LanguageOptionsTests
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ prices.sort((a, b) => a - b) }}",
-            context: new ExpressionContext().WithNode("prices", JsonSerializer.SerializeToNode(prices)));
+            expressionContext: new ExpressionContext()
+                .WithNode("prices", JsonSerializer.SerializeToNode(prices)));
 
         Assert.Equal(prices.Order(), result!.AsArray().Select(price => price!.GetValue<int>()));
     }
@@ -195,8 +196,9 @@ public sealed class LanguageOptionsTests
     [Fact]
     public void Evaluate_FunctionNamedLikeADelegateFromConfigureEngine_ReplacesIt()
     {
-        TestCode code = new TestCode().WithFunctions("formatSku", "sku => 'function'");
-        JavaScriptExpressionLanguage language = code.BuildLanguage(WithEngineDelegate("formatSku", FormatSku));
+        TestCode testCode = new TestCode()
+            .WithFunctions("formatSku", "sku => 'function'");
+        JavaScriptExpressionLanguage language = testCode.BuildLanguage(WithEngineDelegate("formatSku", FormatSku));
 
         JsonNode? result = TestEvaluator.EvaluateString("${{ formatSku('PEN-01') }}", language);
 
@@ -207,9 +209,11 @@ public sealed class LanguageOptionsTests
     [Fact]
     public void CreateOptions_Defaults_AreUtcAndTheInvariantCulture()
     {
-        EngineConfiguration configuration = new(new JavaScriptExpressionLanguageOptions(), TimeSpan.FromMinutes(1));
+        EngineConfiguration engineConfiguration = new(
+            new JavaScriptExpressionLanguageOptions(),
+            TimeSpan.FromMinutes(1));
 
-        Options engineOptions = configuration.CreateOptions(new OperationDeadlineConstraint());
+        Options engineOptions = engineConfiguration.CreateOptions(new OperationDeadlineConstraint());
 
         Assert.Same(TimeZoneInfo.Utc, engineOptions.TimeZone);
         Assert.Same(CultureInfo.InvariantCulture, engineOptions.Culture);

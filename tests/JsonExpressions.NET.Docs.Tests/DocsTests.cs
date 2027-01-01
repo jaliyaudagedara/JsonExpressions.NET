@@ -76,12 +76,12 @@ public sealed partial class DocsTests
         string expected = result.StartsWith(Error, StringComparison.Ordinal)
             ? result
             : AsOnThePages(JsonNode.Parse(result));
-        PageState state = await RunAsync(read, language, line);
+        PageState pageState = await RunAsync(read, language, line);
 
         // The variables are those of the example data, and the others that the page passes, such as a tax rate.
         ExpressionContext shop = (await PageCode.RunAsync(read, language)).Context;
-        ExpressionContext context = shop.Variables.Aggregate(
-            state.Context,
+        ExpressionContext expressionContext = shop.Variables.Aggregate(
+            pageState.Context,
             (current, variable) => current.WithNode(variable.Key, variable.Value));
         string actual;
 
@@ -89,8 +89,8 @@ public sealed partial class DocsTests
         {
             // An example that starts with a quote or a brace is JSON text. Any other one is a string value.
             JsonNode? evaluated = example.StartsWith('"') || example.StartsWith('{')
-                ? state.Evaluator.EvaluateJson(example, context, TestContext.Current.CancellationToken)
-                : state.Evaluator.EvaluateString(example, context, TestContext.Current.CancellationToken);
+                ? pageState.Evaluator.EvaluateJson(example, expressionContext, TestContext.Current.CancellationToken)
+                : pageState.Evaluator.EvaluateString(example, expressionContext, TestContext.Current.CancellationToken);
             actual = AsOnThePages(evaluated);
         }
         catch (JsonExpressionException exception)
@@ -165,17 +165,17 @@ public sealed partial class DocsTests
         ServiceCollection services = new();
         services.AddJavaScriptExpressions();
         services.AddCSharpExpressions();
-        using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider(validateScopes: true);
         ExpressionContext expressionContext = new ExpressionContext()
             .WithJson("order", """{ "items": [{ "name": "pen" }, { "name": "notebook" }] }""");
 
-        JsonNode? javaScript = provider
+        JsonNode? javaScript = serviceProvider
             .GetRequiredService<JsonExpressionEvaluator<JavaScriptExpressionLanguage>>()
             .EvaluateString(
                 "${{ order.items.map(item => item.name) }}",
                 expressionContext,
                 TestContext.Current.CancellationToken);
-        JsonNode? csharp = provider
+        JsonNode? csharp = serviceProvider
             .GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>()
             .EvaluateString(
                 "${{ order.items.Select(item => item.name) }}",
@@ -184,7 +184,7 @@ public sealed partial class DocsTests
 
         Assert.Equal(Names, javaScript?.ToJsonString());
         Assert.Equal(Names, csharp?.ToJsonString());
-        Assert.Throws<InvalidOperationException>(provider.GetRequiredService<JsonExpressionEvaluator>);
+        Assert.Throws<InvalidOperationException>(serviceProvider.GetRequiredService<JsonExpressionEvaluator>);
     }
 
     private static string AsOnThePages(JsonNode? node)

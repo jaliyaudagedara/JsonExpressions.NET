@@ -34,9 +34,16 @@ public abstract partial class LanguageFacts<TLibrary>
     [Fact]
     public void Evaluate_FunctionParameterNamedLikeAVariable_IsTheParameterInsideTheFunction()
     {
-        ExpressionContext context = new ExpressionContext().WithNode("value", 3);
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("value", 3);
 
-        Assert.Equal("23", Evaluate("twice(10) + value", context, NoCode.WithFunctions("twice", Texts.Twice)));
+        Assert.Equal(
+            "23",
+            Evaluate(
+                "twice(10) + value",
+                expressionContext,
+                NoCode
+                    .WithFunctions("twice", Texts.Twice)));
     }
 
     [Fact]
@@ -93,7 +100,7 @@ public abstract partial class LanguageFacts<TLibrary>
     public void EvaluateString_FunctionNotCalled_Throws(string value)
     {
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => EvaluateString(value, code: ShopFunctions));
+            () => EvaluateString(value, languageCode: ShopFunctions));
 
         InvalidOperationException failure = Assert.IsType<InvalidOperationException>(exception.InnerException);
         Assert.Contains(
@@ -107,7 +114,11 @@ public abstract partial class LanguageFacts<TLibrary>
     [InlineData(" \n")]
     public void Build_FunctionWithoutText_ThrowsNamingTheFunction(string text)
     {
-        Exception cause = BuildExpectingRefused(SharedFacts.FunctionKind, "answer", NoCode.WithFunctions("answer", text));
+        Exception cause = BuildExpectingRefused(
+            SharedFacts.FunctionKind,
+            "answer",
+            NoCode
+                .WithFunctions("answer", text));
 
         Assert.Equal("The function has no text.", Assert.IsType<ArgumentException>(cause).Message);
     }

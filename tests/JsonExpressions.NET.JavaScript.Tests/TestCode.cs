@@ -31,8 +31,10 @@ internal sealed class TestCode
     public static TestCode Create(string kind, string name, string text)
     {
         return kind == SharedFacts.FunctionKind
-            ? new TestCode().WithFunctions(name, text)
-            : new TestCode().WithLibraries(name, JavaScriptLibrary.FromText(text));
+            ? new TestCode()
+                .WithFunctions(name, text)
+            : new TestCode()
+                .WithLibraries(name, JavaScriptLibrary.FromText(text));
     }
 
     public TestCode WithFunctions(string name, string text)

@@ -7,8 +7,8 @@ internal sealed class RegisteredLanguage<TLanguage> : IRegisteredLanguage
 {
     public string TypeName => typeof(TLanguage).Name;
 
-    public JsonExpressionEvaluator GetEvaluator(IServiceProvider services)
+    public JsonExpressionEvaluator GetEvaluator(IServiceProvider serviceProvider)
     {
-        return services.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
+        return serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
     }
 }

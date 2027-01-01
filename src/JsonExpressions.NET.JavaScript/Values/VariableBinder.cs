@@ -31,7 +31,7 @@ internal sealed class VariableBinder
 
     private readonly NumberSources _numberSources;
 
-    private readonly OperationDeadlineConstraint _deadline;
+    private readonly OperationDeadlineConstraint _deadlineConstraint;
 
     private readonly JsonDocumentOptions _documentOptions;
 
@@ -41,11 +41,11 @@ internal sealed class VariableBinder
         Engine engine,
         int maxDepth,
         NumberSources numberSources,
-        OperationDeadlineConstraint deadline)
+        OperationDeadlineConstraint deadlineConstraint)
     {
         _engine = engine;
         _numberSources = numberSources;
-        _deadline = deadline;
+        _deadlineConstraint = deadlineConstraint;
         _documentOptions = new()
         {
             MaxDepth = maxDepth,
@@ -96,7 +96,7 @@ internal sealed class VariableBinder
 
     private JsValue Convert(JsonElement element)
     {
-        _deadline.Check();
+        _deadlineConstraint.Check();
 
         return element.ValueKind switch
         {

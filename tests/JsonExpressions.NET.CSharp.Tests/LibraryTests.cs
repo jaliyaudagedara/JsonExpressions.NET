@@ -32,10 +32,11 @@ public sealed class LibraryTests
     [InlineData("new List<money> { new(1), new(2) }", """[{"Amount":1},{"Amount":2}]""")]
     public void Evaluate_Library_IsUsableByItsName(string expression, string expected)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = new TestCode().WithLibraries("money", _money);
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = new TestCode()
+            .WithLibraries("money", _money);
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     // A member of the class can give another type of its assembly, and C# finds that type itself.
@@ -49,13 +50,13 @@ public sealed class LibraryTests
         string expression,
         string expected)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("money", _money)
             .WithFunctions("createItem", "() => money.CreateItem(\"pen\", 2m, 3)")
             .WithFunctions("priceOfItem", "() => { var item = createItem(); return item.Price; }")
             .WithFunctions("makeItem", () => new LineItem("ink", 1m, 1));
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode));
     }
 
     // The library gives its class alone, by the name of the library.
@@ -67,14 +68,15 @@ public sealed class LibraryTests
         string expression,
         string expected)
     {
-        TestCode code = new TestCode().WithLibraries("money", _money);
-        TestCode withReference = code
+        TestCode testCode = new TestCode()
+            .WithLibraries("money", _money);
+        TestCode withReference = testCode
             .WithUsings("JsonExpressions.NET.CSharp.Tests")
             .WithReferences(typeof(Money).Assembly);
 
         Assert.Equal(
             expected,
-            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, code).Message);
+            TestEvaluator.EvaluateExpectingFailure<InvalidOperationException>(expression, testCode).Message);
         Assert.NotNull(TestEvaluator.Evaluate(expression, withReference));
     }
 
@@ -90,7 +92,12 @@ public sealed class LibraryTests
     [InlineData(typeof(Environment.SpecialFolder), "(int)shop.Desktop", "0")]
     public void Evaluate_LibraryOfAnyKindOfType_IsUsableByItsName(Type type, string expression, string expected)
     {
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, new TestCode().WithLibraries("shop", type)));
+        Assert.Equal(
+            expected,
+            TestEvaluator.Evaluate(
+                expression,
+                new TestCode()
+                    .WithLibraries("shop", type)));
     }
 
     // The second one inherits from a class of an assembly that expressions cannot use on their own.
@@ -99,12 +106,13 @@ public sealed class LibraryTests
     [InlineData(typeof(TraceAssertOverrideListener), "default(shop)?.IndentLevel ?? 5", "5")]
     public void Evaluate_LibraryBuiltForNetStandard_Works(Type type, string expression, string expected)
     {
-        TestCode code = new TestCode().WithLibraries("shop", type);
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", type);
 
         Assert.Contains(
             "netstandard",
             type.Assembly.GetReferencedAssemblies().Select(reference => reference.Name));
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode));
     }
 
     [Theory]
@@ -119,11 +127,11 @@ public sealed class LibraryTests
     [InlineData("_")]
     public void Evaluate_LibraryNamedLikeSomethingInCSharp_TheLibraryWins(string name)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries(name.TrimStart('@'), _answer)
             .WithFunctions("f", $"() => {name}.Get()");
 
-        Assert.Equal("84", TestEvaluator.Evaluate($"{name}.Get() + f()", code));
+        Assert.Equal("84", TestEvaluator.Evaluate($"{name}.Get() + f()", testCode));
     }
 
     // The builder takes any type, so that a dictionary of them is checked in one place.
@@ -139,7 +147,8 @@ public sealed class LibraryTests
             $"The type '{type}' cannot be a library. Use a public class that is not generic. If it is nested, every "
             + "class around it must be public too.",
             TestEvaluator.BuildExpectingRefused(
-                new TestCode().WithLibraries("shop", type),
+                new TestCode()
+                    .WithLibraries("shop", type),
                 SharedFacts.LibraryKind,
                 "shop").Message);
     }
@@ -151,9 +160,11 @@ public sealed class LibraryTests
     [InlineData("(money x) => x.Amount", "f(new money(5))")]
     public void Evaluate_FunctionWithAClassOfALibrary_TheExpressionCanUseIt(string function, string expression)
     {
-        TestCode code = new TestCode().WithLibraries("money", _money).WithFunctions("f", function);
+        TestCode testCode = new TestCode()
+            .WithLibraries("money", _money)
+            .WithFunctions("f", function);
 
-        Assert.Equal("5", TestEvaluator.Evaluate(expression, code));
+        Assert.Equal("5", TestEvaluator.Evaluate(expression, testCode));
     }
 
     [Theory]
@@ -163,7 +174,11 @@ public sealed class LibraryTests
         Assert.Equal(
             $"The name '{name}' is reserved in C#.",
             TestEvaluator
-                .BuildExpectingRefused(new TestCode().WithLibraries(name, _answer), SharedFacts.LibraryKind, name)
+                .BuildExpectingRefused(
+                    new TestCode()
+                        .WithLibraries(name, _answer),
+                    SharedFacts.LibraryKind,
+                    name)
                 .Message);
     }
 
@@ -176,10 +191,11 @@ public sealed class LibraryTests
     [InlineData("new shop()")]
     public void Evaluate_LibraryUsedWrongly_ShowsNoGeneratedName(string expression)
     {
-        TestCode code = new TestCode().WithLibraries("shop", _answer);
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", _answer);
 
         string message = TestEvaluator
-            .EvaluateExpectingFailure<InvalidOperationException>(expression, code)
+            .EvaluateExpectingFailure<InvalidOperationException>(expression, testCode)
             .Message;
 
         Assert.Matches("^CS[0-9]+ at 1:[0-9]+: ", message);
@@ -190,22 +206,24 @@ public sealed class LibraryTests
     [Fact]
     public void Evaluate_StaticFieldOfLibrary_IsSharedByExpressionsAndFunctions()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("counter", typeof(Counter))
             .WithFunctions("next", "() => counter.Next()");
-        ExpressionContext context = new();
-        IExpressionLanguage language = code.BuildLanguage();
+        ExpressionContext expressionContext = new();
+        IExpressionLanguage language = testCode.BuildLanguage();
 
-        Assert.Equal(1, language.Evaluate("counter.Next()", context, TestToken)?.GetValue<int>());
-        Assert.Equal(2, language.Evaluate("next()", context, TestToken)?.GetValue<int>());
+        Assert.Equal(1, language.Evaluate("counter.Next()", expressionContext, TestToken)?.GetValue<int>());
+        Assert.Equal(2, language.Evaluate("next()", expressionContext, TestToken)?.GetValue<int>());
         Assert.Equal(3, Counter.Next());
     }
 
     [Fact]
     public void Evaluate_LanguagesWithAnotherLibraryUnderOneName_EachGivesItsOwnResult()
     {
-        TestCode answer = new TestCode().WithLibraries("shop", _answer);
-        TestCode zero = new TestCode().WithLibraries("shop", typeof(Zero));
+        TestCode answer = new TestCode()
+            .WithLibraries("shop", _answer);
+        TestCode zero = new TestCode()
+            .WithLibraries("shop", typeof(Zero));
 
         Assert.Equal("42", TestEvaluator.Evaluate("shop.Get()", answer));
         Assert.Equal("0", TestEvaluator.Evaluate("shop.Get()", zero));

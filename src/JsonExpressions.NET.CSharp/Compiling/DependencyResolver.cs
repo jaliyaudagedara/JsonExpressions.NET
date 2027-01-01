@@ -29,11 +29,16 @@ internal sealed class DependencyResolver : MetadataReferenceResolver
     /// Creates the references of a compilation. Text can name the types of the default assemblies and of the
     /// references of the scope. Only generated code can name those of the other assemblies.
     /// </summary>
-    public static IEnumerable<MetadataReference> CreateReferences(CompilationScope scope, IEnumerable<Assembly> others)
+    public static IEnumerable<MetadataReference> CreateReferences(
+        CompilationScope compilationScope,
+        IEnumerable<Assembly> others)
     {
         return _defaultReferences
-            .Concat(scope.References.Select(CreateVisibleReference))
-            .Concat(others.Except(CompilationScope.DefaultAssemblies).Except(scope.References).Select(GetReference));
+            .Concat(compilationScope.References.Select(CreateVisibleReference))
+            .Concat(others
+                .Except(CompilationScope.DefaultAssemblies)
+                .Except(compilationScope.References)
+                .Select(GetReference));
     }
 
     public override PortableExecutableReference? ResolveMissingAssembly(

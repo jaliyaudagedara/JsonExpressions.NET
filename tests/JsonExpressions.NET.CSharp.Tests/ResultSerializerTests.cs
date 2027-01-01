@@ -206,13 +206,13 @@ public sealed class ResultSerializerTests
             new byte[50_000_000],
             new Dictionary<string, int> { [text] = 1 },
         ];
-        ResultSerializer serializer = new(1000);
+        ResultSerializer resultSerializer = new(1000);
 
         foreach (object value in values)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
             Assert.Throws<InvalidOperationException>(
-                () => serializer.Serialize(value, TestContext.Current.CancellationToken));
+                () => resultSerializer.Serialize(value, TestContext.Current.CancellationToken));
 
             Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1_000_000);
         }
@@ -434,17 +434,17 @@ public sealed class ResultSerializerTests
     [InlineData("new Dictionary<object, int> { [pages.CreateLabel(new { x = 1 })] = 1 }", "{\"label\":1}")]
     public void Serialize_GenericAppClassOfAnAnonymousType_FollowsItsAttributes(string expression, string expected)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("holder", typeof(Holder))
             .WithLibraries("pages", typeof(Pages));
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode));
     }
 
     [Fact]
     public void Serialize_TokenCancelledDuringSequence_Throws()
     {
-        using CancellationTokenSource source = new();
+        using CancellationTokenSource cancellationTokenSource = new();
         int items = 0;
         IEnumerable<int> sequence = Enumerable.Range(1, 1000).Select(number =>
         {
@@ -452,13 +452,14 @@ public sealed class ResultSerializerTests
 
             if (number == 10)
             {
-                source.Cancel();
+                cancellationTokenSource.Cancel();
             }
 
             return number;
         });
 
-        Assert.Throws<OperationCanceledException>(() => new ResultSerializer(1000).Serialize(sequence, source.Token));
+        Assert.Throws<OperationCanceledException>(
+            () => new ResultSerializer(1000).Serialize(sequence, cancellationTokenSource.Token));
         Assert.Equal(10, items);
     }
 
@@ -472,8 +473,8 @@ public sealed class ResultSerializerTests
 
     private static string Serialize(object? value, int? maxLength = null)
     {
-        ResultSerializer serializer = new(maxLength ?? new CSharpExpressionLanguageOptions().MaxResultLength);
-        JsonNode? result = serializer.Serialize(value, TestContext.Current.CancellationToken);
+        ResultSerializer resultSerializer = new(maxLength ?? new CSharpExpressionLanguageOptions().MaxResultLength);
+        JsonNode? result = resultSerializer.Serialize(value, TestContext.Current.CancellationToken);
 
         return result?.ToJsonString(JsonOptions.Write) ?? "null";
     }

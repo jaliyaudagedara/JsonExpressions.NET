@@ -12,13 +12,13 @@ namespace JsonExpressions.NET.JavaScript;
 /// </remarks>
 public sealed class JavaScriptExpressionLanguageBuilder : IExpressionLanguageBuilder
 {
-    private readonly JavaScriptExpressionLanguage _language;
+    private readonly JavaScriptExpressionLanguage _baseLanguage;
 
     private readonly List<KeyValuePair<string, string>> _functions = [];
 
     private readonly List<KeyValuePair<string, JavaScriptLibrary>> _libraries = [];
 
-    private JavaScriptExpressionLanguage? _built;
+    private JavaScriptExpressionLanguage? _builtLanguage;
 
     /// <summary>
     /// Creates a builder with the default options.
@@ -50,7 +50,7 @@ public sealed class JavaScriptExpressionLanguageBuilder : IExpressionLanguageBui
     {
         ArgumentNullException.ThrowIfNull(language);
 
-        _language = language;
+        _baseLanguage = language;
     }
 
     /// <summary>
@@ -128,7 +128,7 @@ public sealed class JavaScriptExpressionLanguageBuilder : IExpressionLanguageBui
     /// </exception>
     public JavaScriptExpressionLanguage Build()
     {
-        return _built ??= _language.With(
+        return _builtLanguage ??= _baseLanguage.With(
             [.. _functions.OrderBy(function => function.Key, StringComparer.Ordinal)],
             [.. _libraries.OrderBy(library => library.Key, StringComparer.Ordinal)]);
     }
@@ -153,7 +153,7 @@ public sealed class JavaScriptExpressionLanguageBuilder : IExpressionLanguageBui
 
     private void ThrowIfBuilt()
     {
-        if (_built is not null)
+        if (_builtLanguage is not null)
         {
             throw new InvalidOperationException(
                 LanguageMessages.BuilderHasBuilt(nameof(JavaScriptExpressionLanguageBuilder)));

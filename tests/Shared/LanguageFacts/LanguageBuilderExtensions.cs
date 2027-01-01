@@ -8,10 +8,10 @@ internal static class LanguageBuilderExtensions
     /// <summary>
     /// Adds the function <c>answer</c>, which gives the number 42.
     /// </summary>
-    public static TBuilder AddAnswer<TBuilder>(this TBuilder builder, LanguageTexts texts)
+    public static TBuilder AddAnswer<TBuilder>(this TBuilder builder, LanguageTexts languageTexts)
         where TBuilder : IExpressionLanguageBuilder
     {
-        builder.AddFunctions("answer", texts.Answer);
+        builder.AddFunctions("answer", languageTexts.Answer);
 
         return builder;
     }

@@ -87,7 +87,8 @@ public sealed class ErrorTests
     public void Evaluate_AwaitInsideTheAuthorsOwnLambda_KeepsWhatCSharpSays()
     {
         const string task = "System.Threading.Tasks.Task.FromResult(1)";
-        TestCode function = new TestCode().WithFunctions("f", $"(int x) => await {task}");
+        TestCode function = new TestCode()
+            .WithFunctions("f", $"(int x) => await {task}");
 
         Assert.StartsWith(
             "CS4034 at 1:25: The 'await' operator can only be used within an async lambda expression.",
@@ -184,7 +185,8 @@ public sealed class ErrorTests
     public void Evaluate_ResultIsAlwaysTheSame_Fails(string code, string expected)
     {
         const string getText = "object () => \"John Doe\"";
-        TestCode functions = new TestCode().WithFunctions("getText", getText);
+        TestCode functions = new TestCode()
+            .WithFunctions("getText", getText);
 
         Assert.Equal(
             GetExpected(string.Empty),
@@ -192,7 +194,8 @@ public sealed class ErrorTests
         Assert.Equal(
             GetExpected("() => "),
             TestEvaluator.BuildExpectingRefused(
-                functions.WithFunctions("f", $"() => {code}"),
+                functions
+                    .WithFunctions("f", $"() => {code}"),
                 SharedFacts.FunctionKind,
                 "f").Message);
 
@@ -212,10 +215,11 @@ public sealed class ErrorTests
     [InlineData("order.missing?.To<int>() == null", "true")]
     public void Evaluate_ComparisonThatCanDiffer_Works(string expression, string expected)
     {
-        ExpressionContext context = TestShop.CreateContext();
-        TestCode code = new TestCode().WithFunctions("getText", "object () => \"John Doe\"");
+        ExpressionContext expressionContext = TestShop.CreateContext();
+        TestCode testCode = new TestCode()
+            .WithFunctions("getText", "object () => \"John Doe\"");
 
-        Assert.Equal(expected, TestEvaluator.Evaluate(expression, code, context));
+        Assert.Equal(expected, TestEvaluator.Evaluate(expression, testCode, expressionContext));
     }
 
     [Fact]
@@ -305,8 +309,10 @@ public sealed class ErrorTests
     [Fact]
     public void Build_FunctionTextWithTheSameMistakes_HasTheSameErrors()
     {
-        TestCode pattern = new TestCode().WithFunctions("IsTwo", "(JsonExpressionValue value) => value is 2");
-        TestCode collection = new TestCode().WithFunctions("Numbers", "object () => [1, 2, 3]");
+        TestCode pattern = new TestCode()
+            .WithFunctions("IsTwo", "(JsonExpressionValue value) => value is 2");
+        TestCode collection = new TestCode()
+            .WithFunctions("Numbers", "object () => [1, 2, 3]");
 
         Assert.Equal(
             $"CS9135 at 1:41: {ConstantOfJsonExpressionValueExpected}",
@@ -323,17 +329,20 @@ public sealed class ErrorTests
     public void Evaluate_TokenCancelledWhileItRuns_ThrowsOperationCanceledException(string expression)
     {
         JsonExpressionEvaluator evaluator = new(new CSharpExpressionLanguage());
-        using CancellationTokenSource source = new();
-        AppContext.SetData("ErrorTests.Source", source);
+        using CancellationTokenSource cancellationTokenSource = new();
+        AppContext.SetData("ErrorTests.Source", cancellationTokenSource);
         string cancelling = expression.Replace(
             "cancel()",
             "((System.Threading.CancellationTokenSource)AppContext.GetData(\"ErrorTests.Source\")).Cancel()",
             StringComparison.Ordinal);
 
         OperationCanceledException exception = Assert.Throws<OperationCanceledException>(
-            () => evaluator.EvaluateString("${{ " + cancelling + " }}", new ExpressionContext(), source.Token));
+            () => evaluator.EvaluateString(
+                "${{ " + cancelling + " }}",
+                new ExpressionContext(),
+                cancellationTokenSource.Token));
 
-        Assert.Equal(source.Token, exception.CancellationToken);
+        Assert.Equal(cancellationTokenSource.Token, exception.CancellationToken);
     }
 
     [Fact]
@@ -355,8 +364,9 @@ public sealed class ErrorTests
     public void Evaluate_TokenAlreadyCancelled_DoesNotRunACompiledExpression()
     {
         int runCount = 0;
-        TestCode code = new TestCode().WithFunctions("count", () => ++runCount);
-        IExpressionLanguage language = code.BuildLanguage();
+        TestCode testCode = new TestCode()
+            .WithFunctions("count", () => ++runCount);
+        IExpressionLanguage language = testCode.BuildLanguage();
 
         language.Evaluate("count()", new ExpressionContext(), TestContext.Current.CancellationToken);
         Assert.Throws<OperationCanceledException>(

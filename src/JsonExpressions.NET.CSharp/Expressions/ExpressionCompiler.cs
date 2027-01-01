@@ -16,46 +16,52 @@ internal static class ExpressionCompiler
 
     /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
     public static CompiledExpression Compile(
-        ParsedExpression expression,
+        ParsedExpression parsedExpression,
         IReadOnlyList<string> variableNames,
-        CompiledCode code,
+        CompiledCode compiledCode,
         CancellationToken cancellationToken)
     {
-        if (expression.Error is not null)
+        if (parsedExpression.Error is not null)
         {
-            return CompiledExpression.CreateFailed(expression.Error);
+            return CompiledExpression.CreateFailed(parsedExpression.Error);
         }
 
-        return CompileThread.Run(() => CompileOnThisThread(expression, variableNames, code, cancellationToken));
+        return CompileThread.Run(() => CompileOnThisThread(
+            parsedExpression,
+            variableNames,
+            compiledCode,
+            cancellationToken));
     }
 
     private static CompiledExpression CompileOnThisThread(
-        ParsedExpression expression,
+        ParsedExpression parsedExpression,
         IReadOnlyList<string> variableNames,
-        CompiledCode code,
+        CompiledCode compiledCode,
         CancellationToken cancellationToken)
     {
-        SyntaxTree file = CompilationFactory.Parse(CreateSource(expression, variableNames, code), cancellationToken);
+        SyntaxTree file = CompilationFactory.Parse(
+            CreateSource(parsedExpression, variableNames, compiledCode),
+            cancellationToken);
         CSharpCompilation compilation = CompilationFactory.Create(
             SourceNames.ExpressionAssemblyName,
             [
                 CompilationFactory.Parse(
-                    GeneratedSource.CreateProperties(expression.PropertyNames),
+                    GeneratedSource.CreateProperties(parsedExpression.PropertyNames),
                     cancellationToken),
                 file,
             ],
-            code.Scope,
-            code.Libraries.Assemblies,
-            code.Functions.References);
-        CompileError? error = ObjectMembers.FindUse(
+            compiledCode.Scope,
+            compiledCode.Libraries.Assemblies,
+            compiledCode.Functions.References);
+        CompileError? compileError = ObjectMembers.FindUse(
             compilation.GetSemanticModel(file),
-            expression.Identifiers,
+            parsedExpression.Identifiers,
             file.GetRoot(cancellationToken),
             cancellationToken);
 
-        if (error is not null)
+        if (compileError is not null)
         {
-            return CompiledExpression.CreateFailed(error);
+            return CompiledExpression.CreateFailed(compileError);
         }
 
         (byte[]? image, ImmutableArray<Diagnostic> diagnostics) = CompilationFactory.Emit(
@@ -68,7 +74,7 @@ internal static class ExpressionCompiler
         }
 
         Func<JsonExpressionValue?[], Delegate[], object?> run = AssemblyLoader
-            .Load(image, code.Functions.Assemblies)
+            .Load(image, compiledCode.Functions.Assemblies)
             .GetType($"{SourceNames.CodeNamespace}.{SourceNames.ExpressionClass}", throwOnError: true)!
             .GetMethod(RunMethod)!
             .CreateDelegate<Func<JsonExpressionValue?[], Delegate[], object?>>();
@@ -79,9 +85,9 @@ internal static class ExpressionCompiler
     // The text has lines of its own, so that positions in errors are those of the text, and it can end with a comment.
     // An error in the hidden code after it gets no position.
     private static string CreateSource(
-        ParsedExpression expression,
+        ParsedExpression parsedExpression,
         IReadOnlyList<string> variableNames,
-        CompiledCode code)
+        CompiledCode compiledCode)
     {
         const string variables = $"{SourceNames.GeneratedPrefix}variables";
         IEnumerable<string> fields = variableNames.Select(
@@ -89,17 +95,17 @@ internal static class ExpressionCompiler
         IEnumerable<string> values = variableNames.Select((name, index) => $"@{name} = {variables}[{index}],");
 
         // The functions are members of the class itself, so a function comes before a type with the same name.
-        string baseClass = code.Functions.ClassName is { } functionClass
+        string baseClass = compiledCode.Functions.ClassName is { } functionClass
             ? $" : {functionClass}({SourceNames.Delegates})"
             : string.Empty;
 
         // One expression is what the method returns. Statements return it themselves.
-        string beforeText = expression.HasStatements ? string.Empty : "return";
-        string afterText = expression.HasStatements ? string.Empty : ";";
+        string beforeText = parsedExpression.HasStatements ? string.Empty : "return";
+        string afterText = parsedExpression.HasStatements ? string.Empty : ";";
 
         return GeneratedSource.CreateFile(
-            code.Scope,
-            code.Libraries.Directives,
+            compiledCode.Scope,
+            compiledCode.Libraries.Directives,
             $$"""
             internal sealed class {{SourceNames.ExpressionClass}}(
                 global::System.Delegate[] {{SourceNames.Delegates}}){{baseClass}}
@@ -118,7 +124,7 @@ internal static class ExpressionCompiler
                 {
                     {{beforeText}}
             #line 1
-            {{expression.Text}}
+            {{parsedExpression.Text}}
             #line hidden
                     {{afterText}}
                 }

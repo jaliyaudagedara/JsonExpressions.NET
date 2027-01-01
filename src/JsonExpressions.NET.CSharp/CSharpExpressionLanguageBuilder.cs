@@ -15,7 +15,7 @@ namespace JsonExpressions.NET.CSharp;
 /// </remarks>
 public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
 {
-    private readonly CSharpExpressionLanguage _language;
+    private readonly CSharpExpressionLanguage _baseLanguage;
 
     private readonly List<CSharpFunction> _functions = [];
 
@@ -25,7 +25,7 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
 
     private readonly List<string> _usings = [];
 
-    private CSharpExpressionLanguage? _built;
+    private CSharpExpressionLanguage? _builtLanguage;
 
     /// <summary>
     /// Creates a builder with the default options.
@@ -67,7 +67,7 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     {
         ArgumentNullException.ThrowIfNull(language);
 
-        _language = language;
+        _baseLanguage = language;
     }
 
     /// <summary>
@@ -214,7 +214,7 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
     /// <inheritdoc cref="IExpressionLanguageBuilder.Build"/>
     public CSharpExpressionLanguage Build()
     {
-        return _built ??= _language.With(
+        return _builtLanguage ??= _baseLanguage.With(
             _usings,
             _references,
             [.. _functions.OrderBy(function => function.Name, StringComparer.Ordinal)],
@@ -241,7 +241,7 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
 
     private void ThrowIfBuilt()
     {
-        if (_built is not null)
+        if (_builtLanguage is not null)
         {
             throw new InvalidOperationException(
                 LanguageMessages.BuilderHasBuilt(nameof(CSharpExpressionLanguageBuilder)));

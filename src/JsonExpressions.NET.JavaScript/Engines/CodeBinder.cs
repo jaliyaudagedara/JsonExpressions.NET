@@ -23,15 +23,15 @@ internal sealed class CodeBinder
     public HashSet<Exception> LibraryFailures { get; } = [];
 
     // Every function is created before any name is set, so creating one never depends on the order of the names.
-    public void Bind(PreparedCode code)
+    public void Bind(PreparedCode preparedCode)
     {
-        SetNames(CreateFunctions(code), code.Libraries);
+        SetNames(CreateFunctions(preparedCode), preparedCode.Libraries);
     }
 
-    public List<KeyValuePair<string, JsValue>> CreateFunctions(PreparedCode code)
+    public List<KeyValuePair<string, JsValue>> CreateFunctions(PreparedCode preparedCode)
     {
-        List<KeyValuePair<string, JsValue>> functions = new(code.Functions.Count);
-        foreach ((string name, Prepared<Script> script) in code.Functions)
+        List<KeyValuePair<string, JsValue>> functions = new(preparedCode.Functions.Count);
+        foreach ((string name, Prepared<Script> script) in preparedCode.Functions)
         {
             functions.Add(new(name, CreateFunction(script)));
         }

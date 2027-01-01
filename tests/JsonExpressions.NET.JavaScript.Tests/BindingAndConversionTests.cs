@@ -87,7 +87,7 @@ public sealed class BindingAndConversionTests
     {
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ " + expression + " }}",
-            context: TestShop.CreateContext());
+            expressionContext: TestShop.CreateContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -116,7 +116,7 @@ public sealed class BindingAndConversionTests
                 "name": "John Doe"
             }
             """);
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", order)
             .WithNode("customer", customer);
         string json =
@@ -140,7 +140,7 @@ public sealed class BindingAndConversionTests
             }
             """;
 
-        JsonNode? result = TestEvaluator.EvaluateJson(json, context);
+        JsonNode? result = TestEvaluator.EvaluateJson(json, expressionContext);
 
         Assert.Equal(JsonNode.Parse(expectedJson)!.ToJsonString(), result?.ToJsonString());
     }
@@ -170,11 +170,13 @@ public sealed class BindingAndConversionTests
     [Fact]
     public void Evaluate_VariableNotWritableAsJson_ThrowsNamingTheVariable()
     {
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithJson("order", "{}")
             .WithNode("total", new JsonArray(double.NaN));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ total }}", context: context);
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ total }}",
+            expressionContext: expressionContext);
 
         ArgumentException bindingFailure = Assert.IsType<ArgumentException>(exception.InnerException);
         Assert.Equal("JavaScript cannot use the variable 'total'.", bindingFailure.Message);
@@ -190,7 +192,7 @@ public sealed class BindingAndConversionTests
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ " + expression + " }}",
-            context: TestEvaluator.WithJson("data", DataJson));
+            expressionContext: TestEvaluator.WithJson("data", DataJson));
 
         Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
@@ -207,7 +209,7 @@ public sealed class BindingAndConversionTests
     {
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ " + expression + " }}",
-            context: TestEvaluator.WithJson("data", DataJson));
+            expressionContext: TestEvaluator.WithJson("data", DataJson));
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -222,7 +224,9 @@ public sealed class BindingAndConversionTests
     [InlineData("Promise.resolve(data.values.decimal)")]
     public void Evaluate_NumberReadUnchanged_KeepsSourceText(string expression)
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            expressionContext: NumbersContext());
 
         Assert.Equal("10.10", result?.ToJsonString());
     }
@@ -234,7 +238,9 @@ public sealed class BindingAndConversionTests
     [InlineData("data.list.map(item => item.value)", "[10.10,1E2,-0,1e400,0.1234567890123456789]")]
     public void Evaluate_NumbersReadUnchangedInsideResult_KeepSourceText(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            expressionContext: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -248,7 +254,9 @@ public sealed class BindingAndConversionTests
     [InlineData("Number(data.id)", "12345678901234567000")]
     public void Evaluate_ComputedNumber_HasJavaScriptText(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            expressionContext: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString() ?? "null");
     }
@@ -259,7 +267,9 @@ public sealed class BindingAndConversionTests
     [InlineData("[5 + 5, data.tenth, 10]", "[10,1e1,10]")]
     public void Evaluate_EqualComputedNumber_DoesNotShareSourceText(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            expressionContext: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -272,7 +282,9 @@ public sealed class BindingAndConversionTests
     [InlineData("`orders/${data.id}`", "\"orders/12345678901234567890\"")]
     public void Evaluate_IntegerOutsideSafeRange_IsExactBigInt(string expression, string expectedJson)
     {
-        JsonNode? result = TestEvaluator.EvaluateString("${{ " + expression + " }}", context: NumbersContext());
+        JsonNode? result = TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            expressionContext: NumbersContext());
 
         Assert.Equal(expectedJson, result?.ToJsonString());
     }
@@ -285,7 +297,7 @@ public sealed class BindingAndConversionTests
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ " + expression + " }}",
-            context: NumbersContext());
+            expressionContext: NumbersContext());
 
         Assert.IsType<JavaScriptException>(exception.InnerException);
     }
@@ -299,7 +311,8 @@ public sealed class BindingAndConversionTests
     {
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [typeof data, data] }}",
-            context: new ExpressionContext().WithJson("data", text));
+            expressionContext: new ExpressionContext()
+                .WithJson("data", text));
 
         Assert.Equal($"[\"{expectedType}\",{text}]", result?.ToJsonString());
     }
@@ -319,7 +332,8 @@ public sealed class BindingAndConversionTests
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [typeof data, data] }}",
-            context: new ExpressionContext().WithJson("data", text));
+            expressionContext: new ExpressionContext()
+                .WithJson("data", text));
 
         Assert.Equal($"[\"{expectedType}\",{text}]", result?.ToJsonString());
     }
@@ -375,7 +389,7 @@ public sealed class BindingAndConversionTests
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [Object.getPrototypeOf(data) === Object.prototype, Object.keys(data), data.__proto__.polluted] }}",
-            context: TestEvaluator.WithJson("data", json));
+            expressionContext: TestEvaluator.WithJson("data", json));
 
         Assert.Equal("""[true,["__proto__"],true]""", result?.ToJsonString());
     }
@@ -400,7 +414,7 @@ public sealed class BindingAndConversionTests
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ [data, data.constructor, data.length, data['']] }}",
-            context: TestEvaluator.WithJson("data", json));
+            expressionContext: TestEvaluator.WithJson("data", json));
 
         JsonNode? expected = JsonNode.Parse(
             """
@@ -432,7 +446,8 @@ public sealed class BindingAndConversionTests
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ 1 }}",
-            context: new ExpressionContext().WithNode(name, 1));
+            expressionContext: new ExpressionContext()
+                .WithNode(name, 1));
 
         ArgumentException bindingFailure = Assert.IsType<ArgumentException>(exception.InnerException);
         Assert.Equal(
@@ -452,7 +467,8 @@ public sealed class BindingAndConversionTests
         TestEvaluator.EvaluateExpectingFailure(
             "${{ 1 }}",
             options,
-            new ExpressionContext().WithNode("class", 1));
+            new ExpressionContext()
+                .WithNode("class", 1));
 
         Assert.Equal(0, calls);
     }
@@ -477,7 +493,8 @@ public sealed class BindingAndConversionTests
 
         JsonNode? result = TestEvaluator.EvaluateString(
             "${{ " + name + ".x }}",
-            context: new ExpressionContext().WithNode(name, data));
+            expressionContext: new ExpressionContext()
+                .WithNode(name, data));
 
         Assert.Equal("[1]", result?.ToJsonString());
     }
@@ -491,12 +508,13 @@ public sealed class BindingAndConversionTests
             ExpressionTimeout = TimeSpan.FromSeconds(30),
             MaxMemoryBytes = 1024 * 1024,
         };
-        ExpressionContext context = new ExpressionContext().WithNode("order", LargeOrder());
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", LargeOrder());
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ const items = order; items.length }}",
             options,
-            context);
+            expressionContext);
 
         Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
     }
@@ -512,12 +530,13 @@ public sealed class BindingAndConversionTests
             MaxMemoryBytes = TestEvaluator.MuchMemory,
         };
         WriteHook slowWrite = new(() => Thread.Sleep(300));
-        ExpressionContext context = new ExpressionContext().WithNode("order", JsonValue.Create(slowWrite));
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", JsonValue.Create(slowWrite));
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             TestEvaluator.BusyLoopFor300Milliseconds.Replace("${{", "${{ order;", StringComparison.Ordinal),
             options,
-            context);
+            expressionContext);
 
         Assert.IsType<TimeoutException>(exception.InnerException);
     }
@@ -533,9 +552,10 @@ public sealed class BindingAndConversionTests
     {
         int written = 0;
         WriteHook hook = new(() => written++);
-        ExpressionContext context = new ExpressionContext().WithNode("order", JsonValue.Create(hook));
+        ExpressionContext expressionContext = new ExpressionContext()
+            .WithNode("order", JsonValue.Create(hook));
 
-        TestEvaluator.EvaluateString($"${{{{ {expression} }}}}", context: context);
+        TestEvaluator.EvaluateString($"${{{{ {expression} }}}}", expressionContext: expressionContext);
 
         Assert.Equal(expected, written);
     }
@@ -553,11 +573,14 @@ public sealed class BindingAndConversionTests
             writtenEntries++;
             Thread.Sleep(300);
         });
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", JsonValue.Create(slowWrite))
             .WithNode("customer", JsonValue.Create(slowWrite));
 
-        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure("${{ [order, customer] }}", options, context);
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ [order, customer] }}",
+            options,
+            expressionContext);
 
         Assert.IsType<TimeoutException>(exception.InnerException);
         Assert.Equal(1, writtenEntries);
@@ -573,13 +596,13 @@ public sealed class BindingAndConversionTests
             writtenEntries++;
             caller.Cancel();
         });
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("order", JsonValue.Create(cancelOnWrite))
             .WithNode("customer", JsonValue.Create(cancelOnWrite));
         JsonExpressionEvaluator evaluator = new(new JavaScriptExpressionLanguage());
 
         Assert.ThrowsAny<OperationCanceledException>(
-            () => evaluator.EvaluateString("${{ [order, customer] }}", context, caller.Token));
+            () => evaluator.EvaluateString("${{ [order, customer] }}", expressionContext, caller.Token));
 
         Assert.Equal(1, writtenEntries);
     }

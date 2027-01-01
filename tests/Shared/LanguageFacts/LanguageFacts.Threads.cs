@@ -45,7 +45,8 @@ public abstract partial class LanguageFacts<TLibrary>
         }
         """;
 
-    private LanguageCode<TLibrary> ThreadsCode => WithShop().WithFunctions("countOf", Texts.CountOf);
+    private LanguageCode<TLibrary> ThreadsCode => WithShop()
+        .WithFunctions("countOf", Texts.CountOf);
 
     [Fact]
     public void EvaluateNode_OneEvaluatorAndDocumentOnManyThreads_GivesEveryResult()
@@ -56,9 +57,9 @@ public abstract partial class LanguageFacts<TLibrary>
 
         Workers.ForEach(
             ThreadsDocumentJson,
-            (document, context) => Assert.Equal(
+            (document, expressionContext) => Assert.Equal(
                 expected,
-                evaluator.EvaluateNode(document, context, cancellationToken)!.ToJsonString()));
+                evaluator.EvaluateNode(document, expressionContext, cancellationToken)!.ToJsonString()));
     }
 
     [Fact]
@@ -80,10 +81,10 @@ public abstract partial class LanguageFacts<TLibrary>
 
         Workers.ForEach(
             json,
-            (document, context) =>
+            (document, expressionContext) =>
             {
                 JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-                    () => evaluator.EvaluateNode(document, context, cancellationToken));
+                    () => evaluator.EvaluateNode(document, expressionContext, cancellationToken));
 
                 Assert.Equal("$.orders[1].id", exception.Path);
             });
@@ -93,10 +94,10 @@ public abstract partial class LanguageFacts<TLibrary>
     [Fact]
     public void EvaluateNode_OneContextUsedBySeveralEvaluatorsOnManyThreads_GivesEveryResult()
     {
-        ExpressionContext context = TestShop.CreateContext();
+        ExpressionContext expressionContext = TestShop.CreateContext();
         CancellationToken cancellationToken = TestToken;
         string expected = JsonNode.Parse(ThreadsExpectedJson)!.ToJsonString();
-        LanguageCode<TLibrary> code = ThreadsCode;
+        LanguageCode<TLibrary> languageCode = ThreadsCode;
 
         Parallel.For(
             0,
@@ -108,13 +109,15 @@ public abstract partial class LanguageFacts<TLibrary>
             },
             _ =>
             {
-                JsonExpressionEvaluator evaluator = new(Build(code));
+                JsonExpressionEvaluator evaluator = new(Build(languageCode));
 
-                JsonNode? result = evaluator.EvaluateJson(ThreadsDocumentJson, context, cancellationToken);
+                JsonNode? result = evaluator.EvaluateJson(ThreadsDocumentJson, expressionContext, cancellationToken);
 
                 Assert.Equal(expected, result?.ToJsonString());
             });
 
-        Assert.True(JsonNode.DeepEquals(TestShop.CreateContext().Variables["order"], context.Variables["order"]));
+        Assert.True(JsonNode.DeepEquals(
+            TestShop.CreateContext().Variables["order"],
+            expressionContext.Variables["order"]));
     }
 }

@@ -82,12 +82,12 @@ public sealed class JsonExpressionValueTests
     [InlineData("new[] { a, b }.Distinct().Count()")]
     public void Evaluate_ComparisonOfVeryDeepVariables_Throws(string expression)
     {
-        ExpressionContext context = new ExpressionContext()
+        ExpressionContext expressionContext = new ExpressionContext()
             .WithNode("a", CreateNestedArray(100_000))
             .WithNode("b", CreateNestedArray(100_000));
 
         JsonExpressionException exception = Assert.Throws<JsonExpressionException>(
-            () => TestEvaluator.Evaluate(expression, context));
+            () => TestEvaluator.Evaluate(expression, expressionContext));
 
         Assert.IsType<InsufficientExecutionStackException>(exception.InnerException);
     }
@@ -424,12 +424,20 @@ public sealed class JsonExpressionValueTests
         string quotient,
         string remainder)
     {
-        JsonExpressionValue a = Parse(left);
-        JsonExpressionValue b = Parse(right);
+        JsonExpressionValue leftValue = Parse(left);
+        JsonExpressionValue rightValue = Parse(right);
 
         Assert.Equal(
             [sum, difference, product, quotient, remainder, $"-{left}"],
-            new object[] { a + b, a - b, a * b, a / b, a % b, -a }.Select(Serialize));
+            new object[]
+            {
+                leftValue + rightValue,
+                leftValue - rightValue,
+                leftValue * rightValue,
+                leftValue / rightValue,
+                leftValue % rightValue,
+                -leftValue,
+            }.Select(Serialize));
     }
 
     [Fact]
@@ -483,13 +491,13 @@ public sealed class JsonExpressionValueTests
     [InlineData("[1.0, { \"a\": 1, \"b\": null }]", "[1, { \"b\": null, \"a\": 1.0 }]")]
     public void Equality_SameValue_IsEqualWithEqualHashCodes(string left, string right)
     {
-        JsonExpressionValue a = Parse(left);
-        JsonExpressionValue b = Parse(right);
+        JsonExpressionValue leftValue = Parse(left);
+        JsonExpressionValue rightValue = Parse(right);
 
-        Assert.True(a == b);
-        Assert.False(a != b);
-        Assert.True(a.Equals((object)b));
-        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.True(leftValue == rightValue);
+        Assert.False(leftValue != rightValue);
+        Assert.True(leftValue.Equals((object)rightValue));
+        Assert.Equal(leftValue.GetHashCode(), rightValue.GetHashCode());
     }
 
     [Theory]
@@ -558,16 +566,19 @@ public sealed class JsonExpressionValueTests
     [InlineData("false", "true")]
     public void CompareTo_SmallerAndLarger_AreOrdered(string smaller, string larger)
     {
-        JsonExpressionValue a = Parse(smaller);
-        JsonExpressionValue b = Parse(larger);
+        JsonExpressionValue smallerValue = Parse(smaller);
+        JsonExpressionValue largerValue = Parse(larger);
 
-        Assert.True(Compare(a, b) < 0);
-        Assert.True(Compare(b, a) > 0);
-        Assert.Equal(0, Compare(a, a));
-        Assert.Equal([a, b], new[] { b, a }.Order(), ReferenceEqualityComparer.Instance);
-        Assert.True(((IComparable)a).CompareTo(b) < 0);
-        Assert.True(((IComparable)a).CompareTo(null) > 0);
-        Assert.True(((IComparable<JsonExpressionValue>)a).CompareTo(null) > 0);
+        Assert.True(Compare(smallerValue, largerValue) < 0);
+        Assert.True(Compare(largerValue, smallerValue) > 0);
+        Assert.Equal(0, Compare(smallerValue, smallerValue));
+        Assert.Equal(
+            [smallerValue, largerValue],
+            new[] { largerValue, smallerValue }.Order(),
+            ReferenceEqualityComparer.Instance);
+        Assert.True(((IComparable)smallerValue).CompareTo(largerValue) < 0);
+        Assert.True(((IComparable)smallerValue).CompareTo(null) > 0);
+        Assert.True(((IComparable<JsonExpressionValue>)smallerValue).CompareTo(null) > 0);
     }
 
     [Fact]
@@ -587,11 +598,11 @@ public sealed class JsonExpressionValueTests
     [InlineData("\"ab\"", "\"a\u00adb\"")]
     public void CompareTo_TextsThatSortAsTheSame_GivesZeroForTextsThatAreNotEqual(string first, string second)
     {
-        JsonExpressionValue a = Parse(first);
-        JsonExpressionValue b = Parse(second);
+        JsonExpressionValue firstValue = Parse(first);
+        JsonExpressionValue secondValue = Parse(second);
 
-        Assert.Equal(0, Compare(a, b));
-        Assert.False(a == b);
+        Assert.Equal(0, Compare(firstValue, secondValue));
+        Assert.False(firstValue == secondValue);
     }
 
     [Fact]
@@ -661,9 +672,11 @@ public sealed class JsonExpressionValueTests
 
     private static string? Serialize(object? value)
     {
-        ResultSerializer serializer = new(new CSharpExpressionLanguageOptions().MaxResultLength);
+        ResultSerializer resultSerializer = new(new CSharpExpressionLanguageOptions().MaxResultLength);
 
-        return serializer.Serialize(value, TestContext.Current.CancellationToken)?.ToJsonString(JsonOptions.Write);
+        return resultSerializer.Serialize(
+            value,
+            TestContext.Current.CancellationToken)?.ToJsonString(JsonOptions.Write);
     }
 
     internal sealed record OrderLine(string Sku, int Quantity);

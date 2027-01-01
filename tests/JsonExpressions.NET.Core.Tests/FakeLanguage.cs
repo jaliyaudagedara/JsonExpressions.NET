@@ -27,10 +27,13 @@ internal sealed class FakeLanguage : IExpressionLanguage
 
     public ExpressionContext? LastContext { get; private set; }
 
-    public JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken)
+    public JsonNode? Evaluate(
+        string expression,
+        ExpressionContext expressionContext,
+        CancellationToken cancellationToken)
     {
         Calls.Add(expression);
-        LastContext = context;
+        LastContext = expressionContext;
 
         if (Calls.Count == _blockOnCall)
         {

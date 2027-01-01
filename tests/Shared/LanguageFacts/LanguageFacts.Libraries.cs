@@ -21,17 +21,20 @@ public abstract partial class LanguageFacts<TLibrary>
     public void Evaluate_OneLibraryUnderTwoNames_BothWork()
     {
         TLibrary library = ShopLibrary;
-        LanguageCode<TLibrary> code = NoCode.WithLibraries("first", library).WithLibraries("second", library);
+        LanguageCode<TLibrary> languageCode = NoCode
+            .WithLibraries("first", library)
+            .WithLibraries("second", library);
 
-        Assert.Equal("6", Evaluate("first.twice(1) + second.twice(2)", code: code));
+        Assert.Equal("6", Evaluate("first.twice(1) + second.twice(2)", languageCode: languageCode));
     }
 
     [Fact]
     public void Evaluate_OneLibraryGivenToTwoLanguages_WorksInBoth()
     {
-        LanguageCode<TLibrary> code = NoCode.WithLibraries("shop", ShopLibrary);
+        LanguageCode<TLibrary> languageCode = NoCode
+            .WithLibraries("shop", ShopLibrary);
 
-        Assert.All([1, 2], _ => Assert.Equal("42", Evaluate("shop.twice(21)", code: code)));
+        Assert.All([1, 2], _ => Assert.Equal("42", Evaluate("shop.twice(21)", languageCode: languageCode)));
     }
 
     [Fact]
@@ -39,7 +42,12 @@ public abstract partial class LanguageFacts<TLibrary>
     {
         TLibrary library = BrokenLibrary;
 
-        Assert.All(["first", "second"], name =>
-            BuildExpectingRefused(SharedFacts.LibraryKind, name, NoCode.WithLibraries(name, library)));
+        Assert.All(
+            ["first", "second"],
+            name => BuildExpectingRefused(
+                SharedFacts.LibraryKind,
+                name,
+                NoCode
+                    .WithLibraries(name, library)));
     }
 }

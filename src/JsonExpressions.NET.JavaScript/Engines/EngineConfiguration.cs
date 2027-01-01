@@ -50,7 +50,7 @@ internal sealed class EngineConfiguration
 
     public int MaxResultLength { get; }
 
-    public Options CreateOptions(OperationDeadlineConstraint deadline)
+    public Options CreateOptions(OperationDeadlineConstraint deadlineConstraint)
     {
         Options engineOptions = new();
         engineOptions
@@ -74,8 +74,8 @@ internal sealed class EngineConfiguration
 
         // After the callback, so that it cannot remove the time limit or the cancellation.
         // Jint knows the first by its type, and checks it between the steps of a built-in function too.
-        engineOptions.Constraint(deadline);
-        engineOptions.Constraint(new EveryStatementDeadline(deadline));
+        engineOptions.Constraint(deadlineConstraint);
+        engineOptions.Constraint(new EveryStatementDeadline(deadlineConstraint));
 
         return engineOptions;
     }

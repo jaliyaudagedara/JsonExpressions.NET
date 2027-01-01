@@ -122,14 +122,15 @@ public sealed class UnloadTests
         const string expression = "new[] { wait() }.Select(number => new { number }).Sum(item => item.number)";
         using ManualResetEventSlim running = new();
         using ManualResetEventSlim mayContinue = new();
-        TestCode code = new TestCode().WithFunctions("wait", () =>
-        {
-            running.Set();
-            mayContinue.Wait();
+        TestCode testCode = new TestCode()
+            .WithFunctions("wait", () =>
+            {
+                running.Set();
+                mayContinue.Wait();
 
-            return 6;
-        });
-        CSharpExpressionLanguage language = code.BuildLanguage();
+                return 6;
+            });
+        CSharpExpressionLanguage language = testCode.BuildLanguage();
         List<WeakReference> contexts = [TrackContext(Compile(language, expression))];
         Task<string?> evaluation = Workers.StartThread(() => Evaluate(language, expression));
         running.Wait(TestContext.Current.CancellationToken);

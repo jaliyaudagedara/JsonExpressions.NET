@@ -12,13 +12,13 @@ internal sealed class MarkersAsWritten
 
     private readonly IExpressionLanguage _language;
 
-    private readonly JsonRewrite _asWritten;
+    private readonly JsonRewrite _jsonRewrite;
 
-    private MarkersAsWritten(string json, IExpressionLanguage language, JsonRewrite asWritten)
+    private MarkersAsWritten(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
     {
         _json = json;
         _language = language;
-        _asWritten = asWritten;
+        _jsonRewrite = jsonRewrite;
     }
 
     /// <summary>
@@ -27,11 +27,11 @@ internal sealed class MarkersAsWritten
     /// </summary>
     /// <param name="json">The text.</param>
     /// <param name="language">The language, which finds the end of each marker.</param>
-    /// <param name="asWritten">Gets the code as JSON.</param>
+    /// <param name="jsonRewrite">Gets the code as JSON.</param>
     /// <returns>The index of the marker for which the language finds no end, or -1.</returns>
-    public static int Read(string json, IExpressionLanguage language, JsonRewrite asWritten)
+    public static int Read(string json, IExpressionLanguage language, JsonRewrite jsonRewrite)
     {
-        return new MarkersAsWritten(json, language, asWritten).ReadDocument();
+        return new MarkersAsWritten(json, language, jsonRewrite).ReadDocument();
     }
 
     private int ReadDocument()
@@ -132,7 +132,7 @@ internal sealed class MarkersAsWritten
 
         if (!code.SequenceEqual(encoded))
         {
-            _asWritten.Replace(codeStart, codeLength, encoded);
+            _jsonRewrite.Replace(codeStart, codeLength, encoded);
         }
     }
 }

@@ -16,7 +16,7 @@ public sealed class JavaScriptLibrary
 
     private readonly string _text;
 
-    private Prepared<Script>? _parsed;
+    private Prepared<Script>? _preparedScript;
 
     private JavaScriptLibrary(string text)
     {
@@ -58,12 +58,13 @@ public sealed class JavaScriptLibrary
         return new JavaScriptLibrary(text);
     }
 
-    // Threads that start together parse once.
+    // Threads that start together parse once. Not a Lazy: it would keep a failure, and a valid library can fail to
+    // parse on a thread with a small stack.
     internal Prepared<Script> Parse()
     {
         lock (_parseLock)
         {
-            return _parsed ??= LibraryParser.Parse(_text);
+            return _preparedScript ??= LibraryParser.Parse(_text);
         }
     }
 }

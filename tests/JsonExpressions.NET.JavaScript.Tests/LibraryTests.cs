@@ -19,8 +19,8 @@ public sealed class LibraryTests
 
     private const string FailsAfterExporting = "exports.value = 1; throw new TypeError('Not ready.');";
 
-    private static readonly ExpressionContext _inExpression =
-        new ExpressionContext().WithNode("inExpression", true);
+    private static readonly ExpressionContext _inExpression = new ExpressionContext()
+        .WithNode("inExpression", true);
 
     private static readonly string[] _catchingExpressions =
     [
@@ -84,11 +84,11 @@ public sealed class LibraryTests
     [Fact]
     public void Evaluate_LibraryNotRead_NeverRuns()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText(OnlyInExpression + "while (true) {}"))
             .WithLibraries("broken", JavaScriptLibrary.FromText(OnlyInExpression + "throw new Error();"));
 
-        JavaScriptExpressionLanguage language = code.BuildLanguage();
+        JavaScriptExpressionLanguage language = testCode.BuildLanguage();
 
         Assert.Equal("""["inExpression"]""", Evaluate("Object.keys({ ...globalThis })", language, _inExpression));
         Assert.Equal("true", Evaluate("'shop' in globalThis", language, _inExpression));
@@ -141,13 +141,17 @@ public sealed class LibraryTests
     [Fact]
     public void Evaluate_LibraryReadsAnotherLibraryAndAVariable_Works()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText("exports.total = () => tax.rate * order;"))
             .WithLibraries("tax", JavaScriptLibrary.FromText("exports.rate = 2;"));
 
         Assert.Equal(
             "42",
-            Evaluate("shop.total()", code.BuildLanguage(), new ExpressionContext().WithNode("order", 21)));
+            Evaluate(
+                "shop.total()",
+                testCode.BuildLanguage(),
+                new ExpressionContext()
+                    .WithNode("order", 21)));
     }
 
     // The language loads them in the order of their names, so each of the two is once the one that is read first.
@@ -156,12 +160,12 @@ public sealed class LibraryTests
     [InlineData("z")]
     public void Evaluate_LibraryReadsAnotherLibraryAndAFunctionWhileLoading_Works(string otherName)
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("twice", "value => value * 2")
             .WithLibraries("shop", JavaScriptLibrary.FromText($"exports.value = twice({otherName}.rate);"))
             .WithLibraries(otherName, JavaScriptLibrary.FromText("exports.rate = 21;"));
 
-        Assert.Equal("42", Evaluate("shop.value", code.BuildLanguage()));
+        Assert.Equal("42", Evaluate("shop.value", testCode.BuildLanguage()));
     }
 
     [Theory]
@@ -211,16 +215,17 @@ public sealed class LibraryTests
             {
                 ExpressionTimeout = timeout,
             };
-            TestCode code = new TestCode().WithLibraries("shop", library);
+            TestCode testCode = new TestCode()
+                .WithLibraries("shop", library);
 
             JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
                 "${{ shop.isMatch('a'.repeat(40) + '!') }}",
-                code.BuildLanguage(options));
+                testCode.BuildLanguage(options));
 
             RegexMatchTimeoutException failure =
                 Assert.IsType<RegexMatchTimeoutException>(exception.InnerException);
             Assert.Equal(timeout, failure.MatchTimeout);
-            Assert.Equal("true", Evaluate("shop.isMatch('aaa')", code.BuildLanguage(options)));
+            Assert.Equal("true", Evaluate("shop.isMatch('aaa')", testCode.BuildLanguage(options)));
         });
     }
 
@@ -245,12 +250,13 @@ public sealed class LibraryTests
     {
         JavaScriptLibrary library = JavaScriptLibrary.FromText(
             "exports.value = 1;".PadRight(TestEvaluator.LongTextLength));
-        TestCode code = new TestCode().WithLibraries("shop", library);
-        JsonExpressionEvaluator first = new(code.BuildLanguage());
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", library);
+        JsonExpressionEvaluator first = new(testCode.BuildLanguage());
         JsonExpressionEvaluator? second = null;
 
         long allocated = TestEvaluator.MeasureAllocation(
-            () => second = new JsonExpressionEvaluator(code.BuildLanguage()));
+            () => second = new JsonExpressionEvaluator(testCode.BuildLanguage()));
 
         Assert.True(allocated < TestEvaluator.LongTextLength, $"Allocated {allocated} bytes.");
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
@@ -303,16 +309,17 @@ public sealed class LibraryTests
             MaxStatements = TestEvaluator.ManyStatements,
             MaxMemoryBytes = TestEvaluator.MuchMemory,
         };
-        TestCode code = new TestCode().WithLibraries(
-            "shop",
-            JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
+        TestCode testCode = new TestCode()
+            .WithLibraries(
+                "shop",
+                JavaScriptLibrary.FromText(TestEvaluator.LibraryThatLoadsFor300Milliseconds));
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ shop.value }}",
-            code.BuildLanguage(options));
+            testCode.BuildLanguage(options));
 
         Assert.IsType<TimeoutException>(exception.InnerException);
-        Assert.Equal("1", Evaluate("1", code.BuildLanguage(options)));
+        Assert.Equal("1", Evaluate("1", testCode.BuildLanguage(options)));
     }
 
     [Fact]
@@ -448,14 +455,15 @@ public sealed class LibraryTests
         {
             MaxStatements = 750,
         };
-        TestCode code = new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(loop + " exports.a = 1;"));
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText(loop + " exports.a = 1;"));
 
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ " + expression.Replace("LOOP", loop, StringComparison.Ordinal) + " }}",
-            code.BuildLanguage(options));
+            testCode.BuildLanguage(options));
 
         Assert.IsType<StatementsCountOverflowException>(exception.InnerException);
-        Assert.Equal("1", Evaluate("shop.a", code.BuildLanguage(options)));
+        Assert.Equal("1", Evaluate("shop.a", testCode.BuildLanguage(options)));
     }
 
     [Fact]
@@ -467,9 +475,9 @@ public sealed class LibraryTests
             MaxStatements = TestEvaluator.ManyStatements,
             ConfigureEngine = CatchClrExceptions,
         };
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("shop", JavaScriptLibrary.FromText(OnlyInExpression + "while (true) {}"));
-        JsonExpressionEvaluator evaluator = new(code.BuildLanguage(options));
+        JsonExpressionEvaluator evaluator = new(testCode.BuildLanguage(options));
         using CancellationTokenSource caller = new(TimeSpan.FromMilliseconds(200));
         Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -511,9 +519,10 @@ public sealed class LibraryTests
     [InlineData("class")]
     public void Build_LibraryNameReservedInJavaScript_ThrowsNamingTheLibrary(string name)
     {
-        TestCode code = new TestCode().WithLibraries(name, JavaScriptLibrary.FromText("exports.value = 1;"));
+        TestCode testCode = new TestCode()
+            .WithLibraries(name, JavaScriptLibrary.FromText("exports.value = 1;"));
 
-        Exception cause = TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, name);
+        Exception cause = TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, name);
         Assert.Equal(
             $"The name '{name}' is reserved in JavaScript.",
             Assert.IsType<ArgumentException>(cause).Message);
@@ -524,8 +533,9 @@ public sealed class LibraryTests
     private static WeakReference EvaluateWithNewLibrary()
     {
         JavaScriptLibrary library = JavaScriptLibrary.FromText("exports.value = 1;");
-        TestCode code = new TestCode().WithLibraries("shop", library);
-        Evaluate("shop.value", code.BuildLanguage());
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", library);
+        Evaluate("shop.value", testCode.BuildLanguage());
 
         return new WeakReference(library);
     }
@@ -535,26 +545,31 @@ public sealed class LibraryTests
         string text,
         JavaScriptExpressionLanguageOptions? options = null)
     {
-        return new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(text)).BuildLanguage(options);
+        return new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText(text))
+            .BuildLanguage(options);
     }
 
     private static string Evaluate(
         string expression,
         JavaScriptExpressionLanguage language,
-        ExpressionContext? context = null)
+        ExpressionContext? expressionContext = null)
     {
-        return TestEvaluator.EvaluateString("${{ " + expression + " }}", language, context)?.ToJsonString() ?? "null";
+        return TestEvaluator.EvaluateString(
+            "${{ " + expression + " }}",
+            language,
+            expressionContext)?.ToJsonString() ?? "null";
     }
 
     private static InvalidOperationException EvaluateExpectingRefusedLibrary(
         string expression,
         JavaScriptExpressionLanguage language,
-        ExpressionContext context)
+        ExpressionContext expressionContext)
     {
         JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
             "${{ " + expression + " }}",
             language,
-            context);
+            expressionContext);
 
         return Assert.IsType<InvalidOperationException>(exception.InnerException);
     }
@@ -564,9 +579,10 @@ public sealed class LibraryTests
         string text,
         JavaScriptExpressionLanguageOptions? options = null)
     {
-        TestCode code = new TestCode().WithLibraries("shop", JavaScriptLibrary.FromText(text));
+        TestCode testCode = new TestCode()
+            .WithLibraries("shop", JavaScriptLibrary.FromText(text));
 
-        return TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop", options);
+        return TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "shop", options);
     }
 
     // The library fails only in an expression. Also for expressions that try to catch the failure.

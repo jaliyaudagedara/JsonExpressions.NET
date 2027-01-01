@@ -7,5 +7,5 @@ internal interface IRegisteredLanguage
 {
     string TypeName { get; }
 
-    JsonExpressionEvaluator GetEvaluator(IServiceProvider services);
+    JsonExpressionEvaluator GetEvaluator(IServiceProvider serviceProvider);
 }

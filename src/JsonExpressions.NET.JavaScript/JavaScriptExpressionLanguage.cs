@@ -22,9 +22,9 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
 
     private static readonly TimeSpan _shortestCodeCheckTimeout = TimeSpan.FromMinutes(1);
 
-    private readonly EngineConfiguration _configuration;
+    private readonly EngineConfiguration _engineConfiguration;
 
-    private readonly PreparedCode _code;
+    private readonly PreparedCode _preparedCode;
 
     /// <summary>
     /// Creates a language without functions and libraries. To add them, use a
@@ -45,10 +45,10 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
     {
     }
 
-    private JavaScriptExpressionLanguage(EngineConfiguration configuration, PreparedCode code)
+    private JavaScriptExpressionLanguage(EngineConfiguration engineConfiguration, PreparedCode preparedCode)
     {
-        _configuration = configuration;
-        _code = code;
+        _engineConfiguration = engineConfiguration;
+        _preparedCode = preparedCode;
     }
 
     /// <inheritdoc/>
@@ -67,8 +67,8 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         return functions.Length == 0 && libraries.Length == 0
             ? this
             : new JavaScriptExpressionLanguage(
-                _configuration,
-                new CodeCheck(_configuration).Prepare(_code, functions, libraries));
+                _engineConfiguration,
+                new CodeCheck(_engineConfiguration).Prepare(_preparedCode, functions, libraries));
     }
 
     /// <inheritdoc/>
@@ -82,31 +82,39 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
     /// <inheritdoc/>
     JsonNode? IExpressionLanguage.Evaluate(
         string expression,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(expressionContext);
 
-        _code.CheckVariableNames(context.Variables.Keys);
+        _preparedCode.CheckVariableNames(expressionContext.Variables.Keys);
 
-        OperationDeadlineConstraint deadline = new();
-        Options engineOptions = _configuration.CreateOptions(deadline);
+        OperationDeadlineConstraint deadlineConstraint = new();
+        Options engineOptions = _engineConfiguration.CreateOptions(deadlineConstraint);
         using Engine engine = new(engineOptions);
         NumberSources numberSources = new();
-        ResultSerializer serializer = new(engine, _configuration.MaxResultLength, numberSources, deadline);
-        VariableBinder binder = new(engine, engineOptions.Json.MaxParseDepth, numberSources, deadline);
+        ResultSerializer resultSerializer = new(
+            engine,
+            _engineConfiguration.MaxResultLength,
+            numberSources,
+            deadlineConstraint);
+        VariableBinder variableBinder = new(
+            engine,
+            engineOptions.Json.MaxParseDepth,
+            numberSources,
+            deadlineConstraint);
 
         // Never ended: the engine is used once.
-        deadline.Begin(_configuration.ExpressionTimeout, cancellationToken);
+        deadlineConstraint.Begin(_engineConfiguration.ExpressionTimeout, cancellationToken);
         long startTimestamp = Stopwatch.GetTimestamp();
-        new CodeBinder(engine).Bind(_code);
-        binder.Bind(context.Variables);
+        new CodeBinder(engine).Bind(_preparedCode);
+        variableBinder.Bind(expressionContext.Variables);
         JsValue value = Settle(engine.Evaluate(expression), startTimestamp, cancellationToken);
-        JsonNode? result = serializer.Serialize(value);
+        JsonNode? result = resultSerializer.Serialize(value);
 
         // The last step can have run past the time limit.
-        deadline.Check();
+        deadlineConstraint.Check();
 
         return result;
     }
@@ -121,7 +129,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
 
         using CancellationTokenSource timeoutSource =
             CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        TimeSpan timeLeft = _configuration.ExpressionTimeout - Stopwatch.GetElapsedTime(startTimestamp);
+        TimeSpan timeLeft = _engineConfiguration.ExpressionTimeout - Stopwatch.GetElapsedTime(startTimestamp);
         timeoutSource.CancelAfter(timeLeft > TimeSpan.Zero ? timeLeft : TimeSpan.Zero);
         try
         {
@@ -130,7 +138,7 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
         catch (OperationCanceledException)
             when (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"The Promise did not settle within {_configuration.ExpressionTimeout}.");
+            throw new TimeoutException($"The Promise did not settle within {_engineConfiguration.ExpressionTimeout}.");
         }
     }
 }

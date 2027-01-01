@@ -24,8 +24,8 @@ internal static class ServicesSample
         ServiceCollection services = new();
         services.AddCSharpExpressions();
 
-        using ServiceProvider provider = services.BuildServiceProvider();
-        JsonExpressionEvaluator evaluator = provider.GetRequiredService<JsonExpressionEvaluator>();
+        using ServiceProvider serviceProvider = services.BuildServiceProvider();
+        JsonExpressionEvaluator evaluator = serviceProvider.GetRequiredService<JsonExpressionEvaluator>();
 
         JsonNode? result = evaluator.EvaluateString("Hi ${{ customer.name }}", _expressionContext);
         OutputHelpers.Print(result);
@@ -40,9 +40,9 @@ internal static class ServicesSample
             (_, builder) => builder
                 .AddFunctions("CalculateLineTotal", (decimal price, decimal quantity) => price * quantity));
 
-        using ServiceProvider provider = services.BuildServiceProvider();
+        using ServiceProvider serviceProvider = services.BuildServiceProvider();
         JsonExpressionEvaluator<CSharpExpressionLanguage> evaluator =
-            provider.GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>();
+            serviceProvider.GetRequiredService<JsonExpressionEvaluator<CSharpExpressionLanguage>>();
 
         JsonNode? result = evaluator.EvaluateString(
             "${{ CalculateLineTotal(order.items[0].price, order.items[0].quantity) }}",

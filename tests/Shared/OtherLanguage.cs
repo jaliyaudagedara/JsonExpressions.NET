@@ -9,7 +9,10 @@ internal sealed class OtherLanguage : IExpressionLanguage
 {
     public string Name => "Other";
 
-    public JsonNode? Evaluate(string expression, ExpressionContext context, CancellationToken cancellationToken)
+    public JsonNode? Evaluate(
+        string expression,
+        ExpressionContext expressionContext,
+        CancellationToken cancellationToken)
     {
         return JsonValue.Create(expression);
     }

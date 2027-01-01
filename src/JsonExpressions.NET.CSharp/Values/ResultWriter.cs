@@ -298,8 +298,8 @@ internal sealed class ResultWriter
             Enum => key.ToString()!,
             JsonExpressionValue or IEnumerable => throw CreateKeyException(),
             _ when IsMadeByExpression(type) => throw CreateKeyException(),
-            _ => JsonSerializer.SerializeToNode(key, type, JsonOptions.Write) is JsonValue node
-                ? JsonExpressionValue.FromNode(node)!.ToString()
+            _ => JsonSerializer.SerializeToNode(key, type, JsonOptions.Write) is JsonValue jsonValue
+                ? JsonExpressionValue.FromNode(jsonValue)!.ToString()
                 : throw CreateKeyException(),
         };
     }

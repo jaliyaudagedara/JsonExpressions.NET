@@ -18,7 +18,9 @@ public sealed class LanguageBuilderTests
     [Fact]
     public void Build_FunctionsOfTheBaseLanguage_AreNotCompiledAgain()
     {
-        CSharpExpressionLanguage baseLanguage = new TestCode().WithFunctions("one", "() => 1").BuildLanguage();
+        CSharpExpressionLanguage baseLanguage = new TestCode()
+            .WithFunctions("one", "() => 1")
+            .BuildLanguage();
 
         CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder(baseLanguage)
             .AddFunctions("two", "() => one() + 1")
@@ -37,7 +39,9 @@ public sealed class LanguageBuilderTests
     [Fact]
     public void Build_ExpressionThatTheBaseLanguageCompiled_IsCompiledForTheNewLanguage()
     {
-        CSharpExpressionLanguage baseLanguage = new TestCode().WithFunctions("one", "() => 1").BuildLanguage();
+        CSharpExpressionLanguage baseLanguage = new TestCode()
+            .WithFunctions("one", "() => 1")
+            .BuildLanguage();
         Assert.Equal("1", Evaluate(baseLanguage, "one()"));
 
         CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder(baseLanguage)
@@ -54,17 +58,17 @@ public sealed class LanguageBuilderTests
     public void Build_Delegates_AreCalledBesideThoseOfTheBaseLanguage()
     {
         int calls = 0;
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("count", () => ++calls)
             .WithFunctions("twice", "(int x) => x * 2");
-        CSharpExpressionLanguage baseLanguage = code.BuildLanguage();
+        CSharpExpressionLanguage baseLanguage = testCode.BuildLanguage();
 
         CSharpExpressionLanguage second = new CSharpExpressionLanguageBuilder(baseLanguage)
-            .AddFunctions("addTen", (int x) => x + 10)
+            .AddFunctions("addTen", (int value) => value + 10)
             .AddFunctions("countTwice", "() => twice(count())")
             .Build();
         CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder(second)
-            .AddFunctions("negate", (int x) => -x)
+            .AddFunctions("negate", (int value) => -value)
             .AddFunctions("all", "() => negate(addTen(countTwice()))")
             .Build();
 
@@ -79,8 +83,9 @@ public sealed class LanguageBuilderTests
     [Fact]
     public void Build_FunctionThatGivesATupleOfAFunctionOfTheBaseLanguage_ReadsItsItems()
     {
-        TestCode code = new TestCode().WithFunctions("make", "(int x) => (value: x, text: \"a\")");
-        CSharpExpressionLanguage baseLanguage = code.BuildLanguage();
+        TestCode testCode = new TestCode()
+            .WithFunctions("make", "(int x) => (value: x, text: \"a\")");
+        CSharpExpressionLanguage baseLanguage = testCode.BuildLanguage();
 
         CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder(baseLanguage)
             .AddFunctions("next", "(int x) => make(x).value + 1")
@@ -92,15 +97,18 @@ public sealed class LanguageBuilderTests
     [Fact]
     public void Build_FunctionThatCallsAFunctionOfTheBaseLanguageWrongly_ThrowsWithoutAGeneratedName()
     {
-        CSharpExpressionLanguage baseLanguage = new TestCode().WithFunctions("twice", "(int x) => x * 2").BuildLanguage();
+        CSharpExpressionLanguage baseLanguage = new TestCode()
+            .WithFunctions("twice", "(int x) => x * 2")
+            .BuildLanguage();
 
-        TestCode code = new TestCode().WithFunctions("broken", "() => twice(1, 2)");
+        TestCode testCode = new TestCode()
+            .WithFunctions("broken", "() => twice(1, 2)");
 
         Exception cause = SharedFacts.ExpectRefused(
             "C#",
             SharedFacts.FunctionKind,
             "broken",
-            () => code.BuildLanguage(baseLanguage));
+            () => testCode.BuildLanguage(baseLanguage));
 
         Assert.Equal(
             "CS1501 at 1:7: No overload for method 'twice' takes 2 arguments",
@@ -156,7 +164,9 @@ public sealed class LanguageBuilderTests
         [MethodImpl(MethodImplOptions.NoInlining)]
         static (CSharpExpressionLanguage Language, WeakReference BaseLanguage) CreateNewLanguage()
         {
-            CSharpExpressionLanguage baseLanguage = new TestCode().WithFunctions("lookup", () => 1).BuildLanguage();
+            CSharpExpressionLanguage baseLanguage = new TestCode()
+                .WithFunctions("lookup", () => 1)
+                .BuildLanguage();
             Assert.Equal("1", Evaluate(baseLanguage, "lookup()"));
 
             CSharpExpressionLanguage language = new CSharpExpressionLanguageBuilder(baseLanguage)
@@ -265,11 +275,15 @@ public sealed class LanguageBuilderTests
 
         if (isDelegateFirst)
         {
-            builder.AddFunctions("f", () => 2).AddFunctions("f", "() => 1");
+            builder
+                .AddFunctions("f", () => 2)
+                .AddFunctions("f", "() => 1");
         }
         else
         {
-            builder.AddFunctions("f", "() => 1").AddFunctions("f", () => 2);
+            builder
+                .AddFunctions("f", "() => 1")
+                .AddFunctions("f", () => 2);
         }
 
         Exception cause = SharedFacts.ExpectRefused("C#", SharedFacts.FunctionKind, "f", () => builder.Build());
@@ -302,7 +316,10 @@ public sealed class LanguageBuilderTests
             {
                 CSharpExpressionLanguageBuilder builder = new();
 
-                Assert.Same(builder, builder.AddFunctions("f", function));
+                Assert.Same(
+                    builder,
+                    builder
+                        .AddFunctions("f", function));
 
                 ArgumentException cause = Assert.IsType<ArgumentException>(
                     SharedFacts.ExpectRefused("C#", SharedFacts.FunctionKind, "f", () => builder.Build()));
@@ -315,37 +332,37 @@ public sealed class LanguageBuilderTests
     [Fact]
     public void Build_DelegateAndLibraryWithOneName_ThrowsNamingTheLibrary()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("answer", typeof(Answer))
             .WithFunctions("answer", () => 42);
 
         Assert.Equal(
             "The builder has a function with the name 'answer' too. Give one of them another name.",
             Assert.IsType<ArgumentException>(
-                TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "answer")).Message);
+                TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "answer")).Message);
     }
 
     // Whatever the order in which they were added.
     [Fact]
     public void Build_SeveralFunctionsThatAreBroken_NamesTheFirstInTheOrderOfTheNames()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithFunctions("z", "() => (")
             .WithFunctions("y", "() => (")
             .WithFunctions("x", () => 1);
 
-        TestEvaluator.BuildExpectingRefused(code, SharedFacts.FunctionKind, "y");
+        TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.FunctionKind, "y");
     }
 
     // C# needs the libraries to know whether the text of such a function is right.
     [Fact]
     public void Build_FunctionThatCSharpChecksWithTheLibraries_IsNamedAfterABrokenLibrary()
     {
-        TestCode code = new TestCode()
+        TestCode testCode = new TestCode()
             .WithLibraries("shop", typeof(List<>))
             .WithFunctions("f", "() => nope");
 
-        TestEvaluator.BuildExpectingRefused(code, SharedFacts.LibraryKind, "shop");
+        TestEvaluator.BuildExpectingRefused(testCode, SharedFacts.LibraryKind, "shop");
     }
 
     [Fact]
@@ -353,7 +370,9 @@ public sealed class LanguageBuilderTests
     {
         SharedFacts.EvaluateExpectingNameUsedTwice(
             SharedFacts.FunctionKind,
-            new TestCode().WithFunctions("order", () => 1).BuildLanguage());
+            new TestCode()
+                .WithFunctions("order", () => 1)
+                .BuildLanguage());
     }
 
     private sealed class InternalType;

@@ -33,70 +33,74 @@ internal static class TestEvaluator
     public static JsonNode? EvaluateString(
         string value,
         JavaScriptExpressionLanguageOptions? options = null,
-        ExpressionContext? context = null)
+        ExpressionContext? expressionContext = null)
     {
-        return EvaluateString(value, new JavaScriptExpressionLanguage(options), context);
+        return EvaluateString(value, new JavaScriptExpressionLanguage(options), expressionContext);
     }
 
     public static JsonNode? EvaluateString(
         string value,
         JavaScriptExpressionLanguage language,
-        ExpressionContext? context = null)
+        ExpressionContext? expressionContext = null)
     {
         JsonExpressionEvaluator evaluator = new(language);
 
         return evaluator.EvaluateString(
             value,
-            context ?? new ExpressionContext(),
+            expressionContext ?? new ExpressionContext(),
             TestContext.Current.CancellationToken);
     }
 
     public static JsonNode? EvaluateJson(
         string json,
-        ExpressionContext context,
+        ExpressionContext expressionContext,
         JavaScriptExpressionLanguageOptions? options = null)
     {
-        return EvaluateJson(json, context, new JavaScriptExpressionLanguage(options));
+        return EvaluateJson(json, expressionContext, new JavaScriptExpressionLanguage(options));
     }
 
-    public static JsonNode? EvaluateJson(string json, ExpressionContext context, JavaScriptExpressionLanguage language)
+    public static JsonNode? EvaluateJson(
+        string json,
+        ExpressionContext expressionContext,
+        JavaScriptExpressionLanguage language)
     {
         JsonExpressionEvaluator evaluator = new(language);
 
-        return evaluator.EvaluateJson(json, context, TestContext.Current.CancellationToken);
+        return evaluator.EvaluateJson(json, expressionContext, TestContext.Current.CancellationToken);
     }
 
     public static JsonExpressionException EvaluateExpectingFailure(
         string value,
         JavaScriptExpressionLanguageOptions? options = null,
-        ExpressionContext? context = null)
+        ExpressionContext? expressionContext = null)
     {
-        return Assert.Throws<JsonExpressionException>(() => EvaluateString(value, options, context));
+        return Assert.Throws<JsonExpressionException>(() => EvaluateString(value, options, expressionContext));
     }
 
     public static JsonExpressionException EvaluateExpectingFailure(
         string value,
         JavaScriptExpressionLanguage language,
-        ExpressionContext? context = null)
+        ExpressionContext? expressionContext = null)
     {
-        return Assert.Throws<JsonExpressionException>(() => EvaluateString(value, language, context));
+        return Assert.Throws<JsonExpressionException>(() => EvaluateString(value, language, expressionContext));
     }
 
     public static ExpressionContext WithJson(string name, string json)
     {
-        return new ExpressionContext().WithJson(name, json);
+        return new ExpressionContext()
+            .WithJson(name, json);
     }
 
     /// <summary>
     /// Builds a language with a function or a library that JavaScript cannot use, and gives the cause.
     /// </summary>
     public static Exception BuildExpectingRefused(
-        TestCode code,
+        TestCode testCode,
         string kind,
         string name,
         JavaScriptExpressionLanguageOptions? options = null)
     {
-        return SharedFacts.ExpectRefused("JavaScript", kind, name, () => code.BuildLanguage(options));
+        return SharedFacts.ExpectRefused("JavaScript", kind, name, () => testCode.BuildLanguage(options));
     }
 
     // The check of new code has a time limit that is never shorter than shortestCodeCheckTimeout, whatever the

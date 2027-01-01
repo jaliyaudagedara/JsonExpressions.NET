@@ -44,8 +44,8 @@ internal static class FunctionsSample
 
     private static readonly JsonExpressionEvaluator _evaluator = new(_language);
 
-    private static readonly ExpressionContext _expressionContext =
-        ShopData.CreateContext().WithNode("taxRate", 0.15);
+    private static readonly ExpressionContext _expressionContext = ShopData.CreateContext()
+        .WithNode("taxRate", 0.15);
 
     public static void Run()
     {

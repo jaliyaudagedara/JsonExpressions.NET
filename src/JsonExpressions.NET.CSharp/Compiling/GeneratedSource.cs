@@ -17,14 +17,14 @@ internal static partial class GeneratedSource
     /// <summary>
     /// Writes a file with a generated class.
     /// </summary>
-    public static string CreateFile(CompilationScope scope, string directives, string type)
+    public static string CreateFile(CompilationScope compilationScope, string directives, string type)
     {
         return
             $$"""
             namespace {{SourceNames.GeneratedNamespace}}
             {
                 extern alias {{SourceNames.AssembliesAlias}};
-                {{scope.UsingDirectives}}
+                {{compilationScope.UsingDirectives}}
 
                 namespace {{SourceNames.InnerNamespace}}
                 {
