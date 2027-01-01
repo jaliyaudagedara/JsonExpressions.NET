@@ -37,13 +37,34 @@ internal static partial class PageCode
         + "this.result = result;";
 
     // What the implicit usings of an ASP.NET Core project give, and the namespaces that a short block leaves out.
-    private const string Usings =
-        "System System.Collections.Generic System.Globalization System.IO System.Linq System.Net.Http "
-        + "System.Net.Http.Json System.Reflection System.Runtime.Loader System.Text System.Text.Json "
-        + "System.Text.Json.Nodes System.Threading System.Threading.Tasks Microsoft.AspNetCore.Builder "
-        + "Microsoft.AspNetCore.Hosting Microsoft.AspNetCore.Http Microsoft.AspNetCore.Routing "
-        + "Microsoft.Extensions.Configuration Microsoft.Extensions.DependencyInjection Microsoft.Extensions.Hosting "
-        + "Microsoft.Extensions.Logging JsonExpressions.NET JsonExpressions.NET.CSharp JsonExpressions.NET.JavaScript";
+    private static readonly string[] _usings =
+    [
+        "System",
+        "System.Collections.Generic",
+        "System.Globalization",
+        "System.IO",
+        "System.Linq",
+        "System.Net.Http",
+        "System.Net.Http.Json",
+        "System.Reflection",
+        "System.Runtime.Loader",
+        "System.Text",
+        "System.Text.Json",
+        "System.Text.Json.Nodes",
+        "System.Threading",
+        "System.Threading.Tasks",
+        "Microsoft.AspNetCore.Builder",
+        "Microsoft.AspNetCore.Hosting",
+        "Microsoft.AspNetCore.Http",
+        "Microsoft.AspNetCore.Routing",
+        "Microsoft.Extensions.Configuration",
+        "Microsoft.Extensions.DependencyInjection",
+        "Microsoft.Extensions.Hosting",
+        "Microsoft.Extensions.Logging",
+        "JsonExpressions.NET",
+        "JsonExpressions.NET.CSharp",
+        "JsonExpressions.NET.JavaScript",
+    ];
 
     private static readonly Lazy<(Assembly? Assembly, List<Diagnostic> Errors)> _compiled = new(Compile);
     private static readonly ConcurrentDictionary<(Page Page, string Language, int Count), Lazy<Task<PageState>>>
@@ -147,7 +168,7 @@ internal static partial class PageCode
             .SelectMany(file => NamespacePattern().Matches(file))
             .Select(found => found.Groups[1].Value);
 
-        foreach (string name in Usings.Split(' ').Concat(namespaces).Distinct())
+        foreach (string name in _usings.Concat(namespaces).Distinct())
         {
             globalUsings.Append(CultureInfo.InvariantCulture, $"global using {name};\n");
         }
