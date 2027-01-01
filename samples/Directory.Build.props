@@ -4,6 +4,8 @@
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <!-- For a computer without .NET 10. -->
+    <RollForward>Major</RollForward>
     <!-- A sample prints English text and has no resources to localize (CA1303).
          A console app has no synchronization context, so ConfigureAwait (CA2007) only adds noise to the examples. -->
     <NoWarn>$(NoWarn);CA1303;CA2007</NoWarn>

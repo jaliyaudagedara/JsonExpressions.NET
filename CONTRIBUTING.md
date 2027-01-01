@@ -4,7 +4,7 @@ Report security problems privately, as [SECURITY.md](SECURITY.md) describes, nev
 
 ## Prerequisites
 
-The .NET 10 SDK, version 10.0.405 or later ([global.json](global.json) sets this).
+The .NET SDK, version 10.0.405 or later. If you have several, [global.json](global.json) picks .NET 10.
 
 ## Build, format and test
 
@@ -20,6 +20,12 @@ To test one project:
 
 ```shell
 dotnet test --project tests/JsonExpressions.NET.Core.Tests -c Release
+```
+
+With the .NET 10 SDK, this runs the tests on the latest .NET that you have:
+
+```shell
+DOTNET_ROLL_FORWARD=LatestMajor dotnet test -c Release
 ```
 
 To run the samples:

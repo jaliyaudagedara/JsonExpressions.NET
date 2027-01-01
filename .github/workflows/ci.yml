@@ -100,9 +100,14 @@ jobs:
             exit 1
           fi
 
-      - name: Check the Core package has the analyzer
+      - name: Run the samples
+        run: |
+          dotnet run --project samples/JsonExpressions.NET.Samples.JavaScript -c Release --no-build
+          dotnet run --project samples/JsonExpressions.NET.Samples.CSharp -c Release --no-build
+
+      - name: Use the packages in a new app
         if: runner.os == 'Linux'
-        run: unzip -l artifacts/JsonExpressions.NET.Core.*.nupkg | grep -F analyzers/dotnet/cs/JsonExpressions.NET.Analyzers.dll
+        run: bash .github/test-packages.sh artifacts
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && runner.os == 'Linux'
@@ -115,3 +120,52 @@ jobs:
         with:
           name: packages
           path: artifacts/*
+
+  # An app or a contributor can have only .NET 11.
+  net11:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_INSTALL_DIR: ${{ github.workspace }}/../dotnet
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+          # Otherwise it also installs the .NET LTS, and the tests run on that one.
+          skip-lts-prepass: true
+
+      - name: Check only .NET 11 is installed
+        run: |
+          dotnet --list-runtimes
+          if dotnet --list-runtimes | grep -vE '^Microsoft\.[A-Za-z.]+ 11\.'; then
+            echo "::error::The tests would run on another .NET."
+            exit 1
+          fi
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test -c Release --no-build --results-directory TestResults --report-xunit-trx
+
+      - name: Run the samples
+        run: |
+          dotnet run --project samples/JsonExpressions.NET.Samples.JavaScript -c Release --no-build
+          dotnet run --project samples/JsonExpressions.NET.Samples.CSharp -c Release --no-build
+
+      - name: Use the packages in a new app
+        run: |
+          dotnet pack -c Release --no-build -o artifacts
+          bash .github/test-packages.sh artifacts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results-net11
+          path: TestResults/**/*.trx

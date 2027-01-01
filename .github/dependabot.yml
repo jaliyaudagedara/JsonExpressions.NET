@@ -20,6 +20,16 @@ updates:
       # The oldest versions for .NET 10, so that an app chooses its own.
       - dependency-name: Microsoft.Extensions.*
 
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # The build needs the SDK of the oldest .NET version that the packages support.
+      - dependency-name: '*'
+        update-types:
+          - version-update:semver-major
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
