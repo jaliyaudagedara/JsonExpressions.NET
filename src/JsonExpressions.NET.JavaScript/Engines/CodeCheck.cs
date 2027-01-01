@@ -31,7 +31,9 @@ internal sealed class CodeCheck
         KeyValuePair<string, string>[] functions,
         KeyValuePair<string, JavaScriptLibrary>[] libraries)
     {
-        Options engineOptions = _engineConfiguration.CreateOptions(_deadlineConstraint);
+        Options engineOptions = _engineConfiguration.CreateOptions(
+            _deadlineConstraint,
+            _engineConfiguration.CodeCheckMaxMemoryBytes);
         using Engine engine = new(engineOptions);
         CodeBinder codeBinder = new(engine);
 

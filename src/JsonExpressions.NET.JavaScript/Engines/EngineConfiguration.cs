@@ -12,9 +12,11 @@ internal sealed class EngineConfiguration
     // The longest match timeout Regex accepts. The expression timeout is also the regex timeout.
     private const long MaxExpressionTimeoutMilliseconds = int.MaxValue - 1;
 
-    private readonly int _maxStatements;
+    // The first load of a library can need many times the memory of a later one: Jint compiles its regular expressions,
+    // and keeps them with the parsed library.
+    private const long LowestCodeCheckMaxMemoryBytes = 256L * 1024 * 1024;
 
-    private readonly long _maxMemoryBytes;
+    private readonly int _maxStatements;
 
     private readonly int _maxRecursionDepth;
 
@@ -37,9 +39,10 @@ internal sealed class EngineConfiguration
 
         ExpressionTimeout = options.ExpressionTimeout;
         CodeCheckTimeout = ExpressionTimeout > shortestCodeCheckTimeout ? ExpressionTimeout : shortestCodeCheckTimeout;
+        MaxMemoryBytes = options.MaxMemoryBytes;
+        CodeCheckMaxMemoryBytes = Math.Max(MaxMemoryBytes, LowestCodeCheckMaxMemoryBytes);
         MaxResultLength = options.MaxResultLength;
         _maxStatements = options.MaxStatements;
-        _maxMemoryBytes = options.MaxMemoryBytes;
         _maxRecursionDepth = options.MaxRecursionDepth;
         _configureEngine = options.ConfigureEngine;
     }
@@ -48,14 +51,18 @@ internal sealed class EngineConfiguration
 
     public TimeSpan CodeCheckTimeout { get; }
 
+    public long MaxMemoryBytes { get; }
+
+    public long CodeCheckMaxMemoryBytes { get; }
+
     public int MaxResultLength { get; }
 
-    public Options CreateOptions(OperationDeadlineConstraint deadlineConstraint)
+    public Options CreateOptions(OperationDeadlineConstraint deadlineConstraint, long maxMemoryBytes)
     {
         Options engineOptions = new();
         engineOptions
             .MaxStatements(_maxStatements)
-            .LimitMemory(_maxMemoryBytes)
+            .LimitMemory(maxMemoryBytes)
             .LimitRecursion(_maxRecursionDepth);
 
         // A .NET stack overflow ends the process. Setting MaxExecutionStackCount would switch the guard off.

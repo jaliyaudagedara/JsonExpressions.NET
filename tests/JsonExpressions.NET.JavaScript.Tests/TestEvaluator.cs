@@ -124,6 +124,12 @@ internal static class TestEvaluator
         return "value => " + new string('!', levels) + "value";
     }
 
+    // The text of a library that allocates about this much while it loads, and keeps none of it.
+    public static string CreateLibraryThatAllocates(int mebibytes)
+    {
+        return $"for (let i = 0; i < {mebibytes}; i++) 'x'.repeat(512 * 1024); exports.value = 1;";
+    }
+
     public static long MeasureAllocation(Action action)
     {
         long before = GC.GetAllocatedBytesForCurrentThread();
