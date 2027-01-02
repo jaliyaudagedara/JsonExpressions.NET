@@ -19,7 +19,7 @@ internal static class ExpressionEnd
     // A regular expression is only skipped here: the engine checks it when the expression runs.
     private static readonly TokenizerOptions _tokenizerOptions = new()
     {
-        OnRegExp = (in RegExpParsingContext _) => RegExpParseResult.ForSuccess(null, null),
+        OnRegExp = (in RegExpParsingContext _) => RegExpParseResult.ForSuccess(),
     };
 
     /// <returns>The index of the <c>}}</c>, or -1 when there is none before the code ends or can't be read.</returns>
