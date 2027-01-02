@@ -169,7 +169,7 @@ public sealed class ServicesTests
         ArgumentException exception = Assert.Throws<ArgumentException>(
             () => services.AddJsonExpressions<IExpressionLanguage>(_ => new FakeLanguage()));
 
-        Assert.Equal("TLanguage", exception.ParamName);
+        Assert.Equal("createLanguage", exception.ParamName);
         Assert.StartsWith(
             "AddJsonExpressions needs the type of the language, as in AddJsonExpressions<MyLanguage>(...), not "
             + "IExpressionLanguage.",
