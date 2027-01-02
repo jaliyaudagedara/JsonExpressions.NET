@@ -53,7 +53,7 @@ public sealed class ExpressionTests
             "Equals": "property Equals",
             "GetType": "property GetType",
             "To": "property To",
-            "Properties": "property Properties",
+            "GetProperties": "property GetProperties",
             "Count": 7,
             "Length": 8,
             "JsonExpressionValue": "property JsonExpressionValue",
@@ -447,9 +447,9 @@ public sealed class ExpressionTests
     [InlineData("data.Json", "\"property Json\"")]
     [InlineData("data.To", "\"property To\"")]
     [InlineData("data.To + data.text.To<string>()", "\"property To pen \"")]
-    [InlineData("data.Properties + data.Properties().First().Key", "\"property PropertiesToString\"")]
+    [InlineData("data.GetProperties + data.GetProperties().First().Key", "\"property GetPropertiesToString\"")]
     [InlineData("data.Count + data.Length", "15")]
-    [InlineData("data.Count + data.Properties().Count()", "19")]
+    [InlineData("data.Count + data.GetProperties().Count()", "19")]
     [InlineData("data.text + data.get_text + data.property", "\" pen property get_textproperty property\"")]
     [InlineData("data is { text: var text, To: var to } ? $\"{to}{text}\" : null", "\"property To pen \"")]
     [InlineData("data?.text?.To<string>()", "\" pen \"")]

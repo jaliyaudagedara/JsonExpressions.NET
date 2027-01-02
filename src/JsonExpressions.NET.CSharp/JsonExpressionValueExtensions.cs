@@ -13,9 +13,9 @@ public static class JsonExpressionValueExtensions
     /// Gives the name and value of each property of an object, in their order.
     /// </summary>
     /// <exception cref="InvalidOperationException">The value is null or missing, or is not an object.</exception>
-    public static IEnumerable<KeyValuePair<string, JsonExpressionValue?>> Properties(this JsonExpressionValue? value)
+    public static IEnumerable<KeyValuePair<string, JsonExpressionValue?>> GetProperties(this JsonExpressionValue? value)
     {
-        return JsonExpressionValue.RequireBeforeCall(value, nameof(Properties)).ReadProperties();
+        return JsonExpressionValue.RequireBeforeCall(value, nameof(GetProperties)).ReadProperties();
     }
 
     /// <summary>
