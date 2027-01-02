@@ -12,6 +12,23 @@ namespace JsonExpressions.NET.JavaScript.Tests;
 
 public sealed class SafetyTests
 {
+    [Fact]
+    public void Evaluate_LargeVariableIsOnlyRead_CountsItsMemory()
+    {
+        JavaScriptExpressionLanguageOptions options = new()
+        {
+            MaxMemoryBytes = 4L * 1024 * 1024,
+        };
+        string json = "[" + string.Join(',', Enumerable.Repeat("[]", 200_000)) + "]";
+
+        JsonExpressionException exception = TestEvaluator.EvaluateExpectingFailure(
+            "${{ items.length }}",
+            options,
+            TestEvaluator.WithJson("items", json));
+
+        Assert.IsType<MemoryLimitExceededException>(exception.InnerException);
+    }
+
     // 1,000 strings of 1,000 characters: about 2 MB, well under the 32 MiB default.
     private const string AllocateAboutTwoMegabytes =
         "${{ var a=[]; for(var i=0;i<1000;i++) a.push('x'.repeat(1000)); a.length }}";
