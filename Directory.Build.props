@@ -16,7 +16,7 @@
   <PropertyGroup>
     <MinVerTagPrefix>v</MinVerTagPrefix>
     <Authors>Jaliya Udagedara</Authors>
-    <Copyright>Copyright (c) 2026 Jaliya Udagedara</Copyright>
+    <Copyright>Copyright (c) 2026-2027 Jaliya Udagedara</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/JaliyaUdagedara/JsonExpressions.NET</PackageProjectUrl>
     <PackageReleaseNotes>$(PackageProjectUrl)/releases</PackageReleaseNotes>
