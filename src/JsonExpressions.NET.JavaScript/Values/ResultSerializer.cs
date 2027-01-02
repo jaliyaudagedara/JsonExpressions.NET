@@ -3,11 +3,11 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Acornima.Ast;
 using Jint;
-using Jint.Constraints;
 using Jint.Native;
 using Jint.Native.Object;
 using Jint.Runtime;
 using Jint.Runtime.Interop;
+using JsonExpressions.NET.JavaScript.Engines;
 using JsonExpressions.NET.Shared;
 
 namespace JsonExpressions.NET.JavaScript.Values;
@@ -53,11 +53,7 @@ internal sealed class ResultSerializer
 
     private readonly JsValue _scriptFrameFunction;
 
-    // The replacer checks these two for every value: Jint checks them only when the system clock has ticked, about
-    // every 16 ms, and every 10,000 items of one array or object.
-    private readonly OperationDeadlineConstraint _deadlineConstraint;
-
-    private readonly MemoryLimitConstraint? _memoryLimitConstraint;
+    private readonly EngineLimits _engineLimits;
 
     private readonly NumberSources _numberSources;
 
@@ -69,7 +65,7 @@ internal sealed class ResultSerializer
         Engine engine,
         int maxLength,
         NumberSources numberSources,
-        OperationDeadlineConstraint deadlineConstraint)
+        EngineLimits engineLimits)
     {
         _engine = engine;
         ObjectInstance json = engine.GetValue("JSON").AsObject();
@@ -77,8 +73,7 @@ internal sealed class ResultSerializer
         _rawJsonFunction = json.Get(_rawJsonProperty);
         _stringifyFunction = json.Get(_stringifyProperty);
         _scriptFrameFunction = engine.Evaluate(_scriptFrame);
-        _deadlineConstraint = deadlineConstraint;
-        _memoryLimitConstraint = engine.Constraints.Find<MemoryLimitConstraint>();
+        _engineLimits = engineLimits;
         _numberSources = numberSources;
         _maxLength = maxLength;
     }
@@ -93,8 +88,7 @@ internal sealed class ResultSerializer
         {
             if (value.IsCallable())
             {
-                throw new InvalidOperationException(
-                    "The result is a function, which cannot be written as JSON. Add () to call it.");
+                throw new InvalidOperationException($"The result is {LanguageMessages.FunctionProblem}");
             }
 
             return null;
@@ -108,8 +102,7 @@ internal sealed class ResultSerializer
 
     private JsValue Replace(JsValue holder, JsValue[] arguments)
     {
-        _deadlineConstraint.Check();
-        _memoryLimitConstraint?.Check();
+        _engineLimits.Check();
 
         string name = arguments[0].ToString();
         JsValue value = ToRawJson(Unwrap(arguments[1]));

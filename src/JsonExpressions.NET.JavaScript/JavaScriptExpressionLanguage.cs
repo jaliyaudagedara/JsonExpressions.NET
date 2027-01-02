@@ -95,17 +95,18 @@ public sealed class JavaScriptExpressionLanguage : IExpressionLanguage
             deadlineConstraint,
             _engineConfiguration.MaxMemoryBytes);
         using Engine engine = new(engineOptions);
+        EngineLimits engineLimits = new(engine, deadlineConstraint);
         NumberSources numberSources = new();
         ResultSerializer resultSerializer = new(
             engine,
             _engineConfiguration.MaxResultLength,
             numberSources,
-            deadlineConstraint);
+            engineLimits);
         VariableBinder variableBinder = new(
             engine,
             engineOptions.Json.MaxParseDepth,
             numberSources,
-            deadlineConstraint);
+            engineLimits);
 
         // Never ended: the engine is used once.
         deadlineConstraint.Begin(_engineConfiguration.ExpressionTimeout, cancellationToken);

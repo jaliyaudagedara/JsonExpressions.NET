@@ -6,9 +6,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Jint;
-using Jint.Constraints;
 using Jint.Native;
 using Jint.Runtime;
+using JsonExpressions.NET.JavaScript.Engines;
 
 namespace JsonExpressions.NET.JavaScript.Values;
 
@@ -31,7 +31,7 @@ internal sealed class VariableBinder
 
     private readonly NumberSources _numberSources;
 
-    private readonly OperationDeadlineConstraint _deadlineConstraint;
+    private readonly EngineLimits _engineLimits;
 
     private readonly JsonDocumentOptions _documentOptions;
 
@@ -41,11 +41,11 @@ internal sealed class VariableBinder
         Engine engine,
         int maxDepth,
         NumberSources numberSources,
-        OperationDeadlineConstraint deadlineConstraint)
+        EngineLimits engineLimits)
     {
         _engine = engine;
         _numberSources = numberSources;
-        _deadlineConstraint = deadlineConstraint;
+        _engineLimits = engineLimits;
         _documentOptions = new()
         {
             MaxDepth = maxDepth,
@@ -96,7 +96,7 @@ internal sealed class VariableBinder
 
     private JsValue Convert(JsonElement element)
     {
-        _deadlineConstraint.Check();
+        _engineLimits.Check();
 
         return element.ValueKind switch
         {
@@ -113,14 +113,16 @@ internal sealed class VariableBinder
     // CreateFromEntries lets objects with the same keys share one layout, which keeps binding fast and small.
     private JsObject ConvertObject(JsonElement element)
     {
-        KeyValuePair<string, JsValue>[] entries = new KeyValuePair<string, JsValue>[element.GetPropertyCount()];
-        int index = 0;
+        return JsObject.CreateFromEntries(_engine, ConvertProperties(element));
+    }
+
+    // One at a time, so that the limits include the work of adding each to the object.
+    private IEnumerable<KeyValuePair<string, JsValue>> ConvertProperties(JsonElement element)
+    {
         foreach (JsonProperty property in element.EnumerateObject())
         {
-            entries[index++] = new(property.Name, Convert(property.Value));
+            yield return new(property.Name, Convert(property.Value));
         }
-
-        return JsObject.CreateFromEntries(_engine, entries.AsSpan());
     }
 
     private JsArray ConvertArray(JsonElement element)
