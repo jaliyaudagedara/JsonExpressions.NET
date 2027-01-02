@@ -118,11 +118,16 @@ internal static class FunctionCompiler
                 lambda.Syntax.ReturnType ?? SyntaxFactory.ParseTypeName(SourceNames.JsonExpressionValueType)));
         compilation = compilation.AddSyntaxTrees(lambdas.Select(lambda => lambda.File).Concat(files.Values));
 
-        foreach (FunctionLambda lambda in ReturnTypeFinder.OrderByCalls(compilation, lambdas))
+        // Each change gives a compilation that reads everything again, so a group shares one.
+        foreach (List<FunctionLambda> group in ReturnTypeFinder.GroupByCalls(compilation, lambdas))
         {
-            SyntaxTree file = lambda.CreateMethodFile(ReturnTypeFinder.Find(compilation, lambda));
-            compilation = compilation.ReplaceSyntaxTree(files[lambda.Name], file);
-            files[lambda.Name] = file;
+            CSharpCompilation withoutGroup = compilation.RemoveSyntaxTrees(group.Select(lambda => files[lambda.Name]));
+            foreach (FunctionLambda lambda in group)
+            {
+                files[lambda.Name] = lambda.CreateMethodFile(ReturnTypeFinder.Find(compilation, lambda));
+            }
+
+            compilation = withoutGroup.AddSyntaxTrees(group.Select(lambda => files[lambda.Name]));
         }
 
         return files;
