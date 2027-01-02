@@ -39,9 +39,9 @@ This gives `{"store":{"currency":"NZD","freeShippingOver":50,"shippingFee":0}}`.
 
 The `JsonNode` is a copy, so your data stays the same.
 
-## `Properties()`
+## `GetProperties()`
 
-`Properties()` gives the names and values in an object. `${{ store.Properties().Select(property => property.Key) }}` gives `["currency","freeShippingOver","shippingFee"]`.
+`GetProperties()` gives the names and values in an object. `${{ store.GetProperties().Select(property => property.Key) }}` gives `["currency","freeShippingOver","shippingFee"]`.
 
 ## In the code of your app
 

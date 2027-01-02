@@ -69,7 +69,7 @@ static JsonExpressions.NET.CSharp.JsonExpressionValue.implicit operator string?(
 static JsonExpressions.NET.CSharp.JsonExpressionValue.operator !=(JsonExpressions.NET.CSharp.JsonExpressionValue? left, JsonExpressions.NET.CSharp.JsonExpressionValue? right) -> bool
 static JsonExpressions.NET.CSharp.JsonExpressionValue.operator +(JsonExpressions.NET.CSharp.JsonExpressionValue? left, JsonExpressions.NET.CSharp.JsonExpressionValue? right) -> JsonExpressions.NET.CSharp.JsonExpressionValue!
 static JsonExpressions.NET.CSharp.JsonExpressionValue.operator ==(JsonExpressions.NET.CSharp.JsonExpressionValue? left, JsonExpressions.NET.CSharp.JsonExpressionValue? right) -> bool
-static JsonExpressions.NET.CSharp.JsonExpressionValueExtensions.Properties(this JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, JsonExpressions.NET.CSharp.JsonExpressionValue?>>!
+static JsonExpressions.NET.CSharp.JsonExpressionValueExtensions.GetProperties(this JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string!, JsonExpressions.NET.CSharp.JsonExpressionValue?>>!
 static JsonExpressions.NET.CSharp.JsonExpressionValueExtensions.To<T>(this JsonExpressions.NET.CSharp.JsonExpressionValue? value) -> T
 JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions
 static JsonExpressions.NET.CSharpExpressionServiceCollectionExtensions.AddCSharpExpressions(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!

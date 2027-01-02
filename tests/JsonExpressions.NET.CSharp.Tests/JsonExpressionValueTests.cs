@@ -337,11 +337,19 @@ public sealed class JsonExpressionValueTests
     }
 
     [Fact]
-    public void Properties_NotAnObject_Throws()
+    public void GetProperties_MissingValue_SaysThatItCannotBeCalled()
+    {
+        Assert.Equal(
+            "Cannot call 'GetProperties': the value before it is null or missing. Use '?.' to get null instead.",
+            Assert.Throws<InvalidOperationException>(() => _order["missing"].GetProperties()).Message);
+    }
+
+    [Fact]
+    public void GetProperties_NotAnObject_Throws()
     {
         Assert.Equal(
             "The value is an array, not an object.",
-            Assert.Throws<InvalidOperationException>(() => _order["items"].Properties()).Message);
+            Assert.Throws<InvalidOperationException>(() => _order["items"].GetProperties()).Message);
     }
 
     [Fact]
