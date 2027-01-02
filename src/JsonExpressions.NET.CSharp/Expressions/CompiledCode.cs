@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Reflection;
 using JsonExpressions.NET.CSharp.Compiling;
 using JsonExpressions.NET.CSharp.Functions;
@@ -12,6 +13,8 @@ namespace JsonExpressions.NET.CSharp.Expressions;
 /// </summary>
 internal sealed class CompiledCode
 {
+    private readonly FrozenDictionary<string, string> _kinds;
+
     private CompiledCode(
         CompilationScope compilationScope,
         LibraryTypes libraryTypes,
@@ -20,6 +23,10 @@ internal sealed class CompiledCode
         Scope = compilationScope;
         Libraries = libraryTypes;
         Functions = compiledFunctions;
+        _kinds = compiledFunctions.Names
+            .Select(name => KeyValuePair.Create(name, LanguageMessages.FunctionKind))
+            .Concat(libraryTypes.Names.Select(name => KeyValuePair.Create(name, LanguageMessages.LibraryKind)))
+            .ToFrozenDictionary(StringComparer.Ordinal);
     }
 
     public CompilationScope Scope { get; }
@@ -90,11 +97,6 @@ internal sealed class CompiledCode
 
     private string? FindKind(string name)
     {
-        if (Functions.Names.Contains(name))
-        {
-            return LanguageMessages.FunctionKind;
-        }
-
-        return Libraries.Names.Contains(name) ? LanguageMessages.LibraryKind : null;
+        return _kinds.GetValueOrDefault(name);
     }
 }
