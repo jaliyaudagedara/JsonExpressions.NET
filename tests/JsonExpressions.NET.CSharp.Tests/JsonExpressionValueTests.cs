@@ -540,7 +540,11 @@ public sealed class JsonExpressionValueTests
         IEnumerable<int> hashCodes = Enumerable.Range(0, 100)
             .Select(number => Parse($$"""{ "sku": "PEN", "position": {{number}} }""").GetHashCode());
 
-        Assert.Equal(100, hashCodes.Distinct().Count());
+        Assert.Equal(
+            100,
+            hashCodes
+                .Distinct()
+                .Count());
     }
 
     [Fact]

@@ -63,8 +63,8 @@ internal static class FunctionCompiler
     {
         List<FunctionLambda> lambdas =
         [
-            .. texts.Select(
-                text => FunctionLambda.Create(
+            .. texts
+                .Select(text => FunctionLambda.Create(
                     text.Key,
                     text.Value,
                     existing.NextClassName,
@@ -72,7 +72,9 @@ internal static class FunctionCompiler
                     compilationScope)),
         ];
         string properties = GeneratedSource.CreateProperties(
-            texts.Values.SelectMany(text => text.PropertyNames).Distinct());
+            texts.Values
+                .SelectMany(text => text.PropertyNames)
+                .Distinct());
         CSharpFunction[] delegates = [.. functions.Where(function => function.Delegate is not null)];
         Dictionary<string, SyntaxTree> files = DelegateFunctions.CreateFieldFiles(delegates, existing);
         CSharpCompilation compilation = CompilationFactory.Create(
@@ -112,11 +114,15 @@ internal static class FunctionCompiler
         List<FunctionLambda> lambdas)
     {
         // Until C# has found the return type of a method, it has that of the data.
-        Dictionary<string, SyntaxTree> files = lambdas.ToDictionary(
-            lambda => lambda.Name,
-            lambda => lambda.CreateMethodFile(
-                lambda.Syntax.ReturnType ?? SyntaxFactory.ParseTypeName(SourceNames.JsonExpressionValueType)));
-        compilation = compilation.AddSyntaxTrees(lambdas.Select(lambda => lambda.File).Concat(files.Values));
+        Dictionary<string, SyntaxTree> files = lambdas
+            .ToDictionary(
+                lambda => lambda.Name,
+                lambda => lambda.CreateMethodFile(
+                    lambda.Syntax.ReturnType ?? SyntaxFactory.ParseTypeName(SourceNames.JsonExpressionValueType)));
+        compilation = compilation.AddSyntaxTrees(
+            lambdas
+                .Select(lambda => lambda.File)
+                .Concat(files.Values));
 
         // Each change gives a compilation that reads everything again, so a group shares one.
         foreach (List<FunctionLambda> group in ReturnTypeFinder.GroupByCalls(compilation, lambdas))

@@ -163,9 +163,10 @@ public sealed partial class JsonExpressionValue :
             JsonValueKind.Number => ExactNumber.GetHashCode(),
 
             // Added, because the order of an object's properties does not matter to Equals.
-            JsonValueKind.Object => ReadProperties().Aggregate(
-                0,
-                (sum, property) => unchecked(sum + HashCode.Combine(property.Key, property.Value))),
+            JsonValueKind.Object => ReadProperties()
+                .Aggregate(
+                    0,
+                    (sum, property) => unchecked(sum + HashCode.Combine(property.Key, property.Value))),
             JsonValueKind.Array => Items().Aggregate(0, HashCode.Combine),
             _ => _kind.GetHashCode(),
         };
@@ -310,8 +311,9 @@ public sealed partial class JsonExpressionValue :
     private static bool HasSameProperties(JsonObject left, JsonObject right)
     {
         return left.Count == right.Count
-            && left.All(property => right.TryGetPropertyValue(property.Key, out JsonNode? value)
-                && FromNode(property.Value) == FromNode(value));
+            && left
+                .All(property => right.TryGetPropertyValue(property.Key, out JsonNode? value)
+                    && FromNode(property.Value) == FromNode(value));
     }
 
     // A node made in code can hold a char, which can be half of a character, or a DateTime or a Guid, which only its

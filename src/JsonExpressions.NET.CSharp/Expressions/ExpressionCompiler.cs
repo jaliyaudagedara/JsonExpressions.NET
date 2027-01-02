@@ -90,8 +90,8 @@ internal static class ExpressionCompiler
         CompiledCode compiledCode)
     {
         const string variables = $"{SourceNames.GeneratedPrefix}variables";
-        IEnumerable<string> fields = variableNames.Select(
-            name => $"private {SourceNames.JsonExpressionValueType} @{name};");
+        IEnumerable<string> fields = variableNames
+            .Select(name => $"private {SourceNames.JsonExpressionValueType} @{name};");
         IEnumerable<string> values = variableNames.Select((name, index) => $"@{name} = {variables}[{index}],");
 
         // The functions are members of the class itself, so a function comes before a type with the same name.

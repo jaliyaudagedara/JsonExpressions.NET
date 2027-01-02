@@ -44,8 +44,8 @@ internal static partial class GeneratedSource
     {
         const string parameter = $"{SourceNames.GeneratedPrefix}value";
         const string getProperty = nameof(JsonExpressionValue.GetProperty);
-        IEnumerable<string> classes = propertyNames.Select(
-            name =>
+        IEnumerable<string> classes = propertyNames
+            .Select(name =>
                 $$"""
                 internal static class {{PropertyClass}}{{name}}
                 {

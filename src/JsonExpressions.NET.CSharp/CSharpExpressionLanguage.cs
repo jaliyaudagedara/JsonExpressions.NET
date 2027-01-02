@@ -163,8 +163,8 @@ public sealed class CSharpExpressionLanguage : IExpressionLanguage
     {
         JsonExpressionValue?[] variables =
         [
-            .. compiledExpression.VariableNames.Select(
-                name => JsonExpressionValue.FromNode(expressionContext.Variables[name])),
+            .. compiledExpression.VariableNames
+                .Select(name => JsonExpressionValue.FromNode(expressionContext.Variables[name])),
         ];
         CultureInfo culture = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;

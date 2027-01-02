@@ -136,7 +136,9 @@ internal sealed partial class PageExamples
                 row.Line,
                 $"the cell before the {ResultColumn} column must be one example in backticks, and nothing else.");
         }
-        else if (cells.Where((cell, column) => header.ElementAtOrDefault(column) != ExampleColumn).Any(IsExample))
+        else if (cells
+            .Where((cell, column) => header.ElementAtOrDefault(column) != ExampleColumn)
+            .Any(IsExample))
         {
             AddProblem(
                 row.Line,

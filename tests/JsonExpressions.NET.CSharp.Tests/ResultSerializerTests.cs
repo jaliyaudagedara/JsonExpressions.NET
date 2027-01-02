@@ -492,17 +492,18 @@ public sealed class ResultSerializerTests
     {
         using CancellationTokenSource cancellationTokenSource = new();
         int items = 0;
-        IEnumerable<int> sequence = Enumerable.Range(1, 1000).Select(number =>
-        {
-            items++;
-
-            if (number == 10)
+        IEnumerable<int> sequence = Enumerable.Range(1, 1000)
+            .Select(number =>
             {
-                cancellationTokenSource.Cancel();
-            }
+                items++;
 
-            return number;
-        });
+                if (number == 10)
+                {
+                    cancellationTokenSource.Cancel();
+                }
+
+                return number;
+            });
 
         Assert.Throws<OperationCanceledException>(
             () => new ResultSerializer(1000).Serialize(sequence, cancellationTokenSource.Token));

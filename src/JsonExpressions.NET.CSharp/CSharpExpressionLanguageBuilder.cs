@@ -132,8 +132,9 @@ public sealed class CSharpExpressionLanguageBuilder : IExpressionLanguageBuilder
         ArgumentNullException.ThrowIfNull(functions);
         ThrowIfBuilt();
 
-        _functions.AddRange(functions.Select(
-            static function => new CSharpFunction(function.Key, function.Value, Delegate: null)));
+        _functions.AddRange(
+            functions
+                .Select(static function => new CSharpFunction(function.Key, function.Value, Delegate: null)));
 
         return this;
     }
