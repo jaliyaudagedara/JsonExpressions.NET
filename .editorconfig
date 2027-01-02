@@ -33,8 +33,6 @@ dotnet_diagnostic.S1210.severity = none
 dotnet_diagnostic.S3011.severity = none
 # An override keeps the name of its base method
 dotnet_diagnostic.S3218.severity = none
-# The name of a type parameter is a valid parameter name for an ArgumentException
-dotnet_diagnostic.S3928.severity = none
 # The metadata of a loaded assembly is only available as a pointer
 dotnet_diagnostic.S6640.severity = none
 

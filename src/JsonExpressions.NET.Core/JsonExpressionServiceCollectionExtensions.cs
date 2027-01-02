@@ -41,7 +41,7 @@ public static class JsonExpressionServiceCollectionExtensions
             throw new ArgumentException(
                 $"{nameof(AddJsonExpressions)} needs the type of the language, as in "
                 + $"{nameof(AddJsonExpressions)}<MyLanguage>(...), not {nameof(IExpressionLanguage)}.",
-                nameof(TLanguage));
+                nameof(createLanguage));
         }
 
         services.AddOptions();
