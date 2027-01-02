@@ -39,8 +39,9 @@ internal static class ResultTypes
     {
         return IsList(type)
             && (type.IsAssignableTo(typeof(IDictionary))
-                || type.GetInterfaces().Prepend(type).Any(
-                    contract => IsGeneric(contract, typeof(IDictionary<,>))
+                || type.GetInterfaces()
+                    .Prepend(type)
+                    .Any(contract => IsGeneric(contract, typeof(IDictionary<,>))
                         || IsGeneric(contract, typeof(IReadOnlyDictionary<,>))));
     }
 
@@ -85,7 +86,13 @@ internal static class ResultTypes
 
     private static Type FindMostDerivedTypeWithNames(Type type)
     {
-        Type[] candidates = [.. GetBaseTypes(type).Where(HasNames).Take(1), .. type.GetInterfaces().Where(HasNames)];
+        Type[] candidates =
+        [
+            .. GetBaseTypes(type)
+                .Where(HasNames)
+                .Take(1),
+            .. type.GetInterfaces().Where(HasNames),
+        ];
 
         return Array.Find(candidates, candidate => Array.TrueForAll(candidates, candidate.IsAssignableTo)) ?? type;
     }

@@ -173,11 +173,12 @@ JsonNode? result = evaluator.EvaluateJson("""
         "freeShipping": "${{ isMember }}",
         "customer": "${{ customer }}",
         "lines": "${{
-            order.items.Select(item => new
-            {
-                item.name,
-                total = item.price * item.quantity
-            })
+            order.items
+                .Select(item => new
+                {
+                    item.name,
+                    total = item.price * item.quantity
+                })
         }}",
         "discount": "${{ discountPercentage }}%",
         "total": "${{

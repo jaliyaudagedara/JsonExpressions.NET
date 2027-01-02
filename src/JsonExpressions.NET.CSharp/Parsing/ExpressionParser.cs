@@ -96,7 +96,10 @@ internal static class ExpressionParser
             source,
             start: MethodStart.Length,
             file,
-            file.DescendantNodes().OfType<MethodDeclarationSyntax>().FirstOrDefault()?.Body);
+            file.DescendantNodes()
+                .OfType<MethodDeclarationSyntax>()
+                .FirstOrDefault()
+                ?.Body);
     }
 
     // The text starts at a position in the source. The body is the block of the method that it is in, if any.

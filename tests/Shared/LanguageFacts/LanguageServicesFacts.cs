@@ -231,14 +231,15 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
         using Barrier barrier = new(Workers.Count);
 
         JsonExpressionEvaluator[] evaluators = await Task.WhenAll(
-            Enumerable.Range(0, Workers.Count).Select(worker => Workers.StartThread(() =>
-            {
-                barrier.SignalAndWait(TestToken);
+            Enumerable.Range(0, Workers.Count)
+                .Select(worker => Workers.StartThread(() =>
+                {
+                    barrier.SignalAndWait(TestToken);
 
-                return worker % 2 == 0
-                    ? serviceProvider.GetRequiredService<JsonExpressionEvaluator>()
-                    : serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
-            })));
+                    return worker % 2 == 0
+                        ? serviceProvider.GetRequiredService<JsonExpressionEvaluator>()
+                        : serviceProvider.GetRequiredService<JsonExpressionEvaluator<TLanguage>>();
+                })));
 
         Assert.Equal(1, builds);
         Assert.Single(evaluators.Distinct());
@@ -365,8 +366,11 @@ public abstract class LanguageServicesFacts<TLanguage, TOptions, TBuilder>
             [typeof(Action<IServiceProvider, TBuilder>)] = new Action<IServiceProvider, TBuilder>((_, _) => { }),
         };
 
-        return [.. method.GetParameters().Select(
-            parameter => parameter == nullParameter ? null : arguments[parameter.ParameterType])];
+        return
+        [
+            .. method.GetParameters()
+                .Select(parameter => parameter == nullParameter ? null : arguments[parameter.ParameterType]),
+        ];
     }
 
     private static string Evaluate(IServiceProvider serviceProvider, string expression)

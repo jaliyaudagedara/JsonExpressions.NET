@@ -24,7 +24,9 @@ internal static class TypeNames
     {
         return type.IsArray
             ? FindAssemblies(type.GetElementType()!)
-            : type.GetGenericArguments().SelectMany(FindAssemblies).Prepend(type.Assembly);
+            : type.GetGenericArguments()
+                .SelectMany(FindAssemblies)
+                .Prepend(type.Assembly);
     }
 
     /// <summary>

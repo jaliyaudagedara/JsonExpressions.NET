@@ -53,7 +53,11 @@ internal sealed class CompilationScope
     private CompilationScope(ImmutableArray<string> namespaces, ImmutableArray<Assembly> references)
     {
         _namespaces = namespaces;
-        UsingDirectives = string.Join('\n', _defaultNamespaces.Concat(namespaces).Select(CreateUsingDirective));
+        UsingDirectives = string.Join(
+            '\n',
+            _defaultNamespaces
+                .Concat(namespaces)
+                .Select(CreateUsingDirective));
         References = references;
     }
 
@@ -75,8 +79,18 @@ internal sealed class CompilationScope
         ThrowIfAnyIsNull(usings, UsingKind);
         ThrowIfAnyIsNull(references, "reference");
 
-        ImmutableArray<string> addedNamespaces = [.. usings.Except(_defaultNamespaces).Except(_namespaces)];
-        ImmutableArray<Assembly> addedReferences = [.. references.Except(DefaultAssemblies).Except(References)];
+        ImmutableArray<string> addedNamespaces =
+        [
+            .. usings
+                .Except(_defaultNamespaces)
+                .Except(_namespaces),
+        ];
+        ImmutableArray<Assembly> addedReferences =
+        [
+            .. references
+                .Except(DefaultAssemblies)
+                .Except(References),
+        ];
 
         if (addedNamespaces.IsEmpty && addedReferences.IsEmpty)
         {

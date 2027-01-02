@@ -65,8 +65,8 @@ public static class JsonExpressionServiceCollectionExtensions
             return languages[0].GetEvaluator(serviceProvider);
         }
 
-        IEnumerable<string> evaluators = languages.Select(
-            language => $"{nameof(JsonExpressionEvaluator)}<{language.TypeName}>");
+        IEnumerable<string> evaluators = languages
+            .Select(language => $"{nameof(JsonExpressionEvaluator)}<{language.TypeName}>");
 
         throw new InvalidOperationException(
             $"{nameof(JsonExpressionEvaluator)} cannot choose between the {languages.Length} languages that the "

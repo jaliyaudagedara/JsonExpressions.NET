@@ -24,15 +24,18 @@ internal static class ReturnTypeFinder
         List<FunctionLambda> lambdas)
     {
         List<FunctionLambda> untyped = lambdas.FindAll(lambda => lambda.Syntax.ReturnType is null);
-        FrozenSet<string> names = untyped.Select(lambda => lambda.Name).ToFrozenSet(StringComparer.Ordinal);
-        Dictionary<string, List<string>> calls = untyped.ToDictionary(
-            lambda => lambda.Name,
-            lambda => FindCalls(compilation, lambda, names));
+        FrozenSet<string> names = untyped
+            .Select(lambda => lambda.Name)
+            .ToFrozenSet(StringComparer.Ordinal);
+        Dictionary<string, List<string>> calls = untyped
+            .ToDictionary(
+                lambda => lambda.Name,
+                lambda => FindCalls(compilation, lambda, names));
         List<List<FunctionLambda>> groups = [];
         while (calls.Count > 0)
         {
-            List<FunctionLambda> group = untyped.FindAll(
-                lambda => calls.TryGetValue(lambda.Name, out List<string>? called)
+            List<FunctionLambda> group = untyped
+                .FindAll(lambda => calls.TryGetValue(lambda.Name, out List<string>? called)
                     && !called.Exists(calls.ContainsKey));
 
             if (group.Count == 0)
@@ -119,7 +122,9 @@ internal static class ReturnTypeFinder
     private static List<string> FindCycle(Dictionary<string, List<string>> calls)
     {
         List<string> path = [];
-        string name = calls.Keys.Order(StringComparer.Ordinal).First();
+        string name = calls.Keys
+            .Order(StringComparer.Ordinal)
+            .First();
         while (!path.Contains(name))
         {
             path.Add(name);
@@ -147,7 +152,9 @@ internal static class ReturnTypeFinder
         {
             IArrayTypeSymbol array => HasNoName(array.ElementType),
             INamedTypeSymbol named => named.IsAnonymousType
-                || named.TypeArguments.Append(named.ContainingType).Any(HasNoName),
+                || named.TypeArguments
+                    .Append(named.ContainingType)
+                    .Any(HasNoName),
             _ => false,
         };
     }

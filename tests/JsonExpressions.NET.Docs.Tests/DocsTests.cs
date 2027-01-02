@@ -27,30 +27,34 @@ public sealed partial class DocsTests
 
     public static TheoryData<string, int> Blocks =>
     [
-        .. Page.All.SelectMany(page => page.Blocks
-            .Where(block => block.Info == Page.Code)
-            .Select(block => (page.Path, block.Line))),
+        .. Page.All
+            .SelectMany(page => page.Blocks
+                .Where(block => block.Info == Page.Code)
+                .Select(block => (page.Path, block.Line))),
     ];
 
     public static TheoryData<string, int, string, string, string> Examples =>
     [
-        .. Page.All.SelectMany(page => PageExamples.Of(page).Examples
-            .Select(example => (page.Path, example.Line, example.Language, example.Text, example.Result))
-            .Distinct()),
+        .. Page.All
+            .SelectMany(page => PageExamples.Of(page).Examples
+                .Select(example => (page.Path, example.Line, example.Language, example.Text, example.Result))
+                .Distinct()),
     ];
 
     public static TheoryData<string, int, string> Outputs =>
     [
-        .. Page.All.SelectMany(page => PageExamples.Of(page).Outputs
-            .Select(output => (page.Path, output.Line, output.Language))),
+        .. Page.All
+            .SelectMany(page => PageExamples.Of(page).Outputs
+                .Select(output => (page.Path, output.Line, output.Language))),
     ];
 
     public static TheoryData<string, int, string> Links =>
     [
-        .. Page.All.SelectMany(page => page.Lines
-            .SelectMany(line => LinkPattern().Matches(CodePattern().Replace(line.Text, string.Empty))
-                .Select(link => (page.Path, line.Line, string.Concat(link.Groups.Values.Skip(1)))))
-            .Distinct()),
+        .. Page.All
+            .SelectMany(page => page.Lines
+                .SelectMany(line => LinkPattern().Matches(CodePattern().Replace(line.Text, string.Empty))
+                    .Select(link => (page.Path, line.Line, string.Concat(link.Groups.Values.Skip(1)))))
+                .Distinct()),
     ];
 
     [Theory]
@@ -81,9 +85,10 @@ public sealed partial class DocsTests
 
         // The variables are those of the example data, and the others that the page passes, such as a tax rate.
         ExpressionContext shop = (await PageCode.RunAsync(read, language)).Context;
-        ExpressionContext expressionContext = shop.Variables.Aggregate(
-            pageState.Context,
-            (current, variable) => current.WithNode(variable.Key, variable.Value));
+        ExpressionContext expressionContext = shop.Variables
+            .Aggregate(
+                pageState.Context,
+                (current, variable) => current.WithNode(variable.Key, variable.Value));
         string actual;
 
         try

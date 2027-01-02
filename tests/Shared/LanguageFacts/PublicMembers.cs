@@ -22,22 +22,27 @@ internal static class PublicMembers
         const BindingFlags declared =
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-        IEnumerable<string> constructors = type.GetConstructors().Select(
-            constructor => $"new({DescribeParameters(constructor, languagePrefix)})");
-        IEnumerable<string> methods = type.GetMethods(declared).Select(
-            method => $"{DescribeType(method.ReturnType, languagePrefix)} "
+        IEnumerable<string> constructors = type.GetConstructors()
+            .Select(constructor => $"new({DescribeParameters(constructor, languagePrefix)})");
+        IEnumerable<string> methods = type.GetMethods(declared)
+            .Select(method => $"{DescribeType(method.ReturnType, languagePrefix)} "
                 + $"{method.Name.Replace(languagePrefix, Language, StringComparison.Ordinal)}"
                 + $"({DescribeParameters(method, languagePrefix)})");
 
-        return [.. constructors.Concat(methods).Order(StringComparer.Ordinal)];
+        return
+        [
+            .. constructors
+                .Concat(methods)
+                .Order(StringComparer.Ordinal),
+        ];
     }
 
     private static string DescribeParameters(MethodBase method, string languagePrefix)
     {
         return string.Join(
             ", ",
-            method.GetParameters().Select(
-                parameter => $"{DescribeType(parameter.ParameterType, languagePrefix)} {parameter.Name}"));
+            method.GetParameters()
+                .Select(parameter => $"{DescribeType(parameter.ParameterType, languagePrefix)} {parameter.Name}"));
     }
 
     private static string DescribeType(Type type, string languagePrefix)
@@ -46,9 +51,11 @@ internal static class PublicMembers
             ? Language + type.Name[languagePrefix.Length..]
             : type.Name;
 
+        IEnumerable<string> arguments = type.GetGenericArguments()
+            .Select(argument => DescribeType(argument, languagePrefix));
+
         return type.IsGenericType
-            ? $"{name.Split('`')[0]}<{string.Join(", ", type.GetGenericArguments().Select(
-                argument => DescribeType(argument, languagePrefix)))}>"
+            ? $"{name.Split('`')[0]}<{string.Join(", ", arguments)}>"
             : name;
     }
 }

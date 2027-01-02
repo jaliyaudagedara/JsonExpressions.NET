@@ -168,7 +168,10 @@ internal static partial class PageCode
             .SelectMany(file => NamespacePattern().Matches(file))
             .Select(found => found.Groups[1].Value);
 
-        foreach (string name in _usings.Concat(namespaces).Distinct())
+        IEnumerable<string> names = _usings
+            .Concat(namespaces)
+            .Distinct();
+        foreach (string name in names)
         {
             globalUsings.Append(CultureInfo.InvariantCulture, $"global using {name};\n");
         }
@@ -176,7 +179,9 @@ internal static partial class PageCode
         string[] references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator);
         CSharpCompilation compilation = CSharpCompilation.Create(
             "DocsPages",
-            files.Prepend(globalUsings.ToString()).Select(file => CSharpSyntaxTree.ParseText(file)),
+            files
+                .Prepend(globalUsings.ToString())
+                .Select(file => CSharpSyntaxTree.ParseText(file)),
             references.Select(reference => MetadataReference.CreateFromFile(reference)),
             new CSharpCompilationOptions(
                 OutputKind.DynamicallyLinkedLibrary,
@@ -192,7 +197,12 @@ internal static partial class PageCode
             [
                 .. compilation.Emit(image).Diagnostics.Where(found => found.Severity == DiagnosticSeverity.Error),
             ];
-            List<SyntaxTree> broken = [.. found.Select(error => error.Location.SourceTree).OfType<SyntaxTree>()];
+            List<SyntaxTree> broken =
+            [
+                .. found
+                    .Select(error => error.Location.SourceTree)
+                    .OfType<SyntaxTree>(),
+            ];
             errors.AddRange(found);
             image.Position = 0;
 
@@ -241,7 +251,8 @@ internal static partial class PageCode
     {
         return
         [
-            .. page.Blocks.Where(block => block.Info == Page.Code && IsMethod(block))
+            .. page.Blocks
+                .Where(block => block.Info == Page.Code && IsMethod(block))
                 .Where(block => block.Language is null || block.Language == language),
         ];
     }

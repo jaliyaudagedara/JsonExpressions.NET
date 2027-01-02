@@ -503,10 +503,11 @@ public sealed class ExpressionTests
 
     private static ExpressionContext CreateShopContext()
     {
-        return JsonNode.Parse(ShopJson)!.AsObject().Aggregate(
-            new ExpressionContext(),
-            (expressionContext, variable) => expressionContext
-                .WithNode(variable.Key, variable.Value));
+        return JsonNode.Parse(ShopJson)!.AsObject()
+            .Aggregate(
+                new ExpressionContext(),
+                (expressionContext, variable) => expressionContext
+                    .WithNode(variable.Key, variable.Value));
     }
 
     private static ExpressionContext CreateNullableContext()

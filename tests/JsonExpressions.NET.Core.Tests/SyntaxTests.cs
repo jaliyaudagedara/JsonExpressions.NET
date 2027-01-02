@@ -60,7 +60,12 @@ public sealed class SyntaxTests
 
     public static TheoryData<string, string> InterpolatedValues => [.. _interpolatedRows];
 
-    public static TheoryData<string> MarkedValues => [.. _wholeRows.Concat(_interpolatedRows).Select(row => row.Value)];
+    public static TheoryData<string> MarkedValues =>
+    [
+        .. _wholeRows
+            .Concat(_interpolatedRows)
+            .Select(row => row.Value),
+    ];
 
     public static TheoryData<string> LiteralValues => [.. _literalRows];
 
