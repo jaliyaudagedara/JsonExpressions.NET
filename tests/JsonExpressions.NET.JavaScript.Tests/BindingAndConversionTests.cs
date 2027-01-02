@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Jint.Runtime;
 using JsonExpressions.NET.Tests;
@@ -7,24 +8,6 @@ namespace JsonExpressions.NET.JavaScript.Tests;
 
 public sealed class BindingAndConversionTests
 {
-    private const string DataJson =
-        """
-        {
-            "a": {
-                "b": 1
-            },
-            "items": [
-                {
-                    "n": 1
-                },
-                {
-                    "n": 2
-                }
-            ],
-            "s": "{\"v\": 1}"
-        }
-        """;
-
     private const string NumbersJson =
         """
         {
@@ -473,6 +456,10 @@ public sealed class BindingAndConversionTests
             _onWrite = onWrite;
         }
 
+        [SuppressMessage(
+            "Major Code Smell",
+            "S1144:Unused private types or members should be removed",
+            Justification = "The serializer reads it.")]
         public int Value
         {
             get

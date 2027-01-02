@@ -172,9 +172,8 @@ dotnet_diagnostic.S2925.severity = none
 dotnet_diagnostic.S1215.severity = none
 # Two tests can check different facts in the same way
 dotnet_diagnostic.S4144.severity = none
-# A test type can be empty, and a member can be read only by the serializer
+# A test type can be empty
 dotnet_diagnostic.S2094.severity = none
-dotnet_diagnostic.S1144.severity = none
 # xUnit creates the shared data once for each language
 dotnet_diagnostic.S2743.severity = none
 # xUnit needs a class for a collection
