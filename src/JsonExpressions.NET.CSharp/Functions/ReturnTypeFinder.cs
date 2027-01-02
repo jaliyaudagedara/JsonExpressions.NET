@@ -10,16 +10,16 @@ namespace JsonExpressions.NET.CSharp.Functions;
 /// Finds the return types of functions, which a method needs and a lambda usually does not have.
 /// </summary>
 /// <remarks>
-/// C# finds them, one function after the other: first those that call no other one, then those that call only functions
-/// whose type is known.
+/// C# finds them, one group of functions after the other: first those that call no other one, then those that call only
+/// functions whose type is known.
 /// </remarks>
 internal static class ReturnTypeFinder
 {
     /// <summary>
-    /// Orders the functions so that each comes after those that it calls and whose type C# has to find.
+    /// Groups the functions so that each comes after those that it calls and whose type C# has to find.
     /// </summary>
     /// <exception cref="InvalidOperationException">Functions without a return type call each other.</exception>
-    public static List<FunctionLambda> OrderByCalls(
+    public static List<List<FunctionLambda>> GroupByCalls(
         CSharpCompilation compilation,
         List<FunctionLambda> lambdas)
     {
@@ -28,24 +28,26 @@ internal static class ReturnTypeFinder
         Dictionary<string, List<string>> calls = untyped.ToDictionary(
             lambda => lambda.Name,
             lambda => FindCalls(compilation, lambda, names));
-        List<FunctionLambda> ordered = [];
+        List<List<FunctionLambda>> groups = [];
         while (calls.Count > 0)
         {
-            FunctionLambda? next = untyped.Find(
+            List<FunctionLambda> group = untyped.FindAll(
                 lambda => calls.TryGetValue(lambda.Name, out List<string>? called)
                     && !called.Exists(calls.ContainsKey));
 
-            if (next is null)
+            if (group.Count == 0)
             {
                 throw CreateNoReturnTypeException(untyped, FindCycle(calls));
             }
 
-            ordered.Add(next);
-            calls.Remove(next.Name);
+            groups.Add(group);
+            group.ForEach(lambda => calls.Remove(lambda.Name));
         }
 
         // The functions with a return type come last: others can call them without waiting for them.
-        return [.. ordered, .. lambdas.Except(untyped)];
+        groups.Add([.. lambdas.Except(untyped)]);
+
+        return groups;
     }
 
     /// <summary>
